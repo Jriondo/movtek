@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
-import { buscarPropietarioGlobalPorDocumento, registrarUsuarioPropietario, nombrePropietario } from '../lib/db'
+import { buscarPropietarioGlobalPorDocumento, registrarUsuarioPropietario, nombrePropietario, saveUsuario } from '../lib/db'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
 
@@ -31,7 +31,7 @@ export default function Login({ marca = null }) {
   const [busy, setBusy] = useState(false)
 
   // Registro de propietario
-  const [reg, setReg] = useState({ documento: '', nombre: '', telefono: '', direccion: '', correo: '', password: '' })
+  const [reg, setReg] = useState({ documento: '', nombre: '', telefono: '', direccion: '', correo: '', username: '', password: '' })
   const [propEncontrado, setPropEncontrado] = useState(null)
   const [nota, setNota] = useState('')
   const [registroOk, setRegistroOk] = useState('')
@@ -89,7 +89,12 @@ export default function Login({ marca = null }) {
         // Cualquier otro error: NO creamos la cuenta a medias, avisamos.
         setError('No se pudo crear tu usuario' + (res.error ? `: ${res.error}` : '') + '. Comunícate con la empresa.'); setBusy(false); return
       }
-      const r = await registrar(reg.correo, reg.password) // crea la cuenta
+      const r = await registrar(reg.correo, reg.password) // crea la cuenta (y deja sesión si no pide confirmar)
+      // Guarda el nombre de usuario en la ficha recién creada (ya hay sesión).
+      if (reg.username.trim() && res.usuario?.id && !r?.needsConfirmation) {
+        try { await saveUsuario({ id: res.usuario.id, username: reg.username.trim() }) }
+        catch { /* si el nombre ya existe u otro error, la cuenta igual quedó creada */ }
+      }
       if (r?.needsConfirmation) {
         setRegistroOk('✅ ¡Cuenta creada! Te enviamos un correo a ' + reg.correo + ' para verificar y activar tu cuenta. Ábrelo y confirma; luego podrás iniciar sesión.')
       }
@@ -232,6 +237,11 @@ export default function Login({ marca = null }) {
                 <div><label className="label">Teléfono</label><input className="input" value={reg.telefono} onChange={(e) => setR('telefono', e.target.value)} /></div>
                 <div><label className="label">Dirección</label><input className="input" value={reg.direccion} onChange={(e) => setR('direccion', e.target.value)} /></div>
                 <div><label className="label">Correo</label><input type="email" className="input" value={reg.correo} onChange={(e) => setR('correo', e.target.value)} placeholder="tucorreo@ejemplo.com" required /></div>
+                <div>
+                  <label className="label">Nombre de usuario (opcional)</label>
+                  <input className="input" value={reg.username} onChange={(e) => setR('username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase())} />
+                  <p className="mt-1 text-xs text-ink-soft">Podrás iniciar sesión con este nombre o con tu correo.</p>
+                </div>
                 <div><label className="label">Contraseña</label><PasswordInput value={reg.password} onChange={(e) => setR('password', e.target.value)} placeholder="Crea tu contraseña" required /></div>
                 {error && <p className="rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-medium text-coral-500">{error}</p>}
                 <button className="btn-primary mt-1 w-full" disabled={busy || !propEncontrado}>{busy ? 'Creando…' : 'Aceptar y crear usuario'}</button>

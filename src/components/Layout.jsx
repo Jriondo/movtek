@@ -115,7 +115,7 @@ export default function Layout() {
       {/* Contenido */}
       <main className="overflow-x-hidden px-4 py-6 md:px-8">
         <div className="mx-auto max-w-5xl">
-          <AvisoActualizacion />
+          {rolReal === 'admin' && <AvisoActualizacion />}
           {rolReal === 'admin' && <AlertaAlmacenamiento />}
           <Outlet />
         </div>
