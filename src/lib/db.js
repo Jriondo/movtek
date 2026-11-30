@@ -1847,7 +1847,9 @@ export async function deleteCobro(id) {
 
 // Genera los cobros del periodo para los vehículos activos que aún no lo tengan.
 export async function generarCobrosMes({ empresaId, periodo }) {
-  const vehiculos = await listVehiculos({ empresaId, estado: 'activo' }).catch(() => [])
+  // Solo vehículos ACTIVOS ese mes. Un vehículo inactivo NO genera cobro.
+  const todos = await listVehiculos({ empresaId }).catch(() => [])
+  const vehiculos = todos.filter((v) => (v.estado || 'activo') !== 'inactivo')
   const existentes = await listCobros({ empresaId, periodo }).catch(() => [])
   const yaTiene = new Set(existentes.map((c) => String(c.vehiculo_id)))
   let creados = 0
