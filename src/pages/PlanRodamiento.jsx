@@ -24,7 +24,20 @@ function rangoPreset(p) {
   return ['', '']
 }
 
+// Envoltorio: por ahora el módulo está en construcción y solo lo ve el superadministrador.
 export default function PlanRodamiento() {
+  const { esAdmin } = useAuth()
+  if (!esAdmin) return (
+    <div className="card p-8 text-center">
+      <div className="text-4xl">🚧</div>
+      <h1 className="mt-3 font-display text-xl font-extrabold text-ink">Plan de rodamiento</h1>
+      <p className="mt-1 text-sm text-ink-soft">Este módulo está en construcción. Pronto estará disponible.</p>
+    </div>
+  )
+  return <PlanRodamientoInner />
+}
+
+function PlanRodamientoInner() {
   const { empresa } = useEmpresa() || {}
   const { esPropietario, propietarioId } = useAuth()
   const [tab, setTab] = useState('crono')
