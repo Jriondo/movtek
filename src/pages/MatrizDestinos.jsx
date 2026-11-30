@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listDestinos, saveDestino, deleteDestino, contarDestinos, importarCatalogoDestinos, asegurarAreasMetro } from '../lib/db'
+import { listDestinos, saveDestino, deleteDestino, contarDestinos, importarCatalogoDestinos, limpiarAreasMetroEspecificas } from '../lib/db'
 import { DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
 import { useAuth } from '../context/AuthContext'
 
@@ -19,10 +19,10 @@ export default function MatrizDestinos() {
     setImportando(true); setError('')
     try {
       const nuevos = await importarCatalogoDestinos()
-      await asegurarAreasMetro()
+      const limpiados = await limpiarAreasMetroEspecificas()
       setTotal(await contarDestinos())
       setRows(await listDestinos({ departamento }))
-      alert(nuevos > 0 ? `✅ Se agregaron ${nuevos} municipio(s) nuevos.` : '✅ El catálogo ya estaba completo.')
+      alert(`✅ Listo. ${nuevos} municipio(s) agregados; ${limpiados} nombre(s) de área metropolitana reemplazados por "Área metropolitana".`)
     } catch (e) {
       setError('No se pudo actualizar el catálogo. ' + (e?.message || ''))
     } finally { setImportando(false) }
@@ -36,7 +36,6 @@ export default function MatrizDestinos() {
       if (!prep.current) {
         prep.current = true
         if ((await contarDestinos()) === 0) await importarCatalogoDestinos()
-        await asegurarAreasMetro()
       }
       setTotal(await contarDestinos())
       setRows(await listDestinos({ departamento }))

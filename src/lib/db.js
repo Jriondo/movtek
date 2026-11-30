@@ -956,19 +956,24 @@ export async function importarCatalogoDestinos() {
   return faltan.length
 }
 
-// Garantiza que cada Área Metropolitana exista como una ciudad (para datos ya cargados).
-export async function asegurarAreasMetro() {
-  for (const am of AREAS_METROPOLITANAS) {
-    let existe = false
-    if (isSupabaseConfigured) {
-      const { data } = await supabase.from('destinos').select('id').eq('departamento', am.departamento).eq('nombre', am.nombre).limit(1)
-      existe = !!(data && data.length)
-    } else {
-      seedDestinos()
-      existe = lsAllD().some((r) => r.departamento === am.departamento && r.nombre === am.nombre)
+// Elimina del catálogo los nombres específicos de áreas metropolitanas
+// (p. ej. "Área Metropolitana de Barranquilla"): se reemplazan por la genérica
+// "Área metropolitana" que ya viene en cada departamento.
+export async function limpiarAreasMetroEspecificas() {
+  let borrados = 0
+  const nombres = AREAS_METROPOLITANAS.map((a) => a.nombre)
+  if (isSupabaseConfigured) {
+    for (const nombre of nombres) {
+      const { data } = await supabase.from('destinos').select('id').eq('nombre', nombre)
+      for (const r of (data || [])) { await supabase.from('destinos').delete().eq('id', r.id); borrados++ }
     }
-    if (!existe) await saveDestino({ departamento: am.departamento, nombre: am.nombre, estado: 'activo' })
+    return borrados
   }
+  const prev = lsAllD()
+  const keep = prev.filter((r) => !nombres.includes(r.nombre))
+  borrados = prev.length - keep.length
+  lsSaveD(keep)
+  return borrados
 }
 
 // ---------------- MÓDULO 4.6: FUEC ----------------
