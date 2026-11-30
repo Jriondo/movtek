@@ -327,8 +327,11 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, onClose, 
     const cond = conductores.find((x) => String(x.id) === String(f.conductor_id))
     await saveRodamiento({ ...f, empresa_id: empresa?.id, conductor_nombre: cond ? nombreConductor(cond) : f.conductor_nombre, vehiculo_id: (vehiculos.find((x) => x.placa === f.placa) || {}).id || null })
       .catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
-    // Aviso push solo si es un servicio NUEVO y tiene conductor.
-    if (!f.id && f.conductor_id) notificarRutaNueva({ conductorId: f.conductor_id, empresaId: empresa?.id, cantidad: 1, fecha: f.fecha }).catch(() => {})
+    // Avisa al conductor si se le ACABA de asignar (servicio nuevo) o si al editar
+    // se le cambió/asignó un conductor distinto al que tenía.
+    if (f.conductor_id && String(f.conductor_id) !== String(base.conductor_id || '')) {
+      notificarRutaNueva({ conductorId: f.conductor_id, empresaId: empresa?.id, cantidad: 1, fecha: f.fecha }).catch(() => {})
+    }
     setBusy(false); onSaved()
   }
   return (
