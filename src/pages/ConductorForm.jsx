@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getConductor, saveConductor, buscarPersonaPorDocumento, datosComunes } from '../lib/db'
+import { getConductor, saveConductor, buscarPersonaPorDocumento, datosComunes, correoDuplicado } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import DocumentoAviso from '../components/DocumentoAviso'
@@ -62,6 +62,11 @@ export default function ConductorForm() {
     ])
     if (soloLectura) { setMsg('Tu rol solo permite ver la información del conductor, no modificarla.'); return }
     if (falt.length) { setMsg(mensajeFaltantes(falt)); return }
+    // Correo único entre conductores.
+    if (form.correo && form.correo.trim()) {
+      const rep = await correoDuplicado({ tabla: 'conductores', empresaId: empresa?.id, correo: form.correo, exceptId: form.id }).catch(() => null)
+      if (rep) { setMsg(`El correo ${form.correo.trim()} ya lo tiene otro conductor (${[rep.nombres, rep.apellidos].filter(Boolean).join(' ') || rep.documento || ''}). Usa otro.`); return }
+    }
     if (editando && !window.confirm('¿Estás seguro de guardar los cambios?')) return
     setBusy(true); setMsg(''); setAviso('')
     try {

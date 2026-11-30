@@ -479,6 +479,17 @@ function seedPropietarios() {
   ])
 }
 
+// Busca si un correo ya está usado por otro propietario (tabla 'propietarios') o conductor
+// (tabla 'conductores') de la empresa. Devuelve la ficha repetida o null.
+export async function correoDuplicado({ tabla, empresaId, correo, exceptId } = {}) {
+  const c = String(correo || '').trim().toLowerCase()
+  if (!c) return null
+  const lista = tabla === 'conductores'
+    ? await listConductores({ empresaId }).catch(() => [])
+    : await listPropietarios({ empresaId }).catch(() => [])
+  return lista.find((r) => String(r.correo || '').trim().toLowerCase() === c && String(r.id) !== String(exceptId || '')) || null
+}
+
 export async function listPropietarios({ empresaId = null, documento = '', nombre = '', estado = '' } = {}) {
   if (isSupabaseConfigured) {
     let q = supabase.from('propietarios').select('*').order('created_at', { ascending: false })

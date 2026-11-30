@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getPropietario, savePropietario, buscarPersonaPorDocumento, datosComunes, listVehiculos } from '../lib/db'
+import { getPropietario, savePropietario, buscarPersonaPorDocumento, datosComunes, listVehiculos, correoDuplicado } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import BuscarAgregar from '../components/BuscarAgregar'
@@ -90,6 +90,11 @@ export default function PropietarioForm() {
     req.push(esJuridica ? ['compania', 'Compañía'] : ['nombres', 'Nombres'])
     const falt = faltantes(form, req)
     if (falt.length) { setMsg(mensajeFaltantes(falt)); return }
+    // Correo único entre propietarios.
+    if (form.correo && form.correo.trim()) {
+      const rep = await correoDuplicado({ tabla: 'propietarios', empresaId: empresa?.id, correo: form.correo, exceptId: form.id }).catch(() => null)
+      if (rep) { setMsg(`El correo ${form.correo.trim()} ya lo tiene otro propietario (${rep.nombres || rep.compania || rep.documento || ''}). Usa otro.`); return }
+    }
     if (editando && !window.confirm('¿Estás seguro de guardar los cambios?')) return
     setBusy(true); setMsg('')
     try {

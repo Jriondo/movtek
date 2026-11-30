@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listVehiculos, exportVehiculosCsv } from '../lib/db'
+import { listVehiculos, exportVehiculosCsv, propietarioTieneVehiculo } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext'
 export default function Vehiculos() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
-  const { esPropietario } = useAuth()
+  const { esPropietario, propietarioId } = useAuth()
   const [placa, setPlaca] = useState('')
   const [movil, setMovil] = useState('')
   const [estado, setEstado] = useState('activo')
@@ -21,7 +21,10 @@ export default function Vehiculos() {
     setBuscado(true)
     try {
       const f = filtros || { estado }
-      setRows(await listVehiculos({ empresaId: empresa?.id, ...f }))
+      let vs = await listVehiculos({ empresaId: empresa?.id, ...f })
+      // El propietario solo ve SUS vehículos (propietario o tenedor).
+      if (esPropietario && propietarioId) vs = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+      setRows(vs)
     } finally {
       setLoading(false)
     }
