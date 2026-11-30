@@ -1899,6 +1899,26 @@ export async function generarCobrosMesManual({ empresaId, periodo }) {
   return r
 }
 
+// ¿Se debe BLOQUEAR la generación de FUEC de un vehículo por tener cobros vencidos?
+// Modo (en la empresa): 'off' (nunca), 'todos' (todo el parque), 'seleccion' (solo
+// vehículos marcados con bloquear_fuec_mora). Devuelve { bloqueado, vencidos, meses }.
+export async function fuecBloqueadoPorMora({ empresa, vehiculoId }) {
+  try {
+    if (!empresa?.id || !vehiculoId) return { bloqueado: false }
+    const modo = empresa.fuec_bloqueo_modo || 'off'
+    if (modo === 'off') return { bloqueado: false }
+    let aplica = modo === 'todos'
+    if (modo === 'seleccion') {
+      const v = await getVehiculo(vehiculoId).catch(() => null)
+      aplica = !!v?.bloquear_fuec_mora
+    }
+    if (!aplica) return { bloqueado: false }
+    const cobros = await listCobros({ empresaId: empresa.id, vehiculoId }).catch(() => [])
+    const vencidos = cobros.filter((c) => cobroVencido(c))
+    return { bloqueado: vencidos.length > 0, vencidos: vencidos.length, meses: vencidos.map((c) => c.periodo) }
+  } catch { return { bloqueado: false } }
+}
+
 // Nivel de uso del almacenamiento (estimado) para avisar antes de que se llene la base.
 // Límite por defecto: 500 MB (plan gratis de Supabase). El riesgo real de "colapso" es la
 // base, que se llena con las imágenes en base64; por eso medimos ese estimado.

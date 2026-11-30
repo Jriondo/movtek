@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listCobros, saveCobro, deleteCobro, generarCobrosMesManual, autoGenerarCobrosSiToca,
-  listVehiculos, listPropietarios, nombrePropietario,
+  listVehiculos, listPropietarios, nombrePropietario, saveEmpresa, saveVehiculo,
   periodoActual, periodoLabel, cobroVencido, fechaLocalISO, propietarioTieneVehiculo,
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -11,9 +11,21 @@ const money = (n) => '$' + (Number(n) || 0).toLocaleString('es-CO')
 const METODOS = ['Efectivo', 'Transferencia', 'Nequi', 'Daviplata', 'Otro']
 
 export default function Cobros() {
-  const { empresa } = useEmpresa() || {}
+  const { empresa, recargarEmpresas } = useEmpresa() || {}
   const { esAdmin, rol, esPropietario, propietarioId } = useAuth()
   const puedeGestionar = esAdmin || rol === 'admin_empresa'
+  const [modoBloqueo, setModoBloqueo] = useState(empresa?.fuec_bloqueo_modo || 'off')
+  useEffect(() => { setModoBloqueo(empresa?.fuec_bloqueo_modo || 'off') }, [empresa?.fuec_bloqueo_modo])
+
+  async function cambiarModoBloqueo(m) {
+    setModoBloqueo(m)
+    await saveEmpresa({ id: empresa.id, fuec_bloqueo_modo: m }).catch(() => {})
+    await recargarEmpresas?.()
+  }
+  async function toggleVehiculoBloqueo(v, on) {
+    setVehiculos((vs) => vs.map((x) => (String(x.id) === String(v.id) ? { ...x, bloquear_fuec_mora: on } : x)))
+    await saveVehiculo({ id: v.id, empresa_id: v.empresa_id, placa: v.placa, bloquear_fuec_mora: on }).catch(() => {})
+  }
 
   const [vista, setVista] = useState('mes')     // 'mes' | 'anio'
   const [periodo, setPeriodo] = useState(periodoActual())
@@ -122,6 +134,37 @@ export default function Cobros() {
       </div>
 
       {msg && <p className="rounded-xl bg-cloud px-4 py-2.5 text-sm font-semibold text-ink">{msg}</p>}
+
+      {/* Bloqueo de FUEC por mora */}
+      {puedeGestionar && (
+        <div className="card p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-ink">🔒 Bloquear FUEC por mora</p>
+              <p className="text-xs text-ink-soft">Si el vehículo tiene cobros vencidos, no podrá generar FUEC hasta ponerse al día.</p>
+            </div>
+            <select className="input ml-auto w-auto" value={modoBloqueo} onChange={(e) => cambiarModoBloqueo(e.target.value)}>
+              <option value="off">Desactivado</option>
+              <option value="todos">Todo el parque automotor</option>
+              <option value="seleccion">Solo vehículos seleccionados</option>
+            </select>
+          </div>
+          {modoBloqueo === 'seleccion' && (
+            <div className="mt-3 border-t border-cloud-line pt-3">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-faint">Vehículos con bloqueo activo</p>
+              <div className="flex flex-wrap gap-2">
+                {vehiculos.map((v) => (
+                  <label key={v.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold ${v.bloquear_fuec_mora ? 'border-brand-400 bg-brand-50 text-brand-600' : 'border-cloud-line text-ink-soft'}`}>
+                    <input type="checkbox" checked={!!v.bloquear_fuec_mora} onChange={(e) => toggleVehiculoBloqueo(v, e.target.checked)} />
+                    {v.placa}
+                  </label>
+                ))}
+                {vehiculos.length === 0 && <span className="text-sm text-ink-faint">No hay vehículos.</span>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Filtros */}
       <div className="card flex flex-wrap items-end gap-3 p-3">

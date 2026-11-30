@@ -4,6 +4,7 @@ import {
   listVehiculos, listConductores, nombreConductor, listClientes, nombreMostrar,
   listDestinos, saveFuec, getFuec, asegurarContratoGrupo, getLogosSistema,
   listTransportadoras, nombreTransportadora, contarFuecCliente, verificarHabilitacionFuec,
+  fuecBloqueadoPorMora,
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
@@ -192,6 +193,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     if (editando && !forzarNuevo && !window.confirm('¿Estás seguro de guardar los cambios en este FUEC?')) return
     if (limiteHijo) { setMsg('Este contrato maestro alcanzó el límite de 9999 FUEC. No se pueden generar más con este contrato.'); return }
     if (validacion.bloqueos.length) { setMsg(validacion.bloqueos[0]); return }
+    // Bloqueo por mora: si el vehículo tiene cobros vencidos y la empresa activó el bloqueo.
+    if (!editando && form.vehiculo_id) {
+      const mora = await fuecBloqueadoPorMora({ empresa, vehiculoId: form.vehiculo_id })
+      if (mora.bloqueado) {
+        setMsg(`🔒 El vehículo ${vehiculo?.placa || ''} tiene ${mora.vencidos} cobro(s) vencido(s). No se puede generar FUEC hasta ponerse al día (módulo Cobros).`)
+        return
+      }
+    }
     const primary = form.contratantes[0]
     if (primary.es_grupo && !ocasional.nombre && !ocasional.documento && !ocasional.empresa_nit) {
       setMsg('Completa los datos del contratante (grupo específico).'); return
