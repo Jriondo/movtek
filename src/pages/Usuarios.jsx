@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listUsuarios, saveUsuario, deleteUsuario, listPropietarios, nombrePropietario, ROLES, rolLabel, registrarCambio, getUsuarioPorEmail } from '../lib/db'
+import { listUsuarios, saveUsuario, deleteUsuario, listPropietarios, nombrePropietario, ROLES, rolLabel, registrarCambio, getUsuarioPorEmail, getUsuarioPorUsername } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -67,6 +67,13 @@ export default function Usuarios() {
     const yaCorreo = await getUsuarioPorEmail(form.email.trim()).catch(() => null)
     if (yaCorreo && String(yaCorreo.id) !== String(form.id)) {
       setMsg(`Ya existe un usuario con el correo ${form.email.trim()} (${rolLabel(yaCorreo.rol)}). Usa otro correo o edita el usuario existente.`); return
+    }
+    // Nombre de usuario ya tomado.
+    if (form.username && form.username.trim()) {
+      const yaUser = await getUsuarioPorUsername(form.username.trim()).catch(() => null)
+      if (yaUser && String(yaUser.id) !== String(form.id)) {
+        setMsg(`El nombre de usuario "${form.username.trim()}" ya está en uso${yaUser.nombre ? ` (${yaUser.nombre})` : ''}. Elige otro.`); return
+      }
     }
     setBusy(true)
     try {
@@ -189,7 +196,7 @@ export default function Usuarios() {
             )}
           </Field>
           <Field label="Nombre de usuario (opcional)">
-            <input className="input" value={form.username} onChange={(e) => set('username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase())} placeholder="ej. yair.riondo" />
+            <input className="input" value={form.username} onChange={(e) => set('username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase())} />
             <p className="mt-1 text-xs text-ink-soft">Puede iniciar sesión con este nombre o con su correo. Sin espacios ni @.</p>
           </Field>
         </div>

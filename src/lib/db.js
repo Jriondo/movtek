@@ -1224,6 +1224,17 @@ export async function getUsuarioPorEmail(email) {
   return mejorUsuario(lsAllU().filter((r) => String(r.email || '').trim().toLowerCase() === norm))
 }
 
+// Busca un usuario por su nombre de usuario (sin importar mayúsculas).
+export async function getUsuarioPorUsername(username) {
+  const u = String(username || '').trim().toLowerCase()
+  if (!u) return null
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('usuarios').select('*').ilike('username', u)
+    return (data || [])[0] || null
+  }
+  return lsAllU().find((r) => String(r.username || '').trim().toLowerCase() === u) || null
+}
+
 export async function saveUsuario(data) {
   const payload = { ...data }
   if (payload.email) payload.email = String(payload.email).trim() // evita espacios que rompen el login
