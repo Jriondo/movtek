@@ -1,0 +1,81 @@
+-- ============================================================
+--  ACTUALIZAR TODO (dejar la base al día con la app)
+--  Seguro de ejecutar varias veces. Corre TODO de una vez:
+--  Supabase → SQL Editor → New query → pega todo → Run.
+--  NO incluye el aislamiento por empresa (RLS); ese va aparte.
+-- ============================================================
+
+-- ---------- Login con correo o nombre de usuario ----------
+alter table usuarios add column if not exists username text;
+
+create or replace function email_por_identificador(p_identificador text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_id text := trim(p_identificador); v_email text;
+begin
+  if v_id is null or v_id = '' then return null; end if;
+  if position('@' in v_id) > 0 then return v_id; end if;
+  select email into v_email from usuarios
+  where lower(username) = lower(v_id) and coalesce(estado,'activo') <> 'inactivo'
+  order by created_at asc nulls last limit 1;
+  return v_email;
+end; $$;
+grant execute on function email_por_identificador(text) to anon, authenticated;
+
+-- ---------- Verificación de FUEC por QR (no expone todos) ----------
+create or replace function verificar_fuec(p_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_f fuec; v_e empresas;
+begin
+  select * into v_f from fuec where id = p_id;
+  if not found then return null; end if;
+  select * into v_e from empresas where id = v_f.empresa_id;
+  return jsonb_build_object('fuec', to_jsonb(v_f), 'empresa', to_jsonb(v_e));
+end; $$;
+grant execute on function verificar_fuec(uuid) to anon, authenticated;
+drop policy if exists "public_fuec_select" on fuec;
+
+-- ---------- Cobros (mensualidad por vehículo) ----------
+alter table vehiculos add column if not exists valor_cobro numeric;
+alter table empresas  add column if not exists cobros_ultimo_periodo text;
+
+create table if not exists cobros (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid references empresas(id) on delete cascade,
+  vehiculo_id uuid references vehiculos(id) on delete cascade,
+  placa text,
+  propietario_id uuid references propietarios(id) on delete set null,
+  tenedor_id uuid references propietarios(id) on delete set null,
+  periodo text, concepto text default 'Mensualidad', monto numeric default 0,
+  estado text default 'pendiente', fecha_pago date, metodo text, nota text,
+  created_at timestamptz default now()
+);
+create index if not exists idx_cobros_empresa on cobros (empresa_id);
+create index if not exists idx_cobros_periodo on cobros (periodo);
+create index if not exists idx_cobros_vehiculo on cobros (vehiculo_id);
+create unique index if not exists uq_cobros_vehiculo_periodo on cobros (vehiculo_id, periodo);
+alter table cobros enable row level security;
+drop policy if exists "dev_cobros_all" on cobros;
+create policy "dev_cobros_all" on cobros for all to authenticated using (true) with check (true);
+
+-- ---------- Bloqueo de FUEC por mora ----------
+alter table empresas  add column if not exists fuec_bloqueo_modo text default 'off';
+alter table vehiculos add column if not exists bloquear_fuec_mora boolean default false;
+
+-- ---------- Columnas que usa el Plan de rodamiento ----------
+alter table rodamiento add column if not exists estado text default 'programado';
+alter table rodamiento add column if not exists motivo_cancelacion text;
+alter table rodamiento add column if not exists hora_final text;
+alter table rodamiento add column if not exists tiempo text;
+alter table rodamiento add column if not exists ruta_id uuid;
+alter table rodamiento add column if not exists ruta text;
+alter table rodamiento add column if not exists origen text;
+alter table rodamiento add column if not exists destino text;
+alter table rodamiento add column if not exists empresa_cliente text;
+alter table rodamiento add column if not exists descripcion text;
+alter table rodamiento add column if not exists clase text;
+alter table rodamiento add column if not exists conductor_nombre text;
+update rodamiento set estado = 'programado' where estado is null;
+
+-- ---------- (Opcional) Índice único del nombre de usuario ----------
+-- Si falla, es porque hay nombres de usuario repetidos; límpialos y vuelve a correr SOLO esta línea.
+create unique index if not exists uq_usuarios_username on usuarios (lower(username)) where username is not null and username <> '';
