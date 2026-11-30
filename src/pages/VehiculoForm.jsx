@@ -140,12 +140,13 @@ export default function VehiculoForm() {
             <Field label="Modelo"><Select value={form.modelo} onChange={(v) => set('modelo', v)} options={modelos} /></Field>
             <Field label="Clase de vehículo"><Select value={form.clase} onChange={(v) => set('clase', v)} options={CLASES} /></Field>
             <Field label="Número interno (móvil)"><input className="input" value={form.numero_interno} onChange={(e) => set('numero_interno', e.target.value)} /></Field>
-            <Field label="Marca"><Select value={form.marca} onChange={setMarca} options={MARCAS} /></Field>
+            <Field label="Marca">
+              <input className="input" list="marcas-list" value={form.marca} onChange={(e) => set('marca', e.target.value)} placeholder="Escribe o elige…" />
+              <datalist id="marcas-list">{MARCAS.map((m) => <option key={m} value={m} />)}</datalist>
+            </Field>
             <Field label="Línea">
-              <select className="input" value={form.linea} onChange={(e) => set('linea', e.target.value)} disabled={!form.marca}>
-                <option value="">{form.marca ? 'Seleccione…' : 'Elige una marca primero'}</option>
-                {lineas.map((l) => <option key={l}>{l}</option>)}
-              </select>
+              <input className="input" list="lineas-list" value={form.linea} onChange={(e) => set('linea', e.target.value)} placeholder="Escribe o elige…" />
+              <datalist id="lineas-list">{lineas.map((l) => <option key={l} value={l} />)}</datalist>
             </Field>
             <Field label="Placa"><input className="input uppercase" value={form.placa} onChange={(e) => set('placa', e.target.value.toUpperCase())} onBlur={verificarPlaca} placeholder="ABC-1234" /></Field>
             <Field label="Cilindraje (cm³)"><input className="input" value={form.cilindraje} onChange={(e) => set('cilindraje', e.target.value)} /></Field>

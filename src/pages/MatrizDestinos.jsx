@@ -12,7 +12,21 @@ export default function MatrizDestinos() {
   const [total, setTotal] = useState(null)
   const [nuevo, setNuevo] = useState({ nombre: '' })
   const [error, setError] = useState('')
+  const [importando, setImportando] = useState(false)
   const prep = useRef(false)
+
+  async function actualizarCatalogo() {
+    setImportando(true); setError('')
+    try {
+      const nuevos = await importarCatalogoDestinos()
+      await asegurarAreasMetro()
+      setTotal(await contarDestinos())
+      setRows(await listDestinos({ departamento }))
+      alert(nuevos > 0 ? `✅ Se agregaron ${nuevos} municipio(s) nuevos.` : '✅ El catálogo ya estaba completo.')
+    } catch (e) {
+      setError('No se pudo actualizar el catálogo. ' + (e?.message || ''))
+    } finally { setImportando(false) }
+  }
 
   async function cargar() {
     setLoading(true)
@@ -57,9 +71,14 @@ export default function MatrizDestinos() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold text-ink">Matriz de destinos</h1>
-        <p className="mt-1 text-sm text-ink-soft">Ciudades de Colombia por departamento. {total != null && <span className="font-semibold">{total} destinos en total.</span>}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-ink">Matriz de destinos</h1>
+          <p className="mt-1 text-sm text-ink-soft">Ciudades de Colombia por departamento. {total != null && <span className="font-semibold">{total} destinos en total.</span>}</p>
+        </div>
+        <button onClick={actualizarCatalogo} disabled={importando} className="btn-ghost" title="Agrega todos los municipios que falten (no duplica)">
+          {importando ? 'Actualizando…' : '⬆️ Actualizar catálogo Colombia'}
+        </button>
       </div>
 
       {/* Selección */}

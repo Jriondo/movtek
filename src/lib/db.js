@@ -934,19 +934,26 @@ export async function deleteDestino(id) {
 }
 
 // Importa el catálogo completo de Colombia (departamentos + ciudades).
+// Idempotente: solo agrega los municipios que FALTEN (no duplica los ya existentes),
+// así se puede reimportar cuando se amplía la lista.
 export async function importarCatalogoDestinos() {
   const cat = catalogoDestinos()
+  const clave = (d) => `${d.departamento}||${String(d.nombre || '').trim().toLowerCase()}`
   if (isSupabaseConfigured) {
-    // Inserta por lotes para no exceder límites.
-    for (let i = 0; i < cat.length; i += 200) {
-      const lote = cat.slice(i, i + 200)
-      const { error } = await supabase.from('destinos').insert(lote)
-      if (error) throw error
+    const { data: existentes } = await supabase.from('destinos').select('departamento,nombre')
+    const yaHay = new Set((existentes || []).map(clave))
+    const faltan = cat.filter((c) => !yaHay.has(clave(c)))
+    for (let i = 0; i < faltan.length; i += 200) {
+      const lote = faltan.slice(i, i + 200)
+      if (lote.length) { const { error } = await supabase.from('destinos').insert(lote); if (error) throw error }
     }
-    return cat.length
+    return faltan.length
   }
-  lsSaveD(cat.map((c) => ({ id: newId(), ...c })))
-  return cat.length
+  const prev = lsAllD()
+  const yaHay = new Set(prev.map(clave))
+  const faltan = cat.filter((c) => !yaHay.has(clave(c)))
+  lsSaveD([...prev, ...faltan.map((c) => ({ id: newId(), ...c }))])
+  return faltan.length
 }
 
 // Garantiza que cada Área Metropolitana exista como una ciudad (para datos ya cargados).
