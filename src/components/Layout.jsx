@@ -17,8 +17,8 @@ const nav = [
   { to: '/destinos', label: 'Matriz destinos', icon: 'mapa', roles: ['admin', 'operativo'] },
   { to: '/fuec', label: 'FUEC', icon: 'fuec', roles: ['admin', 'operativo', 'propietario'] },
   { to: '/preoperacionales', label: 'Preoperacionales', icon: 'checklist', roles: ['admin', 'operativo', 'propietario', 'mantenimiento'] },
-  { to: '/rodamiento', label: 'Plan de rodamiento', icon: 'rodamiento', roles: ['admin'] }, // en construcción: solo superadmin
-  { to: '/mantenimiento', label: 'Plan de mantenimiento', icon: 'mantenimiento', roles: ['admin', 'operativo', 'propietario', 'mantenimiento'] },
+  { to: '/rodamiento', label: 'Plan de rodamiento', icon: 'rodamiento', roles: ['admin', 'operativo', 'propietario'] },
+  { to: '/mantenimiento', label: 'Plan de mantenimiento', icon: 'mantenimiento', roles: ['admin'] }, // en construcción: solo superadmin
   { to: '/cobros', label: 'Cobros', icon: 'fuec', roles: ['admin', 'propietario'] },
   { to: '/empresas', label: 'Empresas', icon: 'empresa', roles: ['admin'] },
   { to: '/usuarios', label: 'Usuarios', icon: 'usuarios', roles: ['admin'] },
@@ -40,7 +40,7 @@ export default function Layout() {
   const email = user?.email || 'socio@movtek.app'
   const initial = email[0]?.toUpperCase() || 'M'
   // El Administrador de empresa ve todo lo que ve el admin, salvo lo del sistema Movtek.
-  const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/rodamiento']
+  const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/mantenimiento']
   const navVisible = nav.filter((item) => {
     if (!item.roles) return true
     if (item.roles.includes(rol)) return true

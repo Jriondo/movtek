@@ -15,7 +15,20 @@ const EST = {
   ok: { label: '🟢 Al día', cls: 'bg-mint-500/15 text-mint-600' },
 }
 
+// Envoltorio: por ahora el módulo está en construcción y solo lo ve el superadministrador.
 export default function PlanMantenimiento() {
+  const { esAdmin } = useAuth()
+  if (!esAdmin) return (
+    <div className="card p-8 text-center">
+      <div className="text-4xl">🚧</div>
+      <h1 className="mt-3 font-display text-xl font-extrabold text-ink">Plan de mantenimiento</h1>
+      <p className="mt-1 text-sm text-ink-soft">Este módulo está en construcción. Pronto estará disponible.</p>
+    </div>
+  )
+  return <PlanMantenimientoInner />
+}
+
+function PlanMantenimientoInner() {
   const { empresa } = useEmpresa() || {}
   const { esPropietario, propietarioId } = useAuth()
   const [vehiculos, setVehiculos] = useState([])

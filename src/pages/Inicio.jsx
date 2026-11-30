@@ -14,8 +14,8 @@ const MODULOS = [
   { label: 'Matriz destinos', icon: 'mapa', to: '/destinos', desc: 'Ciudades de Colombia', roles: ['admin', 'operativo'] },
   { label: 'FUEC', icon: 'fuec', to: '/fuec', desc: 'Extracto del contrato', roles: ['admin', 'operativo', 'propietario'] },
   { label: 'Preoperacionales', icon: 'checklist', to: '/preoperacionales', desc: 'Revisiones diarias', roles: ['admin', 'operativo', 'propietario', 'mantenimiento'] },
-  { label: 'Plan de rodamiento', icon: 'rodamiento', to: '/rodamiento', desc: 'Programación por días', roles: ['admin'] }, // en construcción: solo superadmin
-  { label: 'Plan de mantenimiento', icon: 'mantenimiento', to: '/mantenimiento', desc: 'Preventivo y bitácora', roles: ['admin', 'operativo', 'propietario', 'mantenimiento'] },
+  { label: 'Plan de rodamiento', icon: 'rodamiento', to: '/rodamiento', desc: 'Programación por días', roles: ['admin', 'operativo', 'propietario'] },
+  { label: 'Plan de mantenimiento', icon: 'mantenimiento', to: '/mantenimiento', desc: 'Preventivo y bitácora', roles: ['admin'] }, // en construcción: solo superadmin
   { label: 'Cobros', icon: 'fuec', to: '/cobros', desc: 'Cuotas mensuales por vehículo', roles: ['admin', 'propietario'] },
   { label: 'Empresas', icon: 'empresa', to: '/empresas', desc: 'Plataforma de cada empresa', roles: ['admin'] },
   { label: 'Usuarios', icon: 'usuarios', to: '/usuarios', desc: 'Accesos y roles', roles: ['admin'] },
@@ -47,7 +47,7 @@ export default function Inicio() {
   }, [empresa?.id, verCobros, esPropietario, propietarioId])
   const totalVencido = useMemo(() => vencidos.reduce((s, c) => s + (Number(c.monto) || 0), 0), [vencidos])
   // El Administrador de empresa ve los módulos de nivel admin, salvo los del sistema (Movtek).
-  const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/rodamiento']
+  const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/mantenimiento']
   const modulos = MODULOS.filter((m) =>
     m.roles.includes(rol) ||
     (rol === 'admin_empresa' && m.roles.includes('admin') && !SISTEMA_SOLO.includes(m.to))
