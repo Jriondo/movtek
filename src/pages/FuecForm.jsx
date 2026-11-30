@@ -166,8 +166,9 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   }
   function addContratante() {
     const c = clientes.find((x) => String(x.id) === String(selCont))
-    if (!c || form.contratantes.some((x) => x.id === c.id)) return
-    set('contratantes', [...form.contratantes, {
+    if (!c) return
+    // Solo UN contratante por FUEC: el nuevo reemplaza al anterior.
+    set('contratantes', [{
       id: c.id, nombre: nombreMostrar(c), documento: c.documento || '', no_maestro: c.contrato_maestro_nro || '',
       es_grupo: !!c.es_grupo_especifico, tipo_contrato: c.tipo_contrato || '',
       resp_nombre: c.nombre_responsable || '', resp_cedula: c.doc_responsable || '',
@@ -353,8 +354,10 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
 
       {/* Contratante */}
       <ListaCard titulo="🏢 Contratante"
-        sel={<Picker value={selCont} onChange={setSelCont} onAdd={addContratante}
-          options={clientes.filter((c) => c.estado !== 'inactivo').map((c) => ({ id: c.id, label: `${nombreMostrar(c)}${c.contrato_maestro_nro ? ' · ' + c.contrato_maestro_nro : ''}` }))} placeholder="Selecciona contratante…" />}
+        sel={form.contratantes.length === 0
+          ? <Picker value={selCont} onChange={setSelCont} onAdd={addContratante}
+              options={clientes.filter((c) => c.estado !== 'inactivo').map((c) => ({ id: c.id, label: `${nombreMostrar(c)}${c.contrato_maestro_nro ? ' · ' + c.contrato_maestro_nro : ''}` }))} placeholder="Selecciona contratante…" />
+          : null}
         items={form.contratantes} render={(c) => `${c.nombre}${c.no_maestro ? ' · Maestro ' + c.no_maestro : ''}`} onQuitar={(i) => quitar('contratantes', i)}>
         <div className="mt-3">
           <label className="label">Objeto del contrato</label>
