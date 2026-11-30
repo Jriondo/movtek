@@ -1866,6 +1866,9 @@ export async function generarCobrosMes({ empresaId, periodo }) {
   let creados = 0
   for (const v of vehiculos) {
     if (yaTiene.has(String(v.id))) continue
+    // No cobrar meses ANTERIORES a cuando el vehículo se creó en el sistema.
+    const creado = String(v.created_at || '').slice(0, 7) // 'YYYY-MM'
+    if (creado && periodo < creado) continue
     await saveCobro({
       empresa_id: empresaId, vehiculo_id: v.id, placa: v.placa,
       propietario_id: v.propietario_id || null, tenedor_id: v.tenedor_id || null,
