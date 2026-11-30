@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   listVehiculos, listConductores, nombreConductor, listClientes, nombreMostrar,
@@ -547,13 +547,37 @@ function ListaCard({ titulo, sel, items, render, onQuitar, children }) {
   )
 }
 
+// Buscador desplegable: escribe para filtrar (nombre o cédula) o abre la lista.
 function Picker({ value, onChange, onAdd, options, placeholder }) {
+  const [abierto, setAbierto] = useState(false)
+  const [q, setQ] = useState('')
+  const ref = useRef(null)
+  const sel = options.find((o) => String(o.id) === String(value))
+  const texto = abierto ? q : (sel ? sel.label : '')
+  const filtradas = q.trim() ? options.filter((o) => o.label.toLowerCase().includes(q.trim().toLowerCase())) : options
+  useEffect(() => {
+    function onDoc(e) { if (ref.current && !ref.current.contains(e.target)) { setAbierto(false); setQ('') } }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [])
   return (
     <div className="flex gap-2">
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{placeholder}</option>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
+      <div className="relative flex-1" ref={ref}>
+        <input className="input w-full pr-8" value={texto} placeholder={placeholder}
+          onFocus={() => { setAbierto(true); setQ('') }}
+          onChange={(e) => { setQ(e.target.value); setAbierto(true); if (value) onChange('') }} />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint">▾</span>
+        {abierto && (
+          <div className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-cloud-line bg-white py-1 shadow-card">
+            {filtradas.map((o) => (
+              <button key={o.id} type="button" onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { onChange(o.id); setAbierto(false); setQ('') }}
+                className={`block w-full px-3 py-2 text-left text-sm hover:bg-cloud ${String(o.id) === String(value) ? 'bg-brand-50 font-bold text-brand-600' : 'text-ink'}`}>{o.label}</button>
+            ))}
+            {filtradas.length === 0 && <p className="px-3 py-2 text-sm text-ink-faint">Sin resultados</p>}
+          </div>
+        )}
+      </div>
       <button type="button" onClick={onAdd} className="btn-accent !px-3">+</button>
     </div>
   )
