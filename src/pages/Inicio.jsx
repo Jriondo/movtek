@@ -24,7 +24,7 @@ const MODULOS = [
 
 export default function Inicio() {
   const navigate = useNavigate()
-  const { rol, esAdmin, esPropietario, propietarioId } = useAuth()
+  const { rol, esAdmin, esPropietario, propietarioId, nombreUsuario } = useAuth()
   const { empresa } = useEmpresa() || {}
   const verCobros = esAdmin || rol === 'admin_empresa' || esPropietario
 
@@ -57,7 +57,7 @@ export default function Inicio() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-display text-2xl font-extrabold text-ink">Inicio</h1>
+        <h1 className="font-display text-2xl font-extrabold text-ink">{nombreUsuario ? `Hola, ${nombreUsuario}` : 'Inicio'}</h1>
         <p className="mt-1 text-sm text-ink-soft">Panel de {nombreEmp}. Accede rápido a tus módulos.</p>
       </div>
 

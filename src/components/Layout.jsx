@@ -35,10 +35,12 @@ const ROLES_UI = [
 ]
 
 export default function Layout() {
-  const { user, logout, demo, rol, rolReal, verComo, setVerComo } = useAuth()
+  const { user, logout, demo, rol, rolReal, verComo, setVerComo, nombreUsuario, usernameUsuario } = useAuth()
   const { empresa } = useEmpresa()
   const email = user?.email || 'socio@movtek.app'
-  const initial = email[0]?.toUpperCase() || 'M'
+  // Mostrar el nombre; si no hay, el nombre de usuario; si no, el correo.
+  const mostrar = nombreUsuario || usernameUsuario || email
+  const initial = mostrar[0]?.toUpperCase() || 'M'
   // El Administrador de empresa ve todo lo que ve el admin, salvo lo del sistema Movtek.
   const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/mantenimiento']
   const navVisible = nav.filter((item) => {
@@ -102,7 +104,7 @@ export default function Layout() {
         <div className="mt-auto flex items-center gap-3 rounded-xl border border-cloud-line p-3">
           <div className="grid h-9 w-9 flex-none place-items-center rounded-full bg-brand-100 font-bold text-brand-600">{initial}</div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-bold text-ink">{email}</p>
+            <p className="truncate text-xs font-bold text-ink" title={email}>{mostrar}</p>
             <p className="text-[11px] text-ink-faint">{rol === 'admin' ? 'Superadministrador' : rol === 'admin_empresa' ? 'Administrador' : rol === 'operativo' ? 'Operativo' : rol === 'mantenimiento' ? 'Mantenimiento' : 'Propietario'}{demo ? ' · demo' : ''}</p>
           </div>
           <button onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión" className="flex-none text-ink-faint hover:text-coral-500">
