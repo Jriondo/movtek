@@ -26,7 +26,9 @@ function rangoPreset(p) {
 
 export default function PlanRodamiento() {
   const { empresa } = useEmpresa() || {}
-  const { esPropietario, propietarioId } = useAuth()
+  const { esPropietario, propietarioId, esAdmin, esOperativo, rol } = useAuth()
+  // Solo operativo y administradores pueden crear/editar; los demás solo ven.
+  const puedeEditar = esAdmin || esOperativo || rol === 'admin_empresa'
   const [tab, setTab] = useState('crono')
   const [periodo, setPeriodo] = useState('mes')
   const [fIni, setFIni] = useState(() => rangoPreset('mes')[0])
@@ -62,10 +64,17 @@ export default function PlanRodamiento() {
   useEffect(() => { cargarServicios() }, [empresa?.id, desde, hasta])
 
   const filtrados = useMemo(() => {
+    let base = servicios
+    // El propietario solo ve los servicios asignados a SUS vehículos.
+    if (esPropietario && propietarioId) {
+      const ids = new Set(vehiculos.map((v) => String(v.id)))
+      const placas = new Set(vehiculos.map((v) => (v.placa || '').toUpperCase()))
+      base = base.filter((s) => ids.has(String(s.vehiculo_id)) || placas.has((s.placa || '').toUpperCase()))
+    }
     const t = q.trim().toLowerCase()
-    if (!t) return servicios
-    return servicios.filter((s) => [s.placa, s.conductor_nombre, s.ruta, s.empresa_cliente, s.origen, s.destino].some((x) => (x || '').toLowerCase().includes(t)))
-  }, [servicios, q])
+    if (!t) return base
+    return base.filter((s) => [s.placa, s.conductor_nombre, s.ruta, s.empresa_cliente, s.origen, s.destino].some((x) => (x || '').toLowerCase().includes(t)))
+  }, [servicios, q, esPropietario, propietarioId, vehiculos])
 
   async function borrarServicio(id) {
     if (!confirm('¿Eliminar este servicio del cronograma?')) return
@@ -96,14 +105,16 @@ export default function PlanRodamiento() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-2xl font-extrabold text-ink">🗓️ Plan de rodamiento</h1>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setTab(tab === 'crono' ? 'rutas' : 'crono')} className="btn-ghost">
-            {tab === 'crono' ? '⚙️ Rutas maestras' : '← Cronograma'}
-          </button>
+          {puedeEditar && (
+            <button onClick={() => setTab(tab === 'crono' ? 'rutas' : 'crono')} className="btn-ghost">
+              {tab === 'crono' ? '⚙️ Rutas maestras' : '← Cronograma'}
+            </button>
+          )}
           {tab === 'crono' && <>
             <button onClick={exportarExcel} className="btn-ghost">⬇️ Excel</button>
-            <button onClick={() => setModalServ({})} className="btn-primary">+ Servicio</button>
+            {puedeEditar && <button onClick={() => setModalServ({})} className="btn-primary">+ Servicio</button>}
           </>}
-          {tab === 'rutas' && <button onClick={() => setModalRuta({})} className="btn-primary">+ Ruta</button>}
+          {tab === 'rutas' && puedeEditar && <button onClick={() => setModalRuta({})} className="btn-primary">+ Ruta</button>}
         </div>
       </div>
 
@@ -163,12 +174,14 @@ export default function PlanRodamiento() {
                       <td className="px-2 py-1.5">{s.empresa_cliente || ''}</td>
                       <td className="whitespace-nowrap px-2 py-1.5">{s.clase || ''}</td>
                       <td className="whitespace-nowrap px-2 py-1.5 text-right">
-                        <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>
-                        <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500">✕</button>
+                        {puedeEditar ? <>
+                          <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>
+                          <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500">✕</button>
+                        </> : <span className="text-ink-faint">—</span>}
                       </td>
                     </tr>
                   ))}
-                  {filtrados.length === 0 && <tr><td colSpan={13} className="px-3 py-8 text-center text-ink-soft">Sin servicios. Usa “+ Servicio” para agregar al cronograma.</td></tr>}
+                  {filtrados.length === 0 && <tr><td colSpan={13} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa “+ Servicio” para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
                 </tbody>
               </table>
             </div>
