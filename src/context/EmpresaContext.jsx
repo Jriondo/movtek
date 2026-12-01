@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { listEmpresas, empresaMaestra, setActorHistorial, slugify } from '../lib/db'
 import { applyTheme } from '../lib/theme'
 import { useAuth } from './AuthContext'
-import { SLUG_URL } from '../lib/baseUrl'
+import { SLUG_URL, EMP_PARAM } from '../lib/baseUrl'
+const SLUG_ACTIVO = SLUG_URL || EMP_PARAM   // empresa por la URL (/e/slug) o por el enlace (?emp=slug)
 
 const esMaestraEmp = (e) => !!(e && (e.es_maestra || e.id === 'movtek' || (e.nombre || '').toLowerCase() === 'movtek'))
 const baseDeEmpresa = (e) => esMaestraEmp(e) ? '' : (e?.slug || slugify(e?.nombre || ''))
@@ -49,8 +50,8 @@ export function EmpresaProvider({ children }) {
 
   // Elige la empresa activa inicial: si la URL es /e/<slug>, esa manda; si no, la guardada o Movtek.
   function elegirInicial(list) {
-    if (SLUG_URL) {
-      const porUrl = list.find((e) => (e.slug || slugify(e.nombre)) === SLUG_URL)
+    if (SLUG_ACTIVO) {
+      const porUrl = list.find((e) => (e.slug || slugify(e.nombre)) === SLUG_ACTIVO)
       if (porUrl) return porUrl
     }
     let saved = null

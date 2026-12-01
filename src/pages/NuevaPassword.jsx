@@ -1,30 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getEmpresaPorSlug } from '../lib/db'
-import { applyTheme } from '../lib/theme'
+import { useEmpresa } from '../context/EmpresaContext'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
 
 export default function NuevaPassword() {
   const { actualizarPassword } = useAuth()
+  const { empresa } = useEmpresa() || {}   // la empresa del enlace (?emp=) — contexto ya la resuelve
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState(false)
-  const [empresa, setEmpresa] = useState(null)
-
-  // Muestra la empresa DESDE DONDE se pidió el restablecimiento (parámetro ?emp= del enlace).
-  useEffect(() => {
-    const m = (window.location.href || '').match(/[?&]emp=([^&#]+)/)
-    const slug = m ? decodeURIComponent(m[1]) : ''
-    if (!slug) return
-    getEmpresaPorSlug(slug).then((e) => {
-      if (e) { setEmpresa(e); if (e.color_primario) applyTheme({ primary: e.color_primario, accent: e.color_acento }) }
-    }).catch(() => {})
-  }, [])
 
   async function onSubmit(e) {
     e.preventDefault()
