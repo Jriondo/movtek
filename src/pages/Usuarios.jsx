@@ -75,6 +75,11 @@ export default function Usuarios() {
         setMsg(`El nombre de usuario "${form.username.trim()}" ya está en uso${yaUser.nombre ? ` (${yaUser.nombre})` : ''}. Elige otro.`); return
       }
     }
+    // Teléfono ya usado por otro usuario de la empresa.
+    if (form.telefono && form.telefono.trim()) {
+      const yaTel = usuarios.find((u) => String(u.id) !== String(form.id) && (u.telefono || '').trim() === form.telefono.trim())
+      if (yaTel) { setMsg(`El teléfono ${form.telefono.trim()} ya lo tiene otro usuario (${yaTel.nombre || yaTel.email || ''}). Usa otro.`); return }
+    }
     setBusy(true)
     try {
       // La empresa del usuario: la activa, o (desde Movtek) la elegida en el formulario.

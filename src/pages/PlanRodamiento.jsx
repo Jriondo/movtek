@@ -78,8 +78,11 @@ export default function PlanRodamiento() {
       base = base.filter((s) => ids.has(String(s.vehiculo_id)) || placas.has((s.placa || '').toUpperCase()))
     }
     const t = q.trim().toLowerCase()
-    if (!t) return base
-    return base.filter((s) => [s.placa, s.conductor_nombre, s.ruta, s.empresa_cliente, s.origen, s.destino].some((x) => (x || '').toLowerCase().includes(t)))
+    const res = t
+      ? base.filter((s) => [s.placa, s.conductor_nombre, s.ruta, s.empresa_cliente, s.origen, s.destino].some((x) => (x || '').toLowerCase().includes(t)))
+      : base
+    // Siempre ordenado por fecha y luego por la hora asignada.
+    return [...res].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.hora_inicial || '').localeCompare(b.hora_inicial || ''))
   }, [servicios, q, esPropietario, propietarioId, vehiculos])
 
   async function borrarServicio(id) {

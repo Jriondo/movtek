@@ -166,7 +166,12 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
 
   function addConductor() {
     const c = conductores.find((x) => String(x.id) === String(selCond))
-    if (!c || form.conductores.some((x) => x.id === c.id)) return
+    if (!c) return
+    if (form.conductores.some((x) => String(x.id) === String(c.id))) {
+      alert(`${nombreConductor(c)} ya está en la lista de conductores de este FUEC.`)
+      setSelCond('')
+      return
+    }
     set('conductores', [...form.conductores, {
       id: c.id, nombre: nombreConductor(c), documento: c.documento,
       licencia_numero: c.licencia_numero || '', licencia_vencimiento: c.licencia_vencimiento || '',
@@ -267,10 +272,13 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
         contratante_nombre: c_nombre, contratante_doc: c_doc,
         resp_nombre: r_nombre, resp_cedula: r_cedula, resp_telefono: r_tel, resp_direccion: r_dir,
         ocasional: primary.es_grupo ? ocasional : null,
+        // ORIGEN-DESTINO del documento = itinerario (origen – destino) + la descripción libre del usuario,
+        // calculado FRESCO cada vez (no se acumula al editar, porque la descripción no incluye el itinerario).
         origen_destino: (() => {
           const itin = (form.itinerarios || []).map((i) => `${i.ciudad_origen} - ${i.ciudad_destino}`).join(', ')
-          const extra = (form.origen_destino || '').trim()
-          return [itin, extra].filter(Boolean).join(itin && extra ? '. ' : '').toUpperCase()
+          const desc = (form.descripcion_recorrido || '').trim()
+          const combinado = [itin, desc].filter(Boolean).join('. ').toUpperCase()
+          return combinado || (form.origen_destino || '').trim().toUpperCase() // respaldo para FUEC viejos sin itinerario
         })(),
         usuario: (user?.email || '').split('@')[0] || 'usuario',
         estado: 'activo',
@@ -449,8 +457,9 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
           </ul>
         )}
         <div className="mt-3">
-          <label className="label">Descripción de recorrido</label>
-          <textarea className="input h-16" value={form.origen_destino} onChange={(e) => set('origen_destino', e.target.value)} />
+          <label className="label">Descripción de recorrido (opcional)</label>
+          <textarea className="input h-16" value={form.descripcion_recorrido} onChange={(e) => set('descripcion_recorrido', e.target.value)} placeholder="Texto adicional. El origen y destino ya salen del itinerario de arriba." />
+          <p className="mt-1 text-xs text-ink-faint">El origen → destino se toma del itinerario. Aquí solo va texto extra (ej. “Y viceversa”).</p>
         </div>
       </div>
 

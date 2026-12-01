@@ -1002,16 +1002,7 @@ export async function saveFuec(data) {
   const esNuevo = !data.id
   let res
   if (isSupabaseConfigured) {
-    if (payload.id) {
-      const { id, created_at, ...rest } = payload
-      const { data: d, error } = await supabase.from('fuec').update(nulls(rest)).eq('id', id).select().single()
-      if (error) throw error
-      res = d
-    } else {
-      const { data: d, error } = await supabase.from('fuec').insert(nulls(payload)).select().single()
-      if (error) throw error
-      res = d
-    }
+    res = await guardarFilaTolerante('fuec', payload)
   } else {
     const rows = lsAllF()
     if (payload.id) {
@@ -1220,17 +1211,8 @@ export async function saveUsuario(data) {
   if (payload.email) payload.email = String(payload.email).trim() // evita espacios que rompen el login
   let res
   if (isSupabaseConfigured) {
-    if (payload.id) {
-      const { id, created_at, ...rest } = payload
-      const { data: d, error } = await supabase.from('usuarios').update(nulls(rest)).eq('id', id).select().single()
-      if (error) throw error
-      res = d
-    } else {
-      delete payload.id
-      const { data: d, error } = await supabase.from('usuarios').insert(nulls(payload)).select().single()
-      if (error) throw error
-      res = d
-    }
+    // Tolerante: si falta una columna nueva (p. ej. 'telefono') la omite y reintenta.
+    res = await guardarFilaTolerante('usuarios', payload)
   } else {
     const rows = lsAllU()
     if (payload.id) {
