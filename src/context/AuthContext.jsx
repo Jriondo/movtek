@@ -135,6 +135,12 @@ export function AuthProvider({ children }) {
       }
       return { ok: false, error: error.message }
     }
+    // Supabase NO da error si el correo ya existe (por seguridad): lo detecta por 'identities' vacío.
+    // En ese caso igual le mandamos un enlace para que entre / cree su contraseña.
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      try { await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/nueva-password` }) } catch {}
+      return { ok: true, yaExiste: true }
+    }
     return { ok: true, needsConfirmation: !data.session }
   }
 
