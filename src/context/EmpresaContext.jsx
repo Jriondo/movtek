@@ -77,6 +77,15 @@ export function EmpresaProvider({ children }) {
     applyTheme({ primary: empresa.color_primario, accent: empresa.color_acento })
     try { localStorage.setItem(LS_KEY, empresa.id) } catch {}
     guardarSnapshot(empresa)
+    // Título e ícono de la pestaña del navegador según la empresa activa.
+    try {
+      document.title = empresa.nombre || 'Movtek'
+      if (empresa.logo_url) {
+        let link = document.querySelector("link[rel~='icon']")
+        if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
+        link.href = empresa.logo_url
+      }
+    } catch { /* noop */ }
   }, [empresa])
 
   function cambiarEmpresa(id) {
