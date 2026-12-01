@@ -16,20 +16,31 @@ export default function NuevaPassword() {
   const [error, setError] = useState('')
   const [ok, setOk] = useState(false)
   const [validando, setValidando] = useState(false)
+  const [expirado, setExpirado] = useState(false)
 
   // Valida el enlace de restablecer EN EL NAVEGADOR (token_hash). Así el token no lo consume
   // un escáner de correo (que no ejecuta JS) antes que el usuario.
   useEffect(() => {
     if (!isSupabaseConfigured) return
-    const m = (window.location.href || '').match(/[?&]token_hash=([^&#]+)/)
+    const href = window.location.href || ''
+    // Si Supabase ya devolvió un error en el enlace (vencido/usado), lo mostramos directo.
+    if (/error_code=otp_expired|error=access_denied/.test(href)) { setExpirado(true); return }
+    const m = href.match(/[?&]token_hash=([^&#]+)/)
     const th = m ? decodeURIComponent(m[1]) : ''
     if (!th) return
     setValidando(true)
     supabase.auth.verifyOtp({ token_hash: th, type: 'recovery' })
-      .then(({ error }) => { if (error) setError('El enlace ya no es válido o expiró. Pide uno nuevo.') })
-      .catch(() => setError('El enlace ya no es válido o expiró. Pide uno nuevo.'))
+      .then(({ error }) => { if (error) setExpirado(true) })
+      .catch(() => setExpirado(true))
       .finally(() => setValidando(false))
   }, [])
+
+  // Vuelve al login de la empresa para pedir un enlace nuevo.
+  function pedirNuevo() {
+    const m = (window.location.href || '').match(/[?&]emp=([^&#]+)/)
+    const slug = empresa?.slug || (m ? decodeURIComponent(m[1]) : '')
+    window.location.assign(slug ? `/e/${slug}` : '/login')
+  }
 
   async function onSubmit(e) {
     e.preventDefault()
@@ -42,7 +53,9 @@ export default function NuevaPassword() {
       setOk(true)
       setTimeout(() => navigate('/'), 1500)
     } catch (err) {
-      setError((err?.message || '').replace('demo: ', '') || 'No se pudo cambiar la contraseña.')
+      const msg = (err?.message || '').toLowerCase()
+      if (msg.includes('session') || msg.includes('expired') || msg.includes('invalid')) setExpirado(true)
+      else setError((err?.message || '').replace('demo: ', '') || 'No se pudo cambiar la contraseña.')
     } finally { setBusy(false) }
   }
 
@@ -55,17 +68,29 @@ export default function NuevaPassword() {
             : <Logo />}
           {empresa?.nombre && <p className="mt-2 font-display text-base font-extrabold text-ink">{empresa.nombre}</p>}
         </div>
-        <h2 className="font-display text-2xl font-extrabold text-ink">Nueva contraseña</h2>
-        <p className="mt-1 text-sm text-ink-soft">Crea tu nueva contraseña para ingresar.</p>
-        {ok ? (
-          <p className="mt-6 rounded-xl bg-mint-500/15 px-4 py-3 text-sm font-medium text-mint-600">✅ Contraseña actualizada. Entrando…</p>
+
+        {expirado ? (
+          <div className="text-center">
+            <div className="text-4xl">⌛</div>
+            <h2 className="mt-3 font-display text-2xl font-extrabold text-ink">El enlace expiró</h2>
+            <p className="mt-1 text-sm text-ink-soft">Este enlace ya no es válido o ya se usó. Solicita uno nuevo para crear tu contraseña.</p>
+            <button onClick={pedirNuevo} className="btn-primary mt-6 w-full">Solicitar un enlace nuevo</button>
+          </div>
         ) : (
-          <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
-            <div><label className="label">Nueva contraseña</label><PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-            <div><label className="label">Repite la contraseña</label><PasswordInput value={password2} onChange={(e) => setPassword2(e.target.value)} required /></div>
-            {error && <p className="rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-medium text-coral-500">{error}</p>}
-            <button className="btn-primary mt-1 w-full" disabled={busy || validando}>{validando ? 'Validando enlace…' : busy ? 'Guardando…' : 'Guardar contraseña'}</button>
-          </form>
+          <>
+            <h2 className="font-display text-2xl font-extrabold text-ink">Nueva contraseña</h2>
+            <p className="mt-1 text-sm text-ink-soft">Crea tu nueva contraseña para ingresar.</p>
+            {ok ? (
+              <p className="mt-6 rounded-xl bg-mint-500/15 px-4 py-3 text-sm font-medium text-mint-600">✅ Contraseña actualizada. Entrando…</p>
+            ) : (
+              <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
+                <div><label className="label">Nueva contraseña</label><PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+                <div><label className="label">Repite la contraseña</label><PasswordInput value={password2} onChange={(e) => setPassword2(e.target.value)} required /></div>
+                {error && <p className="rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-medium text-coral-500">{error}</p>}
+                <button className="btn-primary mt-1 w-full" disabled={busy || validando}>{validando ? 'Validando enlace…' : busy ? 'Guardando…' : 'Guardar contraseña'}</button>
+              </form>
+            )}
+          </>
         )}
       </div>
     </div>
