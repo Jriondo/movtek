@@ -240,20 +240,23 @@ export default function FuecDocumento({ f, empresa, qr }) {
 
         {/* Conductores — las filas se adelgazan según cuántos haya (1 = más altas, hasta 7 = delgadas)
             para que el FUEC siga cabiendo en 2 hojas. */}
-        <table><colgroup><col style={{ width: '45%' }} /><col style={{ width: '18%' }} /><col style={{ width: '22%' }} /><col style={{ width: '15%' }} /></colgroup><tbody>
-          <tr className="center b sm"><td>NOMBRES Y APELLIDOS.</td><td>NUMERO CÉDULA</td><td>NUMERO DE LICENCIA CONDUCCION</td><td>VIGENCIA</td></tr>
+        <table><colgroup><col style={{ width: '17%' }} /><col style={{ width: '27%' }} /><col style={{ width: '16%' }} /><col style={{ width: '16%' }} /><col /></colgroup><tbody>
+          <tr className="center b sm">
+            <td rowSpan={1 + Math.max((f.conductores || []).length, 1)} style={{ verticalAlign: 'middle' }}>DATOS DEL CONDUCTOR</td>
+            <td>NOMBRES Y APELLIDOS</td><td>NUMERO CÉDULA</td><td>NUMERO DE LICENCIA CONDUCCION</td><td>VIGENCIA</td>
+          </tr>
           {(f.conductores || []).map((c, i) => (
             <tr key={i} className="center" style={condRow}>
-              <td style={{ textAlign: 'left', ...condCell }}><span className="sm" style={{ color: '#333' }}>DATOS DEL CONDUCTOR</span>&nbsp;&nbsp;{i + 1}- {c.nombre}</td>
+              <td style={{ textAlign: 'left', ...condCell }}>{i + 1}- {c.nombre}</td>
               <td style={condCell}>{c.documento || ''}</td><td style={condCell}>{c.licencia_numero || ''}</td><td style={condCell}>{fmt(c.licencia_vencimiento)}</td>
             </tr>
           ))}
           {!(f.conductores || []).length && <tr><td colSpan={4} className="center sm">Sin conductores</td></tr>}
         </tbody></table>
 
-        {/* Responsable del contratante */}
+        {/* Responsable del contratante — mismas columnas que arriba para que las líneas queden alineadas */}
         <table><colgroup><col style={{ width: '17%' }} /><col style={{ width: '27%' }} /><col style={{ width: '16%' }} /><col style={{ width: '16%' }} /><col /></colgroup><tbody>
-          <tr className="center b sm"><td rowSpan={2}>RESPONSABLE DEL CONTRATANTE</td><td>NOMBRE Y APELLIDOS</td><td>NUMERO DE CEDULA</td><td>TELEFONO</td><td>DIRECCIÓN</td></tr>
+          <tr className="center b sm"><td rowSpan={2} style={{ verticalAlign: 'middle' }}>RESPONSABLE DEL CONTRATANTE</td><td>NOMBRE Y APELLIDOS</td><td>NUMERO DE CEDULA</td><td>TELEFONO</td><td>DIRECCIÓN</td></tr>
           <tr className="center tall"><td>{f.resp_nombre || ''}</td><td>{f.resp_cedula || ''}</td><td>{f.resp_telefono || ''}</td><td>{f.resp_direccion || ''}</td></tr>
         </tbody></table>
 
