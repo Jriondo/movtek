@@ -17,6 +17,7 @@ alter table rodamiento add column if not exists descripcion text;
 alter table rodamiento add column if not exists clase text;
 alter table rodamiento add column if not exists conductor_nombre text;
 alter table rodamiento add column if not exists novedad text;              -- novedad reportada por el conductor al terminar
+alter table rodamiento add column if not exists hora_inicio text;          -- hora REAL en que el conductor inició el servicio
 
 -- Rutas maestras: tipo (fija/ocasional) y hora fija.
 alter table rutas_maestras add column if not exists tipo text default 'ocasional';

@@ -11,7 +11,7 @@ import { useAuth } from '../context/AuthContext'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const hhmm = (t) => (t ? String(t).slice(0, 5) : '')
-const estadoServicioLabel = (r) => r.estado === 'cancelado' ? 'Cancelado' : (r.hora_final ? 'Realizado' : 'Pendiente')
+const estadoServicioLabel = (r) => r.estado === 'cancelado' ? 'Cancelado' : (r.hora_final ? 'Realizado' : (r.hora_inicio ? 'En curso' : 'Pendiente'))
 const PERIODOS = [['todos', 'Todos'], ['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]
 
 // [desde, hasta] para un preset de periodo (basado en hoy). 'todos'/'personalizado' → sin rango fijo.
@@ -90,9 +90,10 @@ export default function PlanRodamiento() {
       { label: 'NOMBRE CONDUCTOR', get: (r) => r.conductor_nombre || '' },
       { label: 'Descripción del recorrido', get: (r) => r.descripcion || '' },
       { label: 'Estado', get: (r) => estadoServicioLabel(r),
-        color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : (r.hora_final ? 'FF16A34A' : null) },
-      { label: 'hora inicial recorrido', get: (r) => hhmm(r.hora_inicial) },
-      { label: 'Hora final recorrido', get: (r) => hhmm(r.hora_final) },
+        color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : (r.hora_final ? 'FF16A34A' : (r.hora_inicio ? 'FF0E9488' : null)) },
+      { label: 'Hora asignada', get: (r) => hhmm(r.hora_inicial) },
+      { label: 'Hora de inicio (real)', get: (r) => hhmm(r.hora_inicio) },
+      { label: 'Hora final', get: (r) => hhmm(r.hora_final) },
       { label: 'Tiempo de recorrido', get: (r) => (r.estado === 'cancelado' ? '' : (r.tiempo || tiempoRecorrido(r.hora_inicial, r.hora_final))) },
       { label: 'Ruta', get: (r) => r.ruta || '' },
       { label: 'Origen', get: (r) => r.origen || '' },
@@ -154,7 +155,7 @@ export default function PlanRodamiento() {
               <table className="w-full min-w-[1100px] text-xs">
                 <thead>
                   <tr className="bg-cloud text-left">
-                    {['Fecha', 'Placa', 'Conductor', 'Descripción', 'Estado', 'H. inicial', 'H. final', 'Tiempo', 'Ruta', 'Origen', 'Destino', 'Empresa', 'Clase', 'Motivo / Novedad', ''].map((h) => (
+                    {['Fecha', 'Placa', 'Conductor', 'Descripción', 'Estado', 'Asignada', 'Inicio', 'H. final', 'Tiempo', 'Ruta', 'Origen', 'Destino', 'Empresa', 'Clase', 'Motivo / Novedad', ''].map((h) => (
                       <th key={h} className="whitespace-nowrap px-2 py-2 font-bold text-ink">{h}</th>
                     ))}
                   </tr>
@@ -171,9 +172,12 @@ export default function PlanRodamiento() {
                           ? <span className="pill bg-coral-400/15 text-coral-600">✕ Cancelado</span>
                           : s.hora_final
                             ? <span className="pill bg-mint-500/15 text-mint-600">✓ Realizado</span>
-                            : <span className="pill bg-amber-400/20 text-amber-700">⏳ Pendiente</span>}
+                            : s.hora_inicio
+                              ? <span className="pill bg-teal-400/20 text-teal-700">▶ En curso</span>
+                              : <span className="pill bg-amber-400/20 text-amber-700">⏳ Pendiente</span>}
                       </td>
                       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_inicial)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_inicio)}</td>
                       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_final)}</td>
                       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
                         {s.estado === 'cancelado'
@@ -200,7 +204,7 @@ export default function PlanRodamiento() {
                       </td>
                     </tr>
                   ))}
-                  {filtrados.length === 0 && <tr><td colSpan={15} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa “+ Servicio” para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
+                  {filtrados.length === 0 && <tr><td colSpan={16} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa “+ Servicio” para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
                 </tbody>
               </table>
             </div>

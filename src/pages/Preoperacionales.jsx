@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listPreoperacionales, listVehiculos, fechaLocalISO, slugify, getPropietario, nombrePropietario, propietarioTieneVehiculo } from '../lib/db'
+import { listPreoperacionales, listVehiculos, fechaLocalISO, slugify, getPropietario, nombrePropietario, propietarioTieneVehiculo, deletePreoperacional } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
@@ -56,7 +56,14 @@ const nombreEstado = (r) => (r.tipo && r.tipo !== TIPO.PREOP) ? '—' : (r.estad
 export default function Preoperacionales() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa() || {}
-  const { esPropietario, propietarioId } = useAuth()
+  const { esPropietario, propietarioId, esAdmin } = useAuth()
+
+  // Solo el superadministrador puede eliminar una preoperacional.
+  async function eliminarPreop(r) {
+    if (!confirm(`¿Eliminar este registro?\n\n${r.fecha} · ${r.placa || ''} · ${r.conductor_nombre || ''}\n\nEsta acción no se puede deshacer.`)) return
+    try { await deletePreoperacional(r.id); await cargar() }
+    catch (e) { alert('No se pudo eliminar. ' + (e?.message || '')) }
+  }
   const [copiado, setCopiado] = useState(false)
   const [periodo, setPeriodo] = useState('mes')
   const [fIni, setFIni] = useState(() => rangoPreset('mes')[0])
@@ -306,7 +313,10 @@ export default function Preoperacionales() {
                 <td className="whitespace-nowrap px-3 py-2.5">{nombreTipo(r.tipo)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5">{nombreEstado(r)}</td>
                 <td className="px-3 py-2.5 text-right">
-                  {(!r.tipo || r.tipo === TIPO.PREOP) && <button onClick={() => setDetalle(r)} className="text-xs font-semibold text-brand-500 hover:underline">Ver</button>}
+                  <div className="flex items-center justify-end gap-2">
+                    {(!r.tipo || r.tipo === TIPO.PREOP) && <button onClick={() => setDetalle(r)} className="text-xs font-semibold text-brand-500 hover:underline">Ver</button>}
+                    {esAdmin && <button onClick={() => eliminarPreop(r)} className="text-xs font-semibold text-coral-500 hover:underline" title="Eliminar (solo superadministrador)">🗑️</button>}
+                  </div>
                 </td>
               </tr>
             ))}

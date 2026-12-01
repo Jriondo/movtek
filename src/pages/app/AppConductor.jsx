@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_URL } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listMantRegistro, saveMantRegistro, getMantTipos, MANT_TIPOS_DEFAULT, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listMantRegistro, saveMantRegistro, getMantTipos, MANT_TIPOS_DEFAULT, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -589,11 +589,20 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const nVenc = alertas.filter((a) => a._est === 'vencido').length
   const nProx = alertas.filter((a) => a._est === 'proximo').length
 
+  // El conductor INICIA el servicio: guarda la hora real de inicio.
+  async function iniciarServicio(r) {
+    const ahora = new Date().toTimeString().slice(0, 5)
+    await saveRodamiento({ ...r, hora_inicio: ahora, estado: 'en_curso' }).catch(() => {})
+    cargarRodas()
+  }
+
   async function guardarAccion({ hora_final, motivo, novedad }) {
     const s = accion.servicio
     if (accion.tipo === 'terminar') {
       if (!hora_final) return
-      await saveRodamiento({ ...s, hora_final, estado: 'completado', novedad: novedad || '' }).catch(() => {})
+      // El tiempo se mide desde la hora REAL de inicio (si la hay); si no, desde la asignada.
+      const desde = s.hora_inicio || s.hora_inicial
+      await saveRodamiento({ ...s, hora_final, estado: 'completado', novedad: novedad || '', tiempo: tiempoRecorrido(desde, hora_final) }).catch(() => {})
     } else {
       await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' }).catch(() => {})
     }
@@ -632,37 +641,56 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       ) : (
         <div className="flex flex-col gap-2">
           {items.map((r) => {
-            const hora = (r.hora_inicial || '').slice(0, 5)
-            const horaF = (r.hora_final || '').slice(0, 5)
+            const hora = (r.hora_inicial || '').slice(0, 5)     // hora asignada
+            const horaI = (r.hora_inicio || '').slice(0, 5)      // hora real de inicio
+            const horaF = (r.hora_final || '').slice(0, 5)       // hora final
             const cancelado = r.estado === 'cancelado'
             const completado = !!horaF && !cancelado
+            const iniciado = !!horaI && !completado && !cancelado
             const pendiente = !completado && !cancelado
             return (
-              <div key={r.id} className="rounded-xl px-3 py-2.5" style={{ background: cancelado ? '#241515' : '#13201a', border: `1px solid ${cancelado ? '#4a2a2a' : '#203a2d'}` }}>
+              <div key={r.id} className="rounded-xl px-3 py-2.5" style={{ background: cancelado ? '#241515' : '#13201a', border: `1px solid ${cancelado ? '#4a2a2a' : iniciado ? '#2a5a3a' : '#203a2d'}` }}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold capitalize" style={{ color: '#8fb6a3' }}>{fechaCorta(r.fecha)}{r.descripcion ? ` · ${r.descripcion}` : ''}</span>
-                  {hora && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums" style={{ background: '#172a12', color: '#b6f08a' }}>{hora}{horaF ? `–${horaF}` : ''}</span>}
+                  {hora && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums" style={{ background: '#172a12', color: '#b6f08a' }}>Asignada {hora}</span>}
                 </div>
                 <p className="font-display text-base font-extrabold" style={{ color: '#eafff3' }}>{r.ruta || 'Sin ruta'}</p>
                 {(r.origen || r.destino) && <p className="text-xs" style={{ color: '#8fb6a3' }}>{r.origen || '—'} → {r.destino || '—'}</p>}
                 <p className="text-[11px]" style={{ color: '#5f8a74' }}>{[r.placa, r.empresa_cliente].filter(Boolean).join(' · ')}</p>
 
+                {/* Tiempos reales */}
+                {(horaI || horaF) && (
+                  <p className="mt-1 text-[11px] tabular-nums" style={{ color: '#8fb6a3' }}>
+                    {horaI && <>▶ Inició <b style={{ color: '#b6f08a' }}>{horaI}</b></>}
+                    {horaF && <> · ⏹ Terminó <b style={{ color: '#7dffb9' }}>{horaF}</b></>}
+                  </p>
+                )}
+
                 {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#7dffb9' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}</p>}
                 {cancelado && <p className="mt-1 text-xs font-bold" style={{ color: '#f5a3a3' }}>✕ No realizado{r.motivo_cancelacion ? ` · ${r.motivo_cancelacion}` : ''}</p>}
-                {pendiente && (() => {
-                  const puedeTerminar = yaInicioServicio(r)
+
+                {pendiente && !iniciado && (() => {
+                  const puedeIniciar = yaInicioServicio(r)
                   return (
                     <>
                       <div className="mt-2 flex gap-2">
-                        <button onClick={() => puedeTerminar && setAccion({ tipo: 'terminar', servicio: r })} disabled={!puedeTerminar}
+                        <button onClick={() => puedeIniciar && iniciarServicio(r)} disabled={!puedeIniciar}
                           className="flex-1 rounded-lg py-2 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
-                          style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>✓ Terminé</button>
+                          style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>▶ Iniciar</button>
                         <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
                       </div>
-                      {!puedeTerminar && hora && <p className="mt-1 text-[10px] font-semibold" style={{ color: '#f5d98a' }}>⏳ Podrás marcar "Terminé" a partir de las {hora}{r.fecha > hoyISO ? ` del ${fechaCorta(r.fecha)}` : ''}.</p>}
+                      {!puedeIniciar && hora && <p className="mt-1 text-[10px] font-semibold" style={{ color: '#f5d98a' }}>⏳ Podrás iniciar a partir de las {hora}{r.fecha > hoyISO ? ` del ${fechaCorta(r.fecha)}` : ''}.</p>}
                     </>
                   )
                 })()}
+
+                {iniciado && (
+                  <div className="mt-2 flex gap-2">
+                    <button onClick={() => setAccion({ tipo: 'terminar', servicio: r })}
+                      className="flex-1 rounded-lg py-2 text-xs font-extrabold" style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>✓ Terminé</button>
+                    <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
+                  </div>
+                )}
               </div>
             )
           })}
@@ -704,7 +732,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 sm:place-items-center" onClick={onClose}>
       <div className="w-full rounded-t-3xl bg-white p-5 sm:max-w-sm sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-lg font-extrabold text-ink">{esTerminar ? '✓ Terminar servicio' : '✕ No pude terminar'}</h2>
-        <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicial ? ` · inició ${(s.hora_inicial || '').slice(0, 5)}` : ''}</p>
+        <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicio ? ` · inició ${(s.hora_inicio || '').slice(0, 5)}` : (s.hora_inicial ? ` · asignada ${(s.hora_inicial || '').slice(0, 5)}` : '')}</p>
         {esTerminar ? (
           <>
             <div className="mt-4">

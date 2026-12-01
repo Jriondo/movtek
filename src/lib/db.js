@@ -1418,6 +1418,17 @@ export async function savePreoperacional(data) {
   return res
 }
 
+// Elimina una preoperacional (solo lo usa el superadministrador).
+export async function deletePreoperacional(id) {
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('preoperacionales').delete().eq('id', id)
+    if (error) throw error
+  } else {
+    lsSavePre(lsAllPre().filter((r) => String(r.id) !== String(id)))
+  }
+  registrarCambio({ accion: 'eliminar', entidad: 'Preoperacional', descripcion: `ID ${id}` })
+}
+
 // ¿Este documento corresponde a un conductor registrado y CON vehículo activo asignado?
 // Se usa para el autoregistro del conductor desde la app.
 export async function conductorRegistrable({ empresaId, documento }) {
