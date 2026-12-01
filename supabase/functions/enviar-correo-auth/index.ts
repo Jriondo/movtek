@@ -58,7 +58,11 @@ Deno.serve(async (req) => {
     }
     try {
       let emp: any = null
-      const slug = (user.user_metadata && user.user_metadata.empresa_slug) || ''
+      // Empresa: 1) la del link de la solicitud (?emp=), 2) la del registro (metadata), 3) por el correo.
+      let slug = ''
+      const mEmp = (ed.redirect_to || '').match(/[?&]emp=([^&]+)/)
+      if (mEmp) slug = decodeURIComponent(mEmp[1])
+      if (!slug) slug = (user.user_metadata && user.user_metadata.empresa_slug) || ''
       if (slug) {
         const a = await traer(`${SUPABASE_URL}/rest/v1/empresas?slug=eq.${encodeURIComponent(slug)}&select=nombre,razon_social,logo_url,color_primario&limit=1`)
         if (Array.isArray(a) && a[0]) emp = a[0]

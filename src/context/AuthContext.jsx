@@ -3,6 +3,9 @@ import { supabase, supabaseAux, isSupabaseConfigured } from '../lib/supabase'
 import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado } from '../lib/db'
 import { SLUG_URL } from '../lib/baseUrl'
 
+// Para que el correo salga con la marca de la empresa DESDE DONDE se pidió (clave en multi-empresa).
+const EMP_Q = SLUG_URL ? `?emp=${SLUG_URL}` : ''
+
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
@@ -105,7 +108,7 @@ export function AuthProvider({ children }) {
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { emailRedirectTo: `${window.location.origin}/login`, data: { empresa_slug: SLUG_URL } },
+        options: { emailRedirectTo: `${window.location.origin}/login${EMP_Q}`, data: { empresa_slug: SLUG_URL } },
       })
       if (error) throw error
       // Si hay sesión, entra; si no, es porque Supabase pide confirmar el correo.
@@ -123,14 +126,14 @@ export function AuthProvider({ children }) {
     const tempPassword = 'Mv' + Math.random().toString(36).slice(2) + '!A9'
     const { data, error } = await supabaseAux.auth.signUp({
       email, password: tempPassword,
-      options: { emailRedirectTo: `${window.location.origin}/nueva-password`, data: { empresa_slug: SLUG_URL } },
+      options: { emailRedirectTo: `${window.location.origin}/nueva-password${EMP_Q}`, data: { empresa_slug: SLUG_URL } },
     })
     // Cierra la sesión auxiliar por si el proyecto no exige confirmación.
     try { await supabaseAux.auth.signOut() } catch {}
     if (error) {
       // Si la cuenta ya existía, enviamos el enlace para que ponga su contraseña.
       if ((error.message || '').toLowerCase().includes('already')) {
-        try { await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/nueva-password` }) } catch {}
+        try { await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/nueva-password${EMP_Q}` }) } catch {}
         return { ok: true, yaExiste: true }
       }
       return { ok: false, error: error.message }
@@ -138,7 +141,7 @@ export function AuthProvider({ children }) {
     // Supabase NO da error si el correo ya existe (por seguridad): lo detecta por 'identities' vacío.
     // En ese caso igual le mandamos un enlace para que entre / cree su contraseña.
     if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      try { await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/nueva-password` }) } catch {}
+      try { await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/nueva-password${EMP_Q}` }) } catch {}
       return { ok: true, yaExiste: true }
     }
     return { ok: true, needsConfirmation: !data.session }
@@ -164,7 +167,7 @@ export function AuthProvider({ children }) {
       // Crea la cuenta de acceso (contraseña del conductor).
       const { data: s, error: e2 } = await supabase.auth.signUp({
         email: correo, password,
-        options: { emailRedirectTo: `${window.location.origin}/login`, data: { empresa_slug: SLUG_URL } },
+        options: { emailRedirectTo: `${window.location.origin}/login${EMP_Q}`, data: { empresa_slug: SLUG_URL } },
       })
       if (e2 && !(e2.message || '').toLowerCase().includes('already')) {
         return { ok: false, motivo: 'auth', error: e2.message }
@@ -191,7 +194,7 @@ export function AuthProvider({ children }) {
   // Envía el enlace para restablecer la contraseña (olvido de contraseña).
   async function recuperarPassword(email) {
     if (!isSupabaseConfigured) throw new Error('demo: La recuperación de contraseña funciona cuando Supabase está conectado.')
-    const redirectTo = `${window.location.origin}/nueva-password`
+    const redirectTo = `${window.location.origin}/nueva-password${EMP_Q}`
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
     if (error) throw error
   }
