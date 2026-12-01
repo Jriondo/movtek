@@ -172,7 +172,7 @@ function LoginConductor({ empresa, onLogin }) {
             : <div className="grid h-16 w-16 place-items-center rounded-2xl text-2xl font-extrabold text-white" style={{ background: empresa?.color_primario || '#16a34a' }}>{(empresa?.nombre || 'E')[0]}</div>}
         </div>
         <h1 className="mt-4 text-center font-display text-lg font-extrabold text-ink">{empresa?.nombre}</h1>
-        <p className="mb-4 text-center text-sm text-ink-soft">App de preoperacional · Conductores</p>
+        <p className="mb-4 text-center text-sm text-ink-soft">Ingresa a tu cuenta</p>
 
         <InstalarApp empresa={empresa} />
 
@@ -193,7 +193,7 @@ function LoginConductor({ empresa, onLogin }) {
               ¿Olvidaste tu contraseña?
             </button>
             <button onClick={() => { setModo('registro'); setErr(''); setInfo('') }} className="mt-2 w-full text-center text-sm font-bold text-brand-600">
-              ¿Primera vez? Crear mi acceso
+              ¿Eres conductor y es tu primera vez? Crear mi acceso
             </button>
           </>
         ) : (
