@@ -36,7 +36,18 @@ create or replace function mv_empresa() returns uuid
   limit 1;
 $$;
 
-grant execute on function mv_email(), mv_es_admin(), mv_empresa() to authenticated;
+-- MULTI-EMPRESA: ¿el usuario actual pertenece a ESTA empresa? (cualquiera de las suyas,
+-- no solo la de mayor rango). La app ya filtra por la empresa activa, así que esto solo
+-- ABRE el acceso a los datos de todas las empresas donde la persona tiene ficha activa.
+create or replace function mv_pertenece(e uuid) returns boolean
+  language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from usuarios
+    where lower(email) = mv_email() and empresa_id = e and coalesce(estado,'activo') <> 'inactivo'
+  );
+$$;
+
+grant execute on function mv_email(), mv_es_admin(), mv_empresa(), mv_pertenece(uuid) to authenticated;
 
 -- ---------- Política por empresa para cada tabla con empresa_id ----------
 do $$
@@ -54,8 +65,8 @@ begin
       execute format('drop policy if exists "dev_%s_all" on %I', t, t);
       execute format('drop policy if exists "rls_%s" on %I', t, t);
       execute format($f$create policy "rls_%s" on %I for all to authenticated
-        using ( mv_es_admin() or empresa_id = mv_empresa() )
-        with check ( mv_es_admin() or empresa_id = mv_empresa() )$f$, t, t);
+        using ( mv_es_admin() or mv_pertenece(empresa_id) )
+        with check ( mv_es_admin() or mv_pertenece(empresa_id) )$f$, t, t);
     end if;
   end loop;
 end $$;
@@ -65,15 +76,15 @@ alter table usuarios enable row level security;
 drop policy if exists "dev_usuarios_all" on usuarios;
 drop policy if exists "rls_usuarios" on usuarios;
 create policy "rls_usuarios" on usuarios for all to authenticated
-  using ( mv_es_admin() or empresa_id = mv_empresa() or lower(email) = mv_email() )
-  with check ( mv_es_admin() or empresa_id = mv_empresa() );
+  using ( mv_es_admin() or mv_pertenece(empresa_id) or lower(email) = mv_email() )
+  with check ( mv_es_admin() or mv_pertenece(empresa_id) );
 
 -- ---------- empresas: cada quien la suya; solo el admin crea/edita ----------
 alter table empresas enable row level security;
 drop policy if exists "dev_empresas_all" on empresas;
 drop policy if exists "rls_empresas" on empresas;
 create policy "rls_empresas" on empresas for all to authenticated
-  using ( mv_es_admin() or id = mv_empresa() )
+  using ( mv_es_admin() or mv_pertenece(id) )
   with check ( mv_es_admin() );
 -- (Se mantiene public_empresas_select para la marca del login por empresa.)
 
