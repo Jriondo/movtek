@@ -10,6 +10,7 @@ import { applyTheme } from '../../lib/theme'
 import { activarPwaEmpresa, esStandalone, esApk, abrirEnChrome } from '../../lib/pwa'
 import { activarPushConductor } from '../../lib/push'
 import InstalarApp from '../../components/InstalarApp'
+import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useEmpresa } from '../../context/EmpresaContext'
 import PasswordInput from '../../components/PasswordInput'
@@ -19,7 +20,7 @@ import PreoperacionalCaptura from './PreoperacionalCaptura'
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
   const slug = SLUG_URL
-  const { user, loading: authLoading, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso } = useAuth()
+  const { user, loading: authLoading, rol, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso } = useAuth()
   const { entrarAEmpresa } = useEmpresa() || {}
   // Copia local de la empresa por slug: abre al instante aunque la red esté lenta.
   const cacheKey = `movtek_emp_slug_${slug}`
@@ -81,12 +82,13 @@ export default function AppConductor() {
   // refrescar parezca que te sacó). Solo si ya terminó de cargar y no hay sesión.
   if (authLoading) return <Pantalla><p style={{ color: '#8fb6a3' }}>Cargando…</p></Pantalla>
   if (!user) return <LoginConductor empresa={empresa} onLogin={login} />
-  // Mantenimiento → app de mantenimientos.
-  if (esMantenimiento) {
-    return <HomeMantenimiento empresa={empresa} user={user} onLogout={logout} />
+  // Administrativos (superadmin, admin de empresa, operativo y mantenimiento) → plataforma completa,
+  // con los MISMOS módulos que en la web (ya es responsive y está organizada).
+  if (esAdmin || rol === 'admin_empresa' || esOperativo || esMantenimiento) {
+    return <Navigate to="/" replace />
   }
-  // Propietario / admin / operativo → app de FUEC. Conductor → app de preoperacional.
-  if (esPropietario || esAdmin || esOperativo) {
+  // Propietario → app de FUEC. Conductor → app de preoperacional.
+  if (esPropietario) {
     return <HomeFuec empresa={empresa} user={user} propietarioId={propietarioId} esPropietario={esPropietario} onLogout={logout} />
   }
   if (!esConductor && sinAcceso) {
