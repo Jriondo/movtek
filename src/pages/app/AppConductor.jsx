@@ -13,6 +13,7 @@ import InstalarApp from '../../components/InstalarApp'
 import { useAuth } from '../../context/AuthContext'
 import { useEmpresa } from '../../context/EmpresaContext'
 import PasswordInput from '../../components/PasswordInput'
+import PantallaAcceso from '../../components/PantallaAcceso'
 import PreoperacionalCaptura from './PreoperacionalCaptura'
 
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
@@ -162,8 +163,7 @@ function LoginConductor({ empresa, onLogin }) {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center p-6" style={{ background: 'linear-gradient(180deg,#0e1512,#13201a)' }}>
-      <div className="card w-full max-w-sm p-7">
+    <PantallaAcceso maxW="max-w-sm">
         <div className="flex justify-center">
           {empresa?.logo_url
             ? <img src={empresa.logo_url} alt={empresa.nombre} className="h-16 w-auto max-w-[220px] object-contain" />
@@ -210,8 +210,7 @@ function LoginConductor({ empresa, onLogin }) {
             </button>
           </>
         )}
-      </div>
-    </div>
+    </PantallaAcceso>
   )
 }
 
