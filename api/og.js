@@ -36,18 +36,22 @@ export default async function handler(req, res) {
     }
   } catch {}
 
-  const titulo = nombre ? `App ${nombre}` : 'App de preoperacional'
-  const desc = nombre
-    ? `Preoperacional de conductores · ${nombre}`
-    : 'App de preoperacional para conductores'
-  const urlApp = `${origin}/e/${esc(slug)}/app`
+  // ¿Es el enlace de la APP de conductores (/e/<slug>/app) o el de la PLATAFORMA (/e/<slug>)?
+  const esApp = String(req.query.app || '') === '1'
+  const titulo = esApp
+    ? (nombre ? `App conductores · ${nombre}` : 'App de preoperacional')
+    : (nombre ? `Plataforma · ${nombre}` : 'Plataforma Movtek')
+  const desc = esApp
+    ? (nombre ? `Preoperacional y rutas de conductores · ${nombre}` : 'App de preoperacional para conductores')
+    : (nombre ? `Gestión de transporte especial: FUEC, preoperacionales y flota · ${nombre}` : 'Plataforma de transporte especial: FUEC, preoperacionales y gestión de flota.')
+  const urlCanon = esApp ? `${origin}/e/${esc(slug)}/app` : `${origin}/e/${esc(slug)}`
 
   const tags = `<title>${esc(titulo)}</title>
     <meta name="description" content="${esc(desc)}" />
     <meta property="og:title" content="${esc(titulo)}" />
     <meta property="og:description" content="${esc(desc)}" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="${urlApp}" />
+    <meta property="og:url" content="${urlCanon}" />
     <meta property="og:image" content="${origin}/api/logo?slug=${esc(slug)}" />
     <meta property="og:image:alt" content="${esc(nombre || 'Empresa')}" />
     <meta name="twitter:card" content="summary" />
