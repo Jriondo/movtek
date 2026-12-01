@@ -37,6 +37,19 @@ const TABS = ['Datos básicos', 'Datos complementarios', 'Datos operacionales', 
 const REQUERIDOS = [['placa', 'Placa'], ['clase', 'Clase'], ['marca', 'Marca'], ['linea', 'Línea'], ['modelo', 'Modelo']]
 const ciudadesDeDepto = (dep) => DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades || []
 
+// Evita conductores repetidos: deja uno por documento (o por id si no tiene documento).
+function dedupConductores(lista) {
+  const vistos = new Set()
+  const out = []
+  for (const c of (lista || [])) {
+    const clave = String(c.documento || '').trim() || `id:${c.id}`
+    if (vistos.has(clave)) continue
+    vistos.add(clave)
+    out.push(c)
+  }
+  return out
+}
+
 export default function VehiculoForm() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -60,7 +73,7 @@ export default function VehiculoForm() {
   useEffect(() => {
     listPropietarios({ empresaId: empresa?.id }).then(setPropietarios).catch(() => {})
     listTransportadoras({ empresaId: empresa?.id }).then(setTransportadoras).catch(() => {})
-    listConductores({ empresaId: empresa?.id }).then(setConductores).catch(() => {})
+    listConductores({ empresaId: empresa?.id }).then((cs) => setConductores(dedupConductores(cs))).catch(() => {})
   }, [empresa?.id])
 
   useEffect(() => {

@@ -53,7 +53,12 @@ export default function PlanRodamiento() {
     let vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
     if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
     setVehiculos(vs)
-    setConductores(await listConductores({ empresaId: empresa?.id }).catch(() => []))
+    {
+      const cs = await listConductores({ empresaId: empresa?.id }).catch(() => [])
+      const vistos = new Set(); const out = []
+      for (const c of cs) { const k = String(c.documento || '').trim() || `id:${c.id}`; if (!vistos.has(k)) { vistos.add(k); out.push(c) } }
+      setConductores(out)
+    }
     setRutas(await listRutasMaestras({ empresaId: empresa?.id }).catch(() => []))
   }
   async function cargarServicios() {

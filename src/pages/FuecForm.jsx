@@ -51,7 +51,12 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // Recarga vehículos y conductores (datos y vencimientos siempre frescos).
   const recargarFlota = () => {
     listVehiculos({ empresaId: empresa?.id }).then(setVehiculos).catch(() => {})
-    listConductores({ empresaId: empresa?.id }).then(setConductores).catch(() => {})
+    listConductores({ empresaId: empresa?.id }).then((cs) => {
+      // Sin conductores repetidos (uno por documento).
+      const vistos = new Set(); const out = []
+      for (const c of (cs || [])) { const k = String(c.documento || '').trim() || `id:${c.id}`; if (!vistos.has(k)) { vistos.add(k); out.push(c) } }
+      setConductores(out)
+    }).catch(() => {})
   }
 
   useEffect(() => {
