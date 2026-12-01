@@ -349,7 +349,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
   }, [conductor?.id, selId])
 
   function verRutas() {
-    setSeccion('rutas')
+    setPantalla('rutas')
     if (conductor?.id) { saveSeen(conductor.id, rutasIdsRef.current); setNuevas(0) }
   }
 
@@ -379,6 +379,21 @@ function Home({ empresa, user, conductorId, onLogout }) {
       <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
     </header>
   )
+
+  // --- Pantalla: Mis rutas (programación del conductor) ---
+  if (pantalla === 'rutas') {
+    return (
+      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+        <Header />
+        <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
+          <button onClick={() => setPantalla('home')} className="mb-3 text-sm font-semibold" style={{ color: '#8fb6a3' }}>← Volver</button>
+          <h1 className="mb-3 font-display text-2xl font-extrabold" style={{ color: '#eafff3' }}>🗓️ Mis rutas</h1>
+          <MiProgramacion empresa={empresa} conductor={conductor} vehiculos={vehiculos} primary={primary} />
+        </div>
+        {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
+      </div>
+    )
+  }
 
   // --- Pantalla: elegir vehículo antes de entrar ---
   if (vehiculos.length > 0 && !selId) {
@@ -452,50 +467,36 @@ function Home({ empresa, user, conductorId, onLogout }) {
               <p className="mt-2 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#13201a', color: '#e6f2ec' }}>{avisoMsg}</p>
             )}
 
-            {/* Secciones (mismo diseño de tarjetas que el propietario) */}
+            {/* Secciones (cada tarjeta lleva directo a su acción) */}
             <div className="mt-5 flex flex-col gap-3">
-              <button onClick={() => setSeccion('preop')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
-                style={seccion === 'preop'
-                  ? { border: '1px solid transparent', background: primary, color: '#042012', boxShadow: `0 12px 26px -12px ${primary}` }
-                  : { borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+              <button onClick={() => setPantalla('captura')} disabled={!vehiculo || !conductor}
+                className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left disabled:opacity-50"
+                style={{ background: `linear-gradient(135deg, ${primary}, #0fb98f)`, color: '#042012', boxShadow: `0 12px 26px -12px ${primary}` }}>
                 <span className="text-3xl">📋</span>
-                <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: seccion === 'preop' ? '#063' : '#8fb6a3' }}>Registrar el día del vehículo</span></span>
+                <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: '#063' }}>Registrar el día (operaciones, taller o descanso)</span></span>
               </button>
               <button onClick={verRutas} className="relative flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
-                style={seccion === 'rutas'
-                  ? { border: '1px solid transparent', background: primary, color: '#042012', boxShadow: `0 12px 26px -12px ${primary}` }
-                  : { borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+                style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
                 <span className="text-3xl">🗓️</span>
-                <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: seccion === 'rutas' ? '#063' : '#8fb6a3' }}>Recorridos asignados</span></span>
+                <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: '#8fb6a3' }}>Recorridos asignados</span></span>
                 {nuevas > 0 && <span className="absolute right-3 top-3 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nuevas}</span>}
               </button>
             </div>
 
-            {seccion === 'preop' ? (
-              <>
-                {hoy ? (
-                  <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold"
-                    style={hoy.tipo === TIPO.PREOP ? { background: '#132a1e', color: '#8ff0bd' } : { background: '#17221d', color: '#9fc3b2' }}>
-                    {hoy.tipo === TIPO.PREOP && `✅ Ya hiciste la preoperacional hoy (${hoy.hora || ''}).`}
-                    {hoy.tipo === TIPO.TALLER && '🔧 Reportaste este vehículo EN TALLER hoy.'}
-                    {hoy.tipo === TIPO.DESCANSO && '🛌 Reportaste este vehículo EN DESCANSO hoy.'}
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: '#2a2410', color: '#f5d98a' }}>
-                    ⏰ Aún no has registrado el día.
-                  </div>
-                )}
-                <button onClick={() => setPantalla('captura')} disabled={!conductor}
-                  className="mt-4 w-full rounded-2xl px-5 py-4 text-left disabled:opacity-50"
-                  style={{ background: `linear-gradient(135deg, ${primary}, #0fb98f)`, color: '#042012', boxShadow: '0 12px 26px -10px #17d36f' }}>
-                  <span className="block font-display text-lg font-extrabold">📋 Registrar el día</span>
-                  <span className="block text-sm" style={{ color: '#063' }}>Operaciones (preoperacional), taller o descanso</span>
-                </button>
-                <div className="mt-4"><InstalarApp empresa={empresa} /></div>
-              </>
+            {/* Estado del día */}
+            {hoy ? (
+              <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold"
+                style={hoy.tipo === TIPO.PREOP ? { background: '#132a1e', color: '#8ff0bd' } : { background: '#17221d', color: '#9fc3b2' }}>
+                {hoy.tipo === TIPO.PREOP && `✅ Ya hiciste la preoperacional hoy (${hoy.hora || ''}).`}
+                {hoy.tipo === TIPO.TALLER && '🔧 Reportaste este vehículo EN TALLER hoy.'}
+                {hoy.tipo === TIPO.DESCANSO && '🛌 Reportaste este vehículo EN DESCANSO hoy.'}
+              </div>
             ) : (
-              <MiProgramacion empresa={empresa} conductor={conductor} vehiculos={vehiculos} primary={primary} />
+              <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: '#2a2410', color: '#f5d98a' }}>
+                ⏰ Aún no has registrado el día.
+              </div>
             )}
+            <div className="mt-4"><InstalarApp empresa={empresa} /></div>
           </>
         )}
       </div>
