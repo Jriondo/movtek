@@ -56,7 +56,7 @@ export default function Historial() {
       { label: 'Detalle', key: 'descripcion' },
       { label: 'Empresa', get: (r) => nombreEmpresa(r.empresa_id) },
     ]
-    descargarExcel(`historial-${periodo}-${new Date().toISOString().slice(0, 10)}`, columnas, rows, `Historial de cambios — ${titulo}`)
+    descargarExcel(`historial-${periodo}-${new Date().toISOString().slice(0, 10)}`, columnas, rows, `HISTORIAL DE CAMBIOS — ${titulo}`, { empresa })
   }
 
   if (!esAdmin) {

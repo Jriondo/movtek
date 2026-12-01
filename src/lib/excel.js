@@ -1,25 +1,117 @@
-// Exporta datos a un archivo Excel REAL (.xlsx) usando SheetJS.
-import * as XLSX from 'xlsx'
+// Exporta datos a un archivo Excel REAL (.xlsx) con presentación profesional:
+// banner con logo + título, encabezados con color de la empresa, bordes, cebra y ancho automático.
+// Firma: descargarExcel(nombreArchivo, columnas, filas, titulo, opts)
+//   columnas: [{ label, key?, get?(fila) }]
+//   opts: { empresa }  (para logo, nombre y color de marca)
 
-export function descargarExcel(nombreArchivo, columnas, filas, titulo = '') {
-  // Encabezados + filas como matriz (AOA) para controlar el orden de columnas.
-  const encabezados = columnas.map((c) => c.label)
-  const cuerpo = filas.map((f) => columnas.map((c) => {
-    const v = typeof c.get === 'function' ? c.get(f) : f[c.key]
-    return v ?? ''
-  }))
-  const aoa = titulo ? [[titulo], encabezados, ...cuerpo] : [encabezados, ...cuerpo]
+async function cargarLogo(url) {
+  if (!url) return null
+  try {
+    const res = await fetch(url, { mode: 'cors' })
+    if (!res.ok) return null
+    const buffer = await res.arrayBuffer()
+    const ct = (res.headers.get('content-type') || '').toLowerCase()
+    const u = url.toLowerCase()
+    const extension = ct.includes('png') || u.includes('.png') ? 'png'
+      : ct.includes('gif') || u.includes('.gif') ? 'gif' : 'jpeg'
+    return { buffer, extension }
+  } catch { return null }
+}
 
-  const ws = XLSX.utils.aoa_to_sheet(aoa)
-  // Ancho de columnas automático (según el contenido más largo).
-  ws['!cols'] = columnas.map((c, i) => {
-    const max = Math.max(String(c.label || '').length, ...cuerpo.map((r) => String(r[i] ?? '').length), 10)
-    return { wch: Math.min(max + 2, 45) }
+export async function descargarExcel(nombreArchivo, columnas, filas, titulo = '', opts = {}) {
+  const ExcelJS = (await import('exceljs')).default
+  const empresa = opts.empresa || null
+  const brand = (empresa?.color_primario || '#16a34a').replace('#', '').toUpperCase().padStart(6, '0').slice(-6)
+  const nCols = Math.max(columnas.length, 1)
+
+  const wb = new ExcelJS.Workbook()
+  wb.creator = 'Movtek'
+  wb.created = new Date()
+  const ws = wb.addWorksheet('Datos', { views: [{ state: 'frozen', ySplit: 3 }] })
+
+  const lastColLetter = ws.getColumn(nCols).letter
+  const hoy = new Date().toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' })
+
+  // --- Fila 1: TÍTULO (banner con color de marca) ---
+  ws.mergeCells(`A1:${lastColLetter}1`)
+  const c1 = ws.getCell('A1')
+  c1.value = titulo || (empresa?.nombre ? `${empresa.nombre}` : 'Reporte')
+  c1.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } }
+  c1.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 }
+  c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + brand } }
+  ws.getRow(1).height = 30
+
+  // --- Fila 2: SUBTÍTULO (empresa + fecha de generación) ---
+  ws.mergeCells(`A2:${lastColLetter}2`)
+  const c2 = ws.getCell('A2')
+  const sub = [empresa?.razon_social || empresa?.nombre, empresa?.nit ? `NIT ${empresa.nit}` : '', `Generado: ${hoy}`].filter(Boolean).join('   ·   ')
+  c2.value = sub
+  c2.font = { name: 'Arial', size: 9, color: { argb: 'FFFFFFFF' } }
+  c2.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 }
+  c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + brand } }
+  ws.getRow(2).height = 16
+
+  // Logo flotante sobre la izquierda del banner (filas 1-2).
+  const logo = await cargarLogo(empresa?.logo_url)
+  if (logo) {
+    try {
+      const imgId = wb.addImage(logo)
+      ws.addImage(imgId, { tl: { col: 0.15, row: 0.18 }, ext: { width: 150, height: 40 } })
+    } catch { /* si falla la imagen, seguimos sin logo */ }
+  }
+
+  // Fila 3 vacía fina (separador visual).
+  ws.getRow(3).height = 5
+
+  // --- Fila 4: ENCABEZADOS ---
+  const headerRow = ws.getRow(4)
+  columnas.forEach((c, i) => {
+    const cell = headerRow.getCell(i + 1)
+    cell.value = c.label
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }
+    cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + brand } }
+    cell.border = borde()
   })
-  if (titulo) ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(columnas.length - 1, 0) } }]
+  headerRow.height = 22
 
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'Datos')
-  const nombre = nombreArchivo.endsWith('.xlsx') ? nombreArchivo : `${nombreArchivo}.xlsx`
-  XLSX.writeFile(wb, nombre)
+  // --- Datos ---
+  filas.forEach((f, idx) => {
+    const row = ws.getRow(5 + idx)
+    columnas.forEach((c, i) => {
+      const cell = row.getCell(i + 1)
+      const v = typeof c.get === 'function' ? c.get(f) : f[c.key]
+      cell.value = v == null ? '' : v
+      cell.font = { name: 'Arial', size: 9, color: { argb: 'FF111827' } }
+      cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+      cell.border = borde()
+      if (idx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } }
+    })
+  })
+
+  // --- Ancho automático de columnas ---
+  columnas.forEach((c, i) => {
+    const textos = [String(c.label || ''), ...filas.map((f) => {
+      const v = typeof c.get === 'function' ? c.get(f) : f[c.key]
+      return v == null ? '' : String(v)
+    })]
+    const max = textos.reduce((m, t) => Math.max(m, t.length), 8)
+    ws.getColumn(i + 1).width = Math.min(max + 3, 48)
+  })
+
+  const buf = await wb.xlsx.writeBuffer()
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nombreArchivo.endsWith('.xlsx') ? nombreArchivo : `${nombreArchivo}.xlsx`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
+
+function borde() {
+  const s = { style: 'thin', color: { argb: 'FFCBD5E1' } }
+  return { top: s, left: s, bottom: s, right: s }
 }

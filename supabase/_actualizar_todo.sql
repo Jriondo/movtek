@@ -74,6 +74,7 @@ alter table rodamiento add column if not exists empresa_cliente text;
 alter table rodamiento add column if not exists descripcion text;
 alter table rodamiento add column if not exists clase text;
 alter table rodamiento add column if not exists conductor_nombre text;
+alter table rodamiento add column if not exists novedad text;
 update rodamiento set estado = 'programado' where estado is null;
 
 -- ---------- (Opcional) Índice único del nombre de usuario ----------

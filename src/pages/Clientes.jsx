@@ -59,7 +59,7 @@ export default function Clientes() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/clientes/nuevo')}>+ Nuevo</button>
-          <button type="button" className="btn-ghost" onClick={() => exportClientesCsv(rows)} disabled={!rows.length}>⭳ Descargar a Excel</button>
+          <button type="button" className="btn-ghost" onClick={() => exportClientesCsv(rows, empresa)} disabled={!rows.length}>⭳ Descargar a Excel</button>
         </div>
       </form>
 

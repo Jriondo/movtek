@@ -121,7 +121,7 @@ export default function Preoperacionales() {
       { label: 'Encuesta de salud (alertas)', get: saludAlertas },
       { label: 'Nota', get: (r) => r.nota || '' },
     ]
-    descargarExcel(`Preoperacionales_${desde}_a_${hasta}`, cols, datos, `Preoperacionales ${empresa?.nombre || ''} (${desde} a ${hasta})`)
+    descargarExcel(`Preoperacionales_${desde}_a_${hasta}`, cols, datos, `PREOPERACIONALES (${desde} a ${hasta})`, { empresa })
   }
 
   // Descarga un ZIP con un PDF (formato oficial) por cada placa del periodo elegido.

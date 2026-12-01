@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabase'
 import { catalogoDestinos, AREAS_METROPOLITANAS } from './colombia'
 import { normalizarPreguntas } from './preoperacional'
 import { subirFirma, subirLogo, esDataUrl } from './storage'
+import { descargarExcel } from './excel'
 
 // Capa de datos de Movtek (multiempresa).
 // Con Supabase usa la base real; sin conectar, modo demo en el navegador.
@@ -442,23 +443,15 @@ export async function deleteConductor(id) {
 
 export const nombreConductor = (c) => `${c.nombres || ''} ${c.apellidos || ''}`.trim() || '(Sin nombre)'
 
-export function exportConductoresCsv(rows) {
+export function exportConductoresCsv(rows, empresa = null) {
   const cols = [
-    ['documento', 'Documento'], ['nombre', 'Nombre'], ['celular', 'Celular'], ['ciudad', 'Ciudad'],
-    ['licencia_numero', 'Licencia'], ['categoria_licencia', 'Categoría'], ['licencia_vencimiento', 'Vence licencia'],
-    ['estado_habilitacion', 'Habilitación'], ['correo', 'Correo'],
+    { key: 'documento', label: 'Documento' }, { label: 'Nombre', get: (r) => nombreConductor(r) },
+    { key: 'celular', label: 'Celular' }, { key: 'ciudad', label: 'Ciudad' },
+    { key: 'licencia_numero', label: 'Licencia' }, { key: 'categoria_licencia', label: 'Categoría' },
+    { key: 'licencia_vencimiento', label: 'Vence licencia' }, { key: 'estado_habilitacion', label: 'Habilitación' },
+    { key: 'correo', label: 'Correo' },
   ]
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const head = cols.map((c) => esc(c[1])).join(';')
-  const body = rows.map((r) => cols.map(([k]) => esc(k === 'nombre' ? nombreConductor(r) : r[k])).join(';')).join('\n')
-  const csv = '﻿' + head + '\n' + body
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'conductores.csv'
-  a.click()
-  URL.revokeObjectURL(url)
+  return descargarExcel('Conductores', cols, rows, 'GRUPO DE CONDUCTORES', { empresa })
 }
 
 // ---------------- MÓDULO 4.3: PROPIETARIOS ----------------
@@ -563,23 +556,14 @@ export function nombrePropietario(p) {
   return `${p.nombres || ''} ${p.apellidos || ''}`.trim() || '(Sin nombre)'
 }
 
-export function exportPropietariosCsv(rows) {
+export function exportPropietariosCsv(rows, empresa = null) {
   const cols = [
-    ['documento', 'Documento'], ['nombre', 'Nombre / Compañía'], ['tipo_persona', 'Tipo'],
-    ['celular', 'Celular'], ['correo', 'Correo'], ['ciudad', 'Ciudad'],
-    ['banco', 'Banco'], ['no_cuenta', 'N° cuenta'], ['estado', 'Estado'], ['direccion', 'Dirección'],
+    { key: 'documento', label: 'Documento' }, { label: 'Nombre / Compañía', get: (r) => nombrePropietario(r) },
+    { key: 'tipo_persona', label: 'Tipo' }, { key: 'celular', label: 'Celular' }, { key: 'correo', label: 'Correo' },
+    { key: 'ciudad', label: 'Ciudad' }, { key: 'banco', label: 'Banco' }, { key: 'no_cuenta', label: 'N° cuenta' },
+    { key: 'estado', label: 'Estado' }, { key: 'direccion', label: 'Dirección' },
   ]
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const head = cols.map((c) => esc(c[1])).join(';')
-  const body = rows.map((r) => cols.map(([k]) => esc(k === 'nombre' ? nombrePropietario(r) : r[k])).join(';')).join('\n')
-  const csv = '﻿' + head + '\n' + body
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'propietarios.csv'
-  a.click()
-  URL.revokeObjectURL(url)
+  return descargarExcel('Propietarios', cols, rows, 'PROPIETARIOS', { empresa })
 }
 
 // ---------------- PERSONAS COMPARTIDAS (evitar duplicados) ----------------
@@ -716,23 +700,13 @@ export function nombreTransportadora(t) {
   return `${t.nombres || ''} ${t.apellidos || ''}`.trim() || '(Sin nombre)'
 }
 
-export function exportTransportadorasCsv(rows) {
+export function exportTransportadorasCsv(rows, empresa = null) {
   const cols = [
-    ['documento', 'Documento'], ['nombre', 'Nombre / Compañía'], ['tipo_persona', 'Tipo'],
-    ['celular', 'Celular'], ['correo', 'Correo'], ['nombre_responsable', 'Responsable'],
-    ['resolucion', 'Resolución'], ['estado', 'Estado'],
+    { key: 'documento', label: 'Documento' }, { label: 'Nombre / Compañía', get: (r) => nombreTransportadora(r) },
+    { key: 'tipo_persona', label: 'Tipo' }, { key: 'celular', label: 'Celular' }, { key: 'correo', label: 'Correo' },
+    { key: 'nombre_responsable', label: 'Responsable' }, { key: 'resolucion', label: 'Resolución' }, { key: 'estado', label: 'Estado' },
   ]
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const head = cols.map((c) => esc(c[1])).join(';')
-  const body = rows.map((r) => cols.map(([k]) => esc(k === 'nombre' ? nombreTransportadora(r) : r[k])).join(';')).join('\n')
-  const csv = '﻿' + head + '\n' + body
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'empresas_transportadoras.csv'
-  a.click()
-  URL.revokeObjectURL(url)
+  return descargarExcel('Empresas_transportadoras', cols, rows, 'EMPRESAS TRANSPORTADORAS', { empresa })
 }
 
 // ---------------- MÓDULO 4.5: VEHÍCULOS ----------------
@@ -844,23 +818,14 @@ export async function contarFuecVehiculo(vehiculoId) {
   } catch { return 0 }
 }
 
-export function exportVehiculosCsv(rows) {
+export function exportVehiculosCsv(rows, empresa = null) {
   const cols = [
-    ['placa', 'Placa'], ['numero_interno', 'Móvil'], ['clase', 'Clase'], ['marca', 'Marca'],
-    ['linea', 'Línea'], ['modelo', 'Modelo'], ['color', 'Color'], ['tipo_combustible', 'Combustible'],
-    ['vehiculo_servicio', 'Servicio'], ['estado', 'Estado'],
+    { key: 'placa', label: 'Placa' }, { key: 'numero_interno', label: 'Móvil' }, { key: 'clase', label: 'Clase' },
+    { key: 'marca', label: 'Marca' }, { key: 'linea', label: 'Línea' }, { key: 'modelo', label: 'Modelo' },
+    { key: 'color', label: 'Color' }, { key: 'tipo_combustible', label: 'Combustible' },
+    { key: 'vehiculo_servicio', label: 'Servicio' }, { key: 'estado', label: 'Estado' },
   ]
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const head = cols.map((c) => esc(c[1])).join(';')
-  const body = rows.map((r) => cols.map(([k]) => esc(r[k])).join(';')).join('\n')
-  const csv = '﻿' + head + '\n' + body
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'vehiculos.csv'
-  a.click()
-  URL.revokeObjectURL(url)
+  return descargarExcel('Parque_automotor', cols, rows, 'PARQUE AUTOMOTOR', { empresa })
 }
 
 // ---------------- MÓDULO 4.11: MATRIZ DE DESTINOS (ciudades de Colombia) ----------------
@@ -1162,23 +1127,15 @@ function descargarCsv(csv, nombre) {
   URL.revokeObjectURL(url)
 }
 
-export function exportClientesCsv(rows) {
+export function exportClientesCsv(rows, empresa = null) {
   const cols = [
-    ['documento', 'Documento'], ['nombre', 'Nombre / Compañía'], ['tipo_persona', 'Tipo'],
-    ['tipo_identificacion', 'Identificación'], ['celular', 'Celular'], ['telefono_oficina', 'Tel. oficina'],
-    ['estado', 'Estado'], ['contrato_maestro_nro', 'Contrato maestro'], ['direccion', 'Dirección'],
+    { key: 'documento', label: 'Documento' }, { label: 'Nombre / Compañía', get: (r) => nombreMostrar(r) },
+    { key: 'tipo_persona', label: 'Tipo' }, { key: 'tipo_identificacion', label: 'Identificación' },
+    { key: 'celular', label: 'Celular' }, { key: 'telefono_oficina', label: 'Tel. oficina' },
+    { key: 'estado', label: 'Estado' }, { key: 'contrato_maestro_nro', label: 'Contrato maestro' },
+    { key: 'direccion', label: 'Dirección' },
   ]
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const head = cols.map((c) => esc(c[1])).join(';')
-  const body = rows.map((r) => cols.map(([k]) => esc(k === 'nombre' ? nombreMostrar(r) : r[k])).join(';')).join('\n')
-  const csv = '﻿' + head + '\n' + body
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'clientes_maestros.csv'
-  a.click()
-  URL.revokeObjectURL(url)
+  return descargarExcel('Clientes_maestros', cols, rows, 'CLIENTES / CONTRATOS MAESTROS', { empresa })
 }
 
 // ---------------- USUARIOS Y ROLES ----------------

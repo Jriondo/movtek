@@ -16,6 +16,7 @@ alter table rodamiento add column if not exists empresa_cliente text;
 alter table rodamiento add column if not exists descripcion text;
 alter table rodamiento add column if not exists clase text;
 alter table rodamiento add column if not exists conductor_nombre text;
+alter table rodamiento add column if not exists novedad text;              -- novedad reportada por el conductor al terminar
 
 -- Deja en 'programado' los servicios que quedaron sin estado.
 update rodamiento set estado = 'programado' where estado is null;

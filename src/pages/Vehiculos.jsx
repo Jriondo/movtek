@@ -65,7 +65,7 @@ export default function Vehiculos() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           {!esPropietario && <button type="button" className="btn-accent" onClick={() => navigate('/vehiculos/nuevo')}>+ Nuevo</button>}
-          <button type="button" className="btn-ghost" onClick={() => exportVehiculosCsv(rows)} disabled={!rows.length}>⭳ Descargar a Excel</button>
+          <button type="button" className="btn-ghost" onClick={() => exportVehiculosCsv(rows, empresa)} disabled={!rows.length}>⭳ Descargar a Excel</button>
         </div>
       </form>
 

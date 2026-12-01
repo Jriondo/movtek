@@ -63,7 +63,7 @@ export default function Propietarios() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Consultar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/propietarios/nuevo')}>+ Nuevo</button>
-          <button type="button" className="btn-ghost" onClick={() => exportPropietariosCsv(rows)} disabled={!rows.length}>⭳ Descargar a Excel</button>
+          <button type="button" className="btn-ghost" onClick={() => exportPropietariosCsv(rows, empresa)} disabled={!rows.length}>⭳ Descargar a Excel</button>
         </div>
       </form>
 

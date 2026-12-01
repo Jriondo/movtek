@@ -589,11 +589,11 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const nVenc = alertas.filter((a) => a._est === 'vencido').length
   const nProx = alertas.filter((a) => a._est === 'proximo').length
 
-  async function guardarAccion({ hora_final, motivo }) {
+  async function guardarAccion({ hora_final, motivo, novedad }) {
     const s = accion.servicio
     if (accion.tipo === 'terminar') {
       if (!hora_final) return
-      await saveRodamiento({ ...s, hora_final, estado: 'completado' }).catch(() => {})
+      await saveRodamiento({ ...s, hora_final, estado: 'completado', novedad: novedad || '' }).catch(() => {})
     } else {
       await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' }).catch(() => {})
     }
@@ -680,14 +680,23 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
   const ahora = new Date().toTimeString().slice(0, 5)
   const [horaFin, setHoraFin] = useState(esTerminar ? ahora : '')
   const [motivo, setMotivo] = useState('')
+  const [huboNovedad, setHuboNovedad] = useState(null)   // null | true | false
+  const [novedad, setNovedad] = useState('')
+  const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const s = accion.servicio
 
   async function confirmar() {
-    if (esTerminar && !horaFin) return
-    if (!esTerminar && !motivo.trim()) return
+    setErr('')
+    if (esTerminar) {
+      if (!horaFin) { setErr('Indica la hora en que terminó.'); return }
+      if (huboNovedad === null) { setErr('Indica si hubo alguna novedad.'); return }
+      if (huboNovedad && !novedad.trim()) { setErr('Describe la novedad que tuviste.'); return }
+    } else {
+      if (!motivo.trim()) { setErr('El motivo es obligatorio para marcar "No pude".'); return }
+    }
     setBusy(true)
-    await onSave({ hora_final: horaFin, motivo })
+    await onSave({ hora_final: horaFin, motivo, novedad: huboNovedad ? novedad.trim() : '' })
     setBusy(false)
   }
 
@@ -697,16 +706,32 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
         <h2 className="font-display text-lg font-extrabold text-ink">{esTerminar ? '✓ Terminar servicio' : '✕ No pude terminar'}</h2>
         <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicial ? ` · inició ${(s.hora_inicial || '').slice(0, 5)}` : ''}</p>
         {esTerminar ? (
-          <div className="mt-4">
-            <label className="label">¿A qué hora terminó?</label>
-            <input type="time" className="input mt-1" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} />
-          </div>
+          <>
+            <div className="mt-4">
+              <label className="label">¿A qué hora terminó?</label>
+              <input type="time" className="input mt-1" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} />
+            </div>
+            <div className="mt-4">
+              <label className="label">¿Hubo alguna novedad en el recorrido?</label>
+              <div className="mt-1 flex gap-2">
+                <button type="button" onClick={() => setHuboNovedad(false)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${huboNovedad === false ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>No</button>
+                <button type="button" onClick={() => setHuboNovedad(true)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${huboNovedad === true ? 'bg-amber-500 text-white' : 'bg-cloud text-ink-soft'}`}>Sí</button>
+              </div>
+            </div>
+            {huboNovedad === true && (
+              <div className="mt-3">
+                <label className="label">Describe la novedad</label>
+                <textarea className="input mt-1 h-24" value={novedad} onChange={(e) => setNovedad(e.target.value)} placeholder="Ej. retraso por trancón, pasajero enfermo, vía cerrada…" />
+              </div>
+            )}
+          </>
         ) : (
           <div className="mt-4">
-            <label className="label">Motivo (por qué no se pudo terminar)</label>
-            <textarea className="input mt-1 h-24" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. daño mecánico, accidente, novedad…" />
+            <label className="label">Motivo (por qué no se pudo terminar) <span className="text-coral-500">*</span></label>
+            <textarea className="input mt-1 h-24" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. daño mecánico, accidente, no se presentó el personal…" />
           </div>
         )}
+        {err && <p className="mt-2 rounded-lg bg-coral-400/15 px-3 py-2 text-xs font-semibold text-coral-600">{err}</p>}
         <div className="mt-4 flex gap-2">
           <button onClick={onClose} className="btn-ghost flex-1">Cancelar</button>
           <button onClick={confirmar} disabled={busy} className="btn-primary flex-1">{busy ? 'Guardando…' : esTerminar ? 'Terminar' : 'Enviar'}</button>
