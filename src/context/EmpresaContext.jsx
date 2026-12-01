@@ -88,11 +88,14 @@ export function EmpresaProvider({ children }) {
     // Título e ícono de la pestaña del navegador según la empresa activa.
     try {
       document.title = empresa.nombre || 'Movtek'
-      if (empresa.logo_url) {
-        let link = document.querySelector("link[rel~='icon']")
-        if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
-        link.href = empresa.logo_url
-      }
+      // El ícono (favicon) se CAMBIA SIEMPRE: si la empresa no tiene logo, usa el de la app.
+      // Se quita el anterior y se crea uno nuevo para que el navegador lo refresque (evita el caché).
+      const href = empresa.logo_url || '/icon-192.png'
+      document.querySelectorAll("link[rel~='icon'], link[rel='shortcut icon'], link[rel='apple-touch-icon']").forEach((l) => l.remove())
+      const link = document.createElement('link')
+      link.rel = 'icon'
+      link.href = href
+      document.head.appendChild(link)
     } catch { /* noop */ }
   }, [empresa])
 
