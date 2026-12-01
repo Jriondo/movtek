@@ -29,17 +29,18 @@ Deno.serve(async (req) => {
     const supabase = createClient(url, key)
 
     const { data: subs } = await supabase.from('push_subscriptions').select('*').eq('conductor_id', conductor_id)
-    let slug = ''
+    let slug = '', logo = '', nombreEmp = ''
     if (empresa_id) {
-      const { data: e } = await supabase.from('empresas').select('slug').eq('id', empresa_id).single()
-      slug = e?.slug || ''
+      const { data: e } = await supabase.from('empresas').select('slug,logo_url,nombre').eq('id', empresa_id).single()
+      slug = e?.slug || ''; logo = e?.logo_url || ''; nombreEmp = e?.nombre || ''
     }
 
     const n = Number(cantidad) || 1
     const payload = JSON.stringify({
-      title: n > 1 ? `${n} rutas nuevas` : 'Nueva ruta asignada',
+      title: nombreEmp ? `${nombreEmp} · ${n > 1 ? `${n} rutas nuevas` : 'Nueva ruta asignada'}` : (n > 1 ? `${n} rutas nuevas` : 'Nueva ruta asignada'),
       body: `Te asignaron ${n} ruta${n > 1 ? 's' : ''}${fecha ? ` para el ${fecha}` : ''}. Abre la app para verla.`,
       url: slug ? `/e/${slug}/app` : '/',
+      icon: logo || undefined,   // logo de la empresa en la notificación
     })
 
     let enviados = 0, limpiados = 0

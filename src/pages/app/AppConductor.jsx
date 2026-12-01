@@ -18,7 +18,7 @@ import PreoperacionalCaptura from './PreoperacionalCaptura'
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
   const { slug } = useParams()
-  const { user, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso } = useAuth()
+  const { user, loading: authLoading, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso } = useAuth()
   const { entrarAEmpresa } = useEmpresa() || {}
   // Copia local de la empresa por slug: abre al instante aunque la red esté lenta.
   const cacheKey = `movtek_emp_slug_${slug}`
@@ -76,6 +76,9 @@ export default function AppConductor() {
     </Pantalla>
   )
 
+  // Mientras se restaura la sesión guardada, no mostramos el login (evita que al
+  // refrescar parezca que te sacó). Solo si ya terminó de cargar y no hay sesión.
+  if (authLoading) return <Pantalla><p style={{ color: '#8fb6a3' }}>Cargando…</p></Pantalla>
   if (!user) return <LoginConductor empresa={empresa} onLogin={login} />
   // Mantenimiento → app de mantenimientos.
   if (esMantenimiento) {

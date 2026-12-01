@@ -36,7 +36,7 @@ Deno.serve(async () => {
 
   // Suscripciones + nombre de la empresa (para el texto).
   const { data: subs } = await supabase.from('push_subscriptions').select('*')
-  const { data: empresas } = await supabase.from('empresas').select('id,nombre,slug')
+  const { data: empresas } = await supabase.from('empresas').select('id,nombre,slug,logo_url')
   const nombreEmpresa: Record<string, any> = {}
   for (const e of empresas || []) nombreEmpresa[String(e.id)] = e
 
@@ -47,9 +47,10 @@ Deno.serve(async () => {
     const emp = nombreEmpresa[String(s.empresa_id)]
     const slug = emp?.slug || ''
     const payload = JSON.stringify({
-      title: 'Preoperacional pendiente',
+      title: emp?.nombre || 'Preoperacional pendiente',
       body: `Recuerda hacer la preoperacional de hoy en ${emp?.nombre || 'tu empresa'}.`,
       url: slug ? `/e/${slug}/app` : '/',
+      icon: emp?.logo_url || undefined,   // logo de la empresa en la notificación
     })
     try {
       await webpush.sendNotification(
