@@ -71,6 +71,12 @@ Deno.serve(async (req) => {
           if (Array.isArray(a) && a[0]) emp = a[0]
         }
       }
+      // Si no hay empresa (p. ej. superadministrador de Movtek), usa la marca de Movtek (la maestra).
+      if (!emp) {
+        let a = await traer(`${SUPABASE_URL}/rest/v1/empresas?slug=eq.movtek&select=nombre,razon_social,logo_url,color_primario&limit=1`)
+        if (!(Array.isArray(a) && a[0])) a = await traer(`${SUPABASE_URL}/rest/v1/empresas?es_maestra=is.true&select=nombre,razon_social,logo_url,color_primario&limit=1`)
+        if (Array.isArray(a) && a[0]) emp = a[0]
+      }
       if (emp) {
         empresaNombre = emp.nombre || emp.razon_social || empresaNombre
         logo = emp.logo_url || ''
