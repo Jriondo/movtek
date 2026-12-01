@@ -7,6 +7,9 @@ import { useAuth } from '../context/AuthContext'
 import { normalizarPreguntas, LEYENDA, TIPO, SALUD, saludEnRiesgo } from '../lib/preoperacional'
 import PreoperacionalReporte from '../components/PreoperacionalReporte'
 
+// Nombre del responsable: si quedó guardado un correo, usa el nombre del propietario.
+const nombreResponsable = (r) => (/@/.test(r.conductor_nombre || '') ? (r.propietario || r.conductor_nombre || '') : (r.conductor_nombre || r.propietario || ''))
+
 // Carga las librerías del ZIP. Si un chunk quedó viejo tras un despliegue
 // ("Failed to fetch dynamically imported module"), limpia la caché y recarga UNA vez.
 async function cargarDepsZip() {
@@ -143,7 +146,7 @@ export default function Preoperacionales() {
     const cols = [
       { label: 'Fecha', get: (r) => r.fecha }, { label: 'Hora', get: (r) => r.hora || '' },
       { label: 'Placa', get: (r) => r.placa || '' }, { label: 'Móvil', get: (r) => r.numero_interno || '' },
-      { label: 'Conductor', get: (r) => r.conductor_nombre || '' }, { label: 'Documento', get: (r) => r.conductor_doc || '' },
+      { label: 'Conductor / Responsable', get: (r) => nombreResponsable(r) }, { label: 'Documento', get: (r) => r.conductor_doc || '' },
       { label: 'Kilometraje', get: (r) => r.kilometraje || '' }, { label: 'Tipo', get: (r) => nombreTipo(r.tipo) },
       { label: 'Estado', get: (r) => nombreEstado(r) },
       { label: 'N° novedades', get: (r) => (!r.tipo || r.tipo === TIPO.PREOP) ? Object.values(r.respuestas || {}).filter((v) => v === 'R' || v === 'M').length : '' },
@@ -308,7 +311,7 @@ export default function Preoperacionales() {
               <tr key={r.id} className="border-t border-cloud-line">
                 <td className="whitespace-nowrap px-3 py-2.5">{r.fecha} <span className="text-ink-faint">{r.hora}</span></td>
                 <td className="px-3 py-2.5 font-semibold">{r.placa}</td>
-                <td className="px-3 py-2.5">{r.conductor_nombre}</td>
+                <td className="px-3 py-2.5">{nombreResponsable(r)}</td>
                 <td className="px-3 py-2.5 tabular-nums">{r.kilometraje || '—'}</td>
                 <td className="whitespace-nowrap px-3 py-2.5">{nombreTipo(r.tipo)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5">{nombreEstado(r)}</td>
@@ -336,7 +339,7 @@ function DetalleModal({ r, onClose }) {
         <div className="flex items-start justify-between">
           <div>
             <h2 className="font-display text-lg font-extrabold text-ink">{r.placa} · {r.fecha}</h2>
-            <p className="text-sm text-ink-soft">{r.conductor_nombre} · Km {r.kilometraje || '—'} · {r.hora}</p>
+            <p className="text-sm text-ink-soft">{nombreResponsable(r)} · Km {r.kilometraje || '—'} · {r.hora}</p>
           </div>
           <button onClick={onClose} className="text-ink-faint hover:text-ink">✕</button>
         </div>

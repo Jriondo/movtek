@@ -801,8 +801,8 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
       fs = fs.filter((f) => mias.has(String(f.vehiculo_id)))
     }
     setFuecs(fs.slice(0, 25))
-    if (pr) setCondProp({ id: pr.id, nombres: pr.nombres || pr.compania || '', apellidos: pr.apellidos || '', documento: pr.documento || '' })
-    else if (!propietarioId) setCondProp({ id: null, nombres: (user?.email || 'Responsable'), apellidos: '', documento: '' })
+    if (pr) setCondProp({ id: pr.id, nombres: pr.nombres || pr.compania || nombreUsuario || 'Responsable', apellidos: pr.apellidos || '', documento: pr.documento || '' })
+    else if (!propietarioId) setCondProp({ id: null, nombres: nombreUsuario || 'Responsable', apellidos: '', documento: '' })
     setCargando(false)
   }
   useEffect(() => { cargar() }, [empresa?.id])

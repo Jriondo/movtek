@@ -183,7 +183,7 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
               <div style={{ marginTop: '4px', minHeight: '46px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {ultimo.firma_url && <img src={ultimo.firma_url} alt="firma" style={{ maxHeight: '46px', maxWidth: '70%', objectFit: 'contain', display: 'block', margin: '0 auto' }} />}
               </div>
-              <div style={{ borderTop: '1px solid #111827', marginTop: '2px', paddingTop: '2px', textAlign: 'center' }}>{ultimo.conductor_nombre || ''}</div>
+              <div style={{ borderTop: '1px solid #111827', marginTop: '2px', paddingTop: '2px', textAlign: 'center' }}>{/@/.test(ultimo.conductor_nombre || '') ? (propietarioNombre || '') : (ultimo.conductor_nombre || propietarioNombre || '')}</div>
             </td>
           </tr>
         </tbody>
