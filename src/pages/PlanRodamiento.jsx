@@ -89,9 +89,8 @@ export default function PlanRodamiento() {
       { label: 'PLACA', get: (r) => r.placa || '' },
       { label: 'NOMBRE CONDUCTOR', get: (r) => r.conductor_nombre || '' },
       { label: 'Descripción del recorrido', get: (r) => r.descripcion || '' },
-      { label: 'Estado', get: (r) => estadoServicioLabel(r) },
-      { label: 'Motivo de cancelación', get: (r) => (r.estado === 'cancelado' ? (r.motivo_cancelacion || 'Sin especificar') : '') },
-      { label: 'Novedad', get: (r) => r.novedad || '' },
+      { label: 'Estado', get: (r) => estadoServicioLabel(r),
+        color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : (r.hora_final ? 'FF16A34A' : null) },
       { label: 'hora inicial recorrido', get: (r) => hhmm(r.hora_inicial) },
       { label: 'Hora final recorrido', get: (r) => hhmm(r.hora_final) },
       { label: 'Tiempo de recorrido', get: (r) => (r.estado === 'cancelado' ? '' : (r.tiempo || tiempoRecorrido(r.hora_inicial, r.hora_final))) },
@@ -100,6 +99,8 @@ export default function PlanRodamiento() {
       { label: 'Destino', get: (r) => r.destino || '' },
       { label: 'EMPRESA', get: (r) => r.empresa_cliente || '' },
       { label: 'Clase', get: (r) => r.clase || '' },
+      { label: 'Motivo / Novedad', get: (r) => r.estado === 'cancelado' ? (r.motivo_cancelacion || 'Sin especificar') : (r.novedad || ''),
+        color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : null },
     ]
     descargarExcel(`Plan_rodamiento_${desde}_a_${hasta}`, cols, filtrados, `PLAN DE RODAMIENTO · ${desde} a ${hasta}`, { empresa })
   }
@@ -153,7 +154,7 @@ export default function PlanRodamiento() {
               <table className="w-full min-w-[1100px] text-xs">
                 <thead>
                   <tr className="bg-cloud text-left">
-                    {['Fecha', 'Placa', 'Conductor', 'Descripción', 'Estado', 'H. inicial', 'H. final', 'Tiempo', 'Ruta', 'Origen', 'Destino', 'Empresa', 'Clase', ''].map((h) => (
+                    {['Fecha', 'Placa', 'Conductor', 'Descripción', 'Estado', 'H. inicial', 'H. final', 'Tiempo', 'Ruta', 'Origen', 'Destino', 'Empresa', 'Clase', 'Motivo / Novedad', ''].map((h) => (
                       <th key={h} className="whitespace-nowrap px-2 py-2 font-bold text-ink">{h}</th>
                     ))}
                   </tr>
@@ -171,8 +172,6 @@ export default function PlanRodamiento() {
                           : s.hora_final
                             ? <span className="pill bg-mint-500/15 text-mint-600">✓ Realizado</span>
                             : <span className="pill bg-amber-400/20 text-amber-700">⏳ Pendiente</span>}
-                        {s.estado === 'cancelado' && s.motivo_cancelacion && <p className="mt-0.5 text-[10px] text-coral-500">Motivo: {s.motivo_cancelacion}</p>}
-                        {s.novedad && <p className="mt-0.5 text-[10px] text-amber-700">Novedad: {s.novedad}</p>}
                       </td>
                       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_inicial)}</td>
                       <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_final)}</td>
@@ -186,6 +185,13 @@ export default function PlanRodamiento() {
                       <td className="px-2 py-1.5">{s.destino || ''}</td>
                       <td className="px-2 py-1.5">{s.empresa_cliente || ''}</td>
                       <td className="whitespace-nowrap px-2 py-1.5">{s.clase || ''}</td>
+                      <td className="px-2 py-1.5 max-w-[220px]">
+                        {s.estado === 'cancelado'
+                          ? <span className="text-coral-600">{s.motivo_cancelacion || 'Sin especificar'}</span>
+                          : s.novedad
+                            ? <span className="text-amber-700">{s.novedad}</span>
+                            : <span className="text-ink-faint">—</span>}
+                      </td>
                       <td className="whitespace-nowrap px-2 py-1.5 text-right">
                         {puedeEditar ? <>
                           <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>
@@ -194,7 +200,7 @@ export default function PlanRodamiento() {
                       </td>
                     </tr>
                   ))}
-                  {filtrados.length === 0 && <tr><td colSpan={14} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa “+ Servicio” para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
+                  {filtrados.length === 0 && <tr><td colSpan={15} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa “+ Servicio” para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
                 </tbody>
               </table>
             </div>

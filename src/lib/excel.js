@@ -14,7 +14,10 @@ async function cargarLogo(url) {
     const u = url.toLowerCase()
     const extension = ct.includes('png') || u.includes('.png') ? 'png'
       : ct.includes('gif') || u.includes('.gif') ? 'gif' : 'jpeg'
-    return { buffer, extension }
+    // Dimensiones naturales para conservar la proporción del logo.
+    let dim = null
+    try { const bmp = await createImageBitmap(new Blob([buffer])); dim = { w: bmp.width, h: bmp.height }; bmp.close && bmp.close() } catch { /* sin dimensiones */ }
+    return { buffer, extension, dim }
   } catch { return null }
 }
 
@@ -51,12 +54,19 @@ export async function descargarExcel(nombreArchivo, columnas, filas, titulo = ''
   c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + brand } }
   ws.getRow(2).height = 16
 
-  // Logo flotante sobre la izquierda del banner (filas 1-2).
+  // Logo flotante sobre la izquierda del banner (filas 1-2), conservando proporción.
   const logo = await cargarLogo(empresa?.logo_url)
   if (logo) {
     try {
-      const imgId = wb.addImage(logo)
-      ws.addImage(imgId, { tl: { col: 0.15, row: 0.18 }, ext: { width: 150, height: 40 } })
+      const imgId = wb.addImage({ buffer: logo.buffer, extension: logo.extension })
+      const maxH = 42, maxW = 180
+      let w = 150, h = 40
+      if (logo.dim && logo.dim.w && logo.dim.h) {
+        const ratio = logo.dim.w / logo.dim.h
+        h = maxH; w = Math.round(maxH * ratio)
+        if (w > maxW) { w = maxW; h = Math.round(maxW / ratio) }
+      }
+      ws.addImage(imgId, { tl: { col: 0.12, row: 0.12 }, ext: { width: w, height: h }, editAs: 'oneCell' })
     } catch { /* si falla la imagen, seguimos sin logo */ }
   }
 
@@ -82,7 +92,11 @@ export async function descargarExcel(nombreArchivo, columnas, filas, titulo = ''
       const cell = row.getCell(i + 1)
       const v = typeof c.get === 'function' ? c.get(f) : f[c.key]
       cell.value = v == null ? '' : v
-      cell.font = { name: 'Arial', size: 9, color: { argb: 'FF111827' } }
+      // Color opcional por celda (p. ej. Estado: rojo cancelado, verde realizado).
+      const argb = typeof c.color === 'function' ? c.color(f) : null
+      cell.font = argb
+        ? { name: 'Arial', size: 9, bold: true, color: { argb } }
+        : { name: 'Arial', size: 9, color: { argb: 'FF111827' } }
       cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
       cell.border = borde()
       if (idx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } }
