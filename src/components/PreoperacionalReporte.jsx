@@ -83,7 +83,7 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
         .pr-band { background:#e2e8f0; font-weight:bold; text-align:center; }
         .pr-sec { background:#cbd5e1; font-weight:bold; text-align:center; }
         .preop-rep table.pr-grid { table-layout: fixed; width: 1056px; }
-        .pr-itm { text-align:left; white-space:normal; word-break:break-word; vertical-align:top; line-height:1.12; }
+        .pr-itm { text-align:left; white-space:normal; word-break:break-word; vertical-align:middle; line-height:1.12; }
         .pr-itm .pr-desc { font-weight:normal; color:#475569; font-size:7px; }
         .pr-c { text-align:center; }
         .pr-k { font-weight:bold; }
