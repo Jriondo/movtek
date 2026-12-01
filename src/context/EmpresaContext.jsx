@@ -48,11 +48,15 @@ export function EmpresaProvider({ children }) {
   // El administrador de Movtek sí puede moverse entre todas.
   const bloqueado = !!rolReal && rolReal !== 'admin' && !!empresaIdUsuario
 
-  // Elige la empresa activa inicial: si la URL es /e/<slug>, esa manda; si no, la guardada o Movtek.
+  // Elige la empresa activa inicial: si la URL es /e/<slug> (o el enlace trae ?emp=), esa manda.
   function elegirInicial(list) {
     if (SLUG_ACTIVO) {
-      const porUrl = list.find((e) => (e.slug || slugify(e.nombre)) === SLUG_ACTIVO)
+      // Normaliza AMBOS lados: el slug guardado puede venir con mayúsculas/espacios.
+      const porUrl = list.find((e) => slugify(e.slug || '') === SLUG_ACTIVO || slugify(e.nombre || '') === SLUG_ACTIVO)
       if (porUrl) return porUrl
+      // Hay un slug explícito que no coincide con ninguna empresa: NO mostramos otra
+      // empresa equivocada (p. ej. la última guardada). Dejamos la marca neutra (Movtek).
+      return empresaMaestra(list)
     }
     let saved = null
     try { saved = localStorage.getItem(LS_KEY) } catch {}

@@ -3,13 +3,28 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { getEmpresaPorSlug } from '../lib/db'
+import { applyTheme } from '../lib/theme'
+import { EMP_PARAM } from '../lib/baseUrl'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
 
 export default function NuevaPassword() {
   const { actualizarPassword } = useAuth()
-  const { empresa } = useEmpresa() || {}   // la empresa del enlace (?emp=) — contexto ya la resuelve
+  const { empresa: empresaCtx } = useEmpresa() || {}
   const navigate = useNavigate()
+  // Marca autoritativa: la del enlace (?emp=), buscada directo en la base (tolerante a
+  // mayúsculas/espacios y sin depender de la "foto" guardada que puede ser de otra empresa).
+  const [empresaLink, setEmpresaLink] = useState(null)
+  const empresa = empresaLink || empresaCtx
+  useEffect(() => {
+    if (!EMP_PARAM) return
+    getEmpresaPorSlug(EMP_PARAM).then((e) => {
+      if (!e) return
+      setEmpresaLink(e)
+      applyTheme({ primary: e.color_primario, accent: e.color_acento })
+    }).catch(() => {})
+  }, [])
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
   const [busy, setBusy] = useState(false)
