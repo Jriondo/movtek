@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseAux, isSupabaseConfigured } from '../lib/supabase'
-import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor } from '../lib/db'
+import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado } from '../lib/db'
 
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -30,7 +30,17 @@ export function AuthProvider({ children }) {
     try {
       const reg = await getUsuarioPorEmail(u.email)
       if (reg && reg.estado !== 'inactivo') {
-        setRolReal(reg.rol || 'propietario'); setPropietarioId(reg.propietario_id || null); setEmpresaIdUsuario(reg.empresa_id || null); setConductorId(reg.conductor_id || null); setSinAcceso(false)
+        let propId = reg.propietario_id || null
+        // Autovinculación: si es propietario SIN ficha asignada, buscar su ficha por el correo
+        // de acceso y vincularla. Así solo ve SUS vehículos aunque el usuario quedara sin vincular.
+        if (!propId && (reg.rol || 'propietario') === 'propietario' && reg.empresa_id) {
+          const p = await correoDuplicado({ tabla: 'propietarios', empresaId: reg.empresa_id, correo: u.email }).catch(() => null)
+          if (p?.id) {
+            propId = p.id
+            try { await saveUsuario({ ...reg, propietario_id: p.id }) } catch {}
+          }
+        }
+        setRolReal(reg.rol || 'propietario'); setPropietarioId(propId); setEmpresaIdUsuario(reg.empresa_id || null); setConductorId(reg.conductor_id || null); setSinAcceso(false)
         setNombreUsuario(reg.nombre || ''); setUsernameUsuario(reg.username || '')
       } else if (isSupabaseConfigured) {
         // Con Supabase, sin ficha activa => sin acceso (p. ej. usuario eliminado o inactivado).

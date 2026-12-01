@@ -323,6 +323,17 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, onClose, 
     setF((o) => ({ ...o, placa, clase: v?.clase || o.clase }))
   }
   async function guardar() {
+    // No permitir programar una hora de inicio que YA pasó cuando el servicio es para hoy.
+    const hoyISO = fechaLocalISO()
+    if (f.hora_inicial && f.fecha === hoyISO) {
+      const d = new Date()
+      const ahora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      const horaCambiada = !base.id || f.hora_inicial !== hhmm(base.hora_inicial)
+      if (horaCambiada && f.hora_inicial < ahora) {
+        alert(`La hora de inicio (${f.hora_inicial}) ya pasó. Para hoy elige una hora igual o posterior a la actual (${ahora}).`)
+        return
+      }
+    }
     setBusy(true)
     const cond = conductores.find((x) => String(x.id) === String(f.conductor_id))
     await saveRodamiento({ ...f, empresa_id: empresa?.id, conductor_nombre: cond ? nombreConductor(cond) : f.conductor_nombre, vehiculo_id: (vehiculos.find((x) => x.placa === f.placa) || {}).id || null })
@@ -347,7 +358,17 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, onClose, 
               <p className="mt-1 text-xs text-ink-faint">Escribe para buscar o despliega la lista. Déjalo vacío para llenarlo a mano.</p>
             </div>
           )}
-          <div><label className="label">Fecha</label><input type="date" className="input mt-1" value={f.fecha} onChange={(e) => set('fecha', e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="label">Fecha</label><input type="date" className="input mt-1" value={f.fecha} onChange={(e) => set('fecha', e.target.value)} /></div>
+            <div><label className="label">Tipo de servicio</label>
+              <select className="input mt-1" value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)}>
+                <option value="">Selecciona…</option>
+                <option value="Ingreso Personal">Ingreso</option>
+                <option value="Salida Personal">Salida</option>
+                <option value="Ocasional">Ocasional</option>
+              </select>
+            </div>
+          </div>
           <div><label className="label">Placa</label>
             <BuscadorSelect value={f.placa} placeholder="Busca o elige la placa…"
               options={vehiculos.map((v) => ({ value: v.placa, label: v.placa }))}

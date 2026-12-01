@@ -56,6 +56,17 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
     }
   }
 
+  // Días en TALLER o DESCANSO (para saber qué pasó ese día, no solo "sin revisión").
+  const estadoDia = {}
+  for (const r of registros) {
+    if (r.tipo !== TIPO.TALLER && r.tipo !== TIPO.DESCANSO) continue
+    const d = Number((r.fecha || '').slice(8, 10))
+    if (!estadoDia[d] || (r.hora || '') > (estadoDia[d].hora || '')) estadoDia[d] = r
+  }
+  const marcaDia = (d) => (estadoDia[d] ? (estadoDia[d].tipo === TIPO.TALLER ? 'T' : 'D') : '')
+  const diasTaller = Object.entries(estadoDia).filter(([, r]) => r.tipo === TIPO.TALLER).map(([d]) => d).sort((a, b) => a - b)
+  const diasDescanso = Object.entries(estadoDia).filter(([, r]) => r.tipo === TIPO.DESCANSO).map(([d]) => d).sort((a, b) => a - b)
+
   return (
     <div className="preop-rep">
       <style>{`
@@ -110,7 +121,7 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
           </tr>
           <tr>
             <td colSpan={8}>
-              <span className="pr-k">Convenciones:</span> (B) Bueno &nbsp; (R) Regular &nbsp; (M) Malo &nbsp; (N/A) No Aplica &nbsp; (en blanco) Sin revisión
+              <span className="pr-k">Convenciones:</span> (B) Bueno &nbsp; (R) Regular &nbsp; (M) Malo &nbsp; (N/A) No Aplica &nbsp; (T) En taller &nbsp; (D) En descanso &nbsp; (en blanco) Sin revisión
             </td>
           </tr>
         </tbody>
@@ -135,6 +146,14 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
               {dias.map((d) => <td key={d} className="pr-c" style={{ verticalAlign: 'middle', color: colorCel(it.key, d), fontWeight: cel(it.key, d) && cel(it.key, d) !== 'B' ? 'bold' : 'normal' }}>{cel(it.key, d)}</td>)}
             </tr>
           ))}
+          {/* Estado del día: Taller (T) / Descanso (D) */}
+          <tr style={{ height: '20px', background: '#f1f5f9' }}>
+            <td className="pr-itm"><b>Estado del día</b> <span className="pr-desc">(T) Taller · (D) Descanso</span></td>
+            {dias.map((d) => {
+              const m = marcaDia(d)
+              return <td key={d} className="pr-c" style={{ verticalAlign: 'middle', fontWeight: 'bold', color: m === 'T' ? '#d97706' : m === 'D' ? '#4f46e5' : '#111827' }}>{m}</td>
+            })}
+          </tr>
         </tbody>
       </table>
 
@@ -145,6 +164,12 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
             <td style={{ width: '65%', verticalAlign: 'top', height: '120px' }}>
               <span className="pr-k">Observaciones del mes:</span><br />
               {novedades.length ? novedades.map((n, i) => <div key={i}>• {n}</div>) : 'Durante el mes no se presentaron novedades. El vehículo se encuentra en condiciones seguras de operación.'}
+              {(diasTaller.length > 0 || diasDescanso.length > 0) && (
+                <div style={{ marginTop: '4px' }}>
+                  {diasTaller.length > 0 && <div>• <b>En taller:</b> día(s) {diasTaller.join(', ')}</div>}
+                  {diasDescanso.length > 0 && <div>• <b>En descanso:</b> día(s) {diasDescanso.join(', ')}</div>}
+                </div>
+              )}
             </td>
             <td style={{ verticalAlign: 'top', textAlign: 'center' }}>
               <span className="pr-k">Nombre del responsable de la revisión:</span>

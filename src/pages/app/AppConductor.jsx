@@ -446,27 +446,6 @@ function Home({ empresa, user, conductorId, onLogout }) {
               </div>
             )}
 
-            {/* Estado de avisos: SIEMPRE visible, para saber si están activados o no. */}
-            {esApk() && !avisosOk ? (
-              <div className="mt-3 rounded-xl border px-4 py-3" style={{ borderColor: '#5a4a1c', background: '#2a2410' }}>
-                <p className="text-sm font-bold" style={{ color: '#f5d98a' }}>🔔 Para recibir notificaciones</p>
-                <p className="mt-0.5 text-xs" style={{ color: '#d9c48a' }}>Esta versión (APK) no puede enviar avisos. Copia el enlace, ábrelo en <b>Chrome</b> y activa los avisos ahí (solo una vez).</p>
-                <button onClick={copiarEnlaceApp} className="mt-2 w-full rounded-lg px-4 py-2.5 text-sm font-extrabold text-white" style={{ background: '#15803d' }}>
-                  {enlaceCopiado ? '✅ Enlace copiado — pégalo en Chrome' : '📋 Copiar enlace para Chrome'}
-                </button>
-              </div>
-            ) : avisosOk ? null : (
-              <div className="mt-3 rounded-xl border px-4 py-3" style={{ borderColor: '#5a4a1c', background: '#2a2410' }}>
-                <p className="text-sm font-bold" style={{ color: '#f5d98a' }}>🔔 Avisos desactivados</p>
-                <p className="mt-0.5 text-xs" style={{ color: '#d9c48a' }}>No recibirás preoperacional ni rutas. Toca para activarlos{permiso === 'denied' ? '; si no aparece el permiso, actívalos en Ajustes del teléfono → Notificaciones' : ''}.</p>
-                <button onClick={activarAvisos} className="mt-2 w-full rounded-lg px-4 py-2.5 text-center text-sm font-extrabold"
-                  style={{ background: '#16a34a', color: '#042012' }}>🔔 Activar avisos</button>
-              </div>
-            )}
-            {avisoMsg && !esApk() && (
-              <p className="mt-2 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#13201a', color: '#e6f2ec' }}>{avisoMsg}</p>
-            )}
-
             {/* Secciones (cada tarjeta lleva directo a su acción) */}
             <div className="mt-5 flex flex-col gap-3">
               <button onClick={() => setPantalla('captura')} disabled={!vehiculo || !conductor}
@@ -553,10 +532,12 @@ function ModalCambiarPass({ actualizarPassword, onClose }) {
 // Rutas del conductor (plan de rodamiento) Hoy/Semana/Mes + alertas de mantenimiento de sus vehículos.
 function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const [vista, setVista] = useState('hoy')
+  const [estadoF, setEstadoF] = useState('todos')   // todos | pendiente | realizado | cancelado
   const [rodas, setRodas] = useState([])
   const [alertas, setAlertas] = useState([])
   const [accion, setAccion] = useState(null)   // { tipo:'terminar'|'cancelar', servicio }
   const hoyISO = fechaLocalISO()
+  const ahoraHHMM = new Date().toTimeString().slice(0, 5)
 
   const rangos = useMemo(() => {
     const d = new Date(hoyISO + 'T12:00:00')
@@ -566,14 +547,15 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
     const dom = new Date(lun); dom.setDate(lun.getDate() + 6)
     const m1 = new Date(d.getFullYear(), d.getMonth(), 1)
     const m2 = new Date(d.getFullYear(), d.getMonth() + 1, 0)
-    return { hoy: [hoyISO, hoyISO], semana: [isod(lun), isod(dom)], mes: [isod(m1), isod(m2)] }
+    const a1 = new Date(d.getFullYear(), 0, 1)
+    const a2 = new Date(d.getFullYear(), 11, 31)
+    return { hoy: [hoyISO, hoyISO], semana: [isod(lun), isod(dom)], mes: [isod(m1), isod(m2)], anio: [isod(a1), isod(a2)] }
   }, [hoyISO])
 
   async function cargarRodas() {
     if (!conductor?.id) return
-    const starts = [rangos.semana[0], rangos.mes[0]].sort()[0]
-    const ends = [rangos.semana[1], rangos.mes[1]].sort().slice(-1)[0]
-    const rs = await listRodamiento({ empresaId: empresa?.id, desde: starts, hasta: ends }).catch(() => [])
+    // Carga todo el año para poder filtrar por día/semana/mes/año sin volver a consultar.
+    const rs = await listRodamiento({ empresaId: empresa?.id, desde: rangos.anio[0], hasta: rangos.anio[1] }).catch(() => [])
     setRodas(rs.filter((r) => String(r.conductor_id) === String(conductor.id)))
   }
   useEffect(() => {
@@ -584,9 +566,25 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       .catch(() => setAlertas([]))
   }, [conductor?.id, empresa?.id])
 
+  const estadoDe = (r) => {
+    if (r.estado === 'cancelado') return 'cancelado'
+    return r.hora_final ? 'realizado' : 'pendiente'
+  }
+  // ¿Ya empezó el servicio? (para no dejar "Terminé" antes de la hora de inicio)
+  const yaInicioServicio = (r) => {
+    const h = (r.hora_inicial || '').slice(0, 5)
+    if (!h) return true
+    if (r.fecha < hoyISO) return true
+    if (r.fecha > hoyISO) return false
+    return h <= ahoraHHMM
+  }
+
   if (!conductor?.id) return null
   const [d1, d2] = rangos[vista]
-  const items = rodas.filter((r) => r.fecha >= d1 && r.fecha <= d2).sort((a, b) => (a.fecha + (a.turno || '')).localeCompare(b.fecha + (b.turno || '')))
+  const items = rodas
+    .filter((r) => r.fecha >= d1 && r.fecha <= d2)
+    .filter((r) => estadoF === 'todos' || estadoDe(r) === estadoF)
+    .sort((a, b) => (a.fecha + (a.turno || '')).localeCompare(b.fecha + (b.turno || '')))
   const fechaCorta = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es', { weekday: 'short', day: '2-digit', month: 'short' })
   const nVenc = alertas.filter((a) => a._est === 'vencido').length
   const nProx = alertas.filter((a) => a._est === 'proximo').length
@@ -614,16 +612,22 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       )}
 
       <p className="mb-2 text-[10px] font-bold uppercase tracking-wide" style={{ color: '#5f8a74' }}>Mis rutas</p>
-      <div className="mb-2 flex gap-1.5">
-        {[['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes']].map(([v, l]) => (
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {[['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(([v, l]) => (
           <button key={v} onClick={() => setVista(v)} className="rounded-lg px-3 py-1.5 text-xs font-bold"
             style={vista === v ? { background: primary, color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>{l}</button>
+        ))}
+      </div>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {[['todos', 'Todas'], ['pendiente', 'Pendientes'], ['realizado', 'Realizadas'], ['cancelado', 'Canceladas']].map(([v, l]) => (
+          <button key={v} onClick={() => setEstadoF(v)} className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
+            style={estadoF === v ? { background: '#0e9488', color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>{l}</button>
         ))}
       </div>
 
       {items.length === 0 ? (
         <div className="rounded-xl px-4 py-3 text-sm" style={{ background: '#13201a', color: '#8fb6a3' }}>
-          No tienes rutas asignadas {vista === 'hoy' ? 'para hoy' : vista === 'semana' ? 'esta semana' : 'este mes'}.
+          No hay rutas {estadoF !== 'todos' ? ({ pendiente: 'pendientes', realizado: 'realizadas', cancelado: 'canceladas' }[estadoF]) + ' ' : ''}{vista === 'hoy' ? 'para hoy' : vista === 'semana' ? 'esta semana' : vista === 'mes' ? 'este mes' : 'este año'}.
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -645,12 +649,20 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
 
                 {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#7dffb9' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}</p>}
                 {cancelado && <p className="mt-1 text-xs font-bold" style={{ color: '#f5a3a3' }}>✕ No realizado{r.motivo_cancelacion ? ` · ${r.motivo_cancelacion}` : ''}</p>}
-                {pendiente && (
-                  <div className="mt-2 flex gap-2">
-                    <button onClick={() => setAccion({ tipo: 'terminar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold" style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>✓ Terminé</button>
-                    <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
-                  </div>
-                )}
+                {pendiente && (() => {
+                  const puedeTerminar = yaInicioServicio(r)
+                  return (
+                    <>
+                      <div className="mt-2 flex gap-2">
+                        <button onClick={() => puedeTerminar && setAccion({ tipo: 'terminar', servicio: r })} disabled={!puedeTerminar}
+                          className="flex-1 rounded-lg py-2 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
+                          style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>✓ Terminé</button>
+                        <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
+                      </div>
+                      {!puedeTerminar && hora && <p className="mt-1 text-[10px] font-semibold" style={{ color: '#f5d98a' }}>⏳ Podrás marcar "Terminé" a partir de las {hora}{r.fecha > hoyISO ? ` del ${fechaCorta(r.fecha)}` : ''}.</p>}
+                    </>
+                  )
+                })()}
               </div>
             )
           })}

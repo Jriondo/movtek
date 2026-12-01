@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SALUD, OPCIONES, requiereObservacion, saludEnRiesgo, estadoGeneral, resumenRespuestas, TIPO } from '../../lib/preoperacional'
-import { savePreoperacional, fechaLocalISO, getPreguntasPreop } from '../../lib/db'
+import { savePreoperacional, fechaLocalISO, getPreguntasPreop, preoperacionalHoy } from '../../lib/db'
 import SignaturePad from '../../components/SignaturePad'
 
 // Formulario que llena el conductor. NO pide placa/nombre/datos del vehículo (se toman de la base).
@@ -18,8 +18,19 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
   const [nota, setNota] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  const [yaHoy, setYaHoy] = useState(null)        // registro ya existente para este vehículo hoy
+  const [chequeando, setChequeando] = useState(true)
 
   useEffect(() => { getPreguntasPreop(empresa?.id).then(setPreguntas).catch(() => setPreguntas([])) }, [empresa?.id])
+
+  // ¿Este vehículo ya tiene registro hoy? Si sí, no se puede hacer otro.
+  useEffect(() => {
+    if (!empresa?.id || !vehiculo?.id) { setChequeando(false); return }
+    preoperacionalHoy({ empresaId: empresa.id, vehiculoId: vehiculo.id })
+      .then((r) => setYaHoy(r || null))
+      .catch(() => setYaHoy(null))
+      .finally(() => setChequeando(false))
+  }, [empresa?.id, vehiculo?.id])
 
   const setSalud1 = (k, v) => setSalud((s) => ({ ...s, [k]: v }))
   const setResp1 = (k, v) => setResp((r) => ({ ...r, [k]: v }))
@@ -100,6 +111,26 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
       setError('No se pudo guardar. ' + (e?.message || ''))
       setGuardando(false)
     }
+  }
+
+  // ---------- Ya existe un registro hoy: bloquear uno nuevo ----------
+  if (!chequeando && yaHoy) {
+    const etiqueta = yaHoy.tipo === TIPO.TALLER ? '🔧 En taller' : yaHoy.tipo === TIPO.DESCANSO ? '🛌 En descanso' : '📋 Preoperacional'
+    return (
+      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+        <div className="mx-auto max-w-xl px-4 pb-10 pt-4">
+          <button onClick={onCancel} className="text-sm font-semibold" style={{ color: '#4ade80' }}>← Volver</button>
+          <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>Ya registraste este vehículo hoy</h1>
+          <p className="text-sm" style={{ color: '#8fb6a3' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
+          <div className="mt-5 rounded-2xl px-5 py-5 text-center" style={{ background: '#132a1e', border: '1px solid #1e5a34' }}>
+            <p className="text-sm" style={{ color: '#8fb6a3' }}>Registro de hoy ({fechaLocalISO()})</p>
+            <p className="mt-1 font-display text-lg font-extrabold" style={{ color: '#9ff0c2' }}>{etiqueta}{yaHoy.hora ? ` · ${yaHoy.hora}` : ''}</p>
+            <p className="mt-2 text-xs" style={{ color: '#8fb6a3' }}>No puedes hacer otro registro para este vehículo el mismo día.</p>
+          </div>
+          <button onClick={onCancel} className="mt-5 w-full rounded-2xl px-5 py-3.5 text-center font-extrabold" style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>Entendido</button>
+        </div>
+      </div>
+    )
   }
 
   // ---------- PASO 1: elegir estado del día ----------
