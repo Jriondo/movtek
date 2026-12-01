@@ -221,7 +221,7 @@ const getSeen = (cid) => { try { return new Set(JSON.parse(localStorage.getItem(
 const saveSeen = (cid, ids) => { try { localStorage.setItem(SEEN_KEY(cid), JSON.stringify([...ids])) } catch {} }
 
 function Home({ empresa, user, conductorId, onLogout }) {
-  const { actualizarPassword } = useAuth()
+  const { actualizarPassword, nombreUsuario } = useAuth()
   const [vehiculos, setVehiculos] = useState([])
   const [conductor, setConductor] = useState(null)
   const [selId, setSelId] = useState('')
@@ -366,7 +366,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
   const titulo = (s) => (s || '').toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase())
   const primerNombre = titulo((conductor?.nombres || '').trim().split(/\s+/)[0])
   const primerApellido = titulo((conductor?.apellidos || '').trim().split(/\s+/)[0])
-  const nombreCond = (primerNombre || primerApellido) ? `${primerNombre} ${primerApellido}`.trim() : (user?.email || 'Conductor')
+  const nombreCond = (primerNombre || primerApellido) ? `${primerNombre} ${primerApellido}`.trim() : (nombreUsuario || 'Conductor')
   const primary = empresa?.color_primario || '#16a34a'
 
   const Header = () => (
@@ -703,7 +703,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
 
 // ---------- APP DE FUEC (propietarios / admin / operativo) ----------
 function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
-  const { actualizarPassword } = useAuth()
+  const { actualizarPassword, nombreUsuario } = useAuth()
   const [pantalla, setPantalla] = useState('home') // home | completo | form | ver | rapidoPick
   const [dupId, setDupId] = useState(null)
   const [verId, setVerId] = useState(null)
@@ -836,6 +836,50 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
     return <RegistroRutas empresa={empresa} vehiculos={vehiculos} primary={primary} onBack={() => setPantalla('home')} />
   }
 
+  // Sección FUEC: generar uno nuevo y ver/repetir los anteriores.
+  if (pantalla === 'fuec') {
+    return (
+      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+        <header className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: primary }}>
+          <button onClick={() => setPantalla('home')} className="text-sm font-semibold">← Volver</button>
+          <span className="font-display text-base font-extrabold">📄 FUEC</span>
+        </header>
+        <div className="mx-auto max-w-xl px-4 py-5">
+          <button onClick={() => { setDupId(null); setPantalla('completo') }}
+            className="w-full rounded-2xl px-5 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
+            <span className="block font-display text-lg font-extrabold">➕ Generar FUEC</span>
+            <span className="block text-sm text-white/85">Llena el formulario y genera el documento</span>
+          </button>
+
+          <div className="mt-6">
+            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#8fb6a3' }}>Tus FUEC</p>
+            {cargando ? (
+              <p className="text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
+            ) : fuecs.length === 0 ? (
+              <p className="rounded-xl px-4 py-3 text-sm" style={{ background: '#13201a', color: '#8fb6a3' }}>Aún no hay FUEC. Genera el primero con el botón de arriba.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {fuecs.map((f) => (
+                  <div key={f.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: '#203a2d', background: '#13201a' }}>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold" style={{ color: '#eafff3' }}>{f.placa || '—'} · FUEC {f.contrato_hijo || f.numero_fuec || ''}</p>
+                      <p className="truncate text-xs" style={{ color: '#8fb6a3' }}>Vigencia: {f.vigencia_inicio || '—'} a {f.vigencia_fin || '—'}</p>
+                    </div>
+                    <div className="flex flex-none gap-1.5">
+                      <button onClick={() => repetir(f.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: primary, color: '#042012' }}>Repetir</button>
+                      <button onClick={() => verGenerado(f.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: '#1c2f26', color: '#cfeede' }}>Ver</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
+      </div>
+    )
+  }
+
   // HOME de la app de FUEC (mismo diseño oscuro que el conductor).
   return (
     <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
@@ -851,58 +895,23 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
       <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
         <p className="text-sm" style={{ color: '#8fb6a3' }}>Hola,</p>
         <h1 className="font-display text-2xl font-extrabold" style={{ color: '#eafff3', wordBreak: 'break-word' }}>
-          {(condProp && `${condProp.nombres || ''} ${condProp.apellidos || ''}`.trim()) || user?.email || 'Propietario'}
+          {nombreUsuario || (condProp && `${condProp.nombres || ''} ${condProp.apellidos || ''}`.trim()) || 'Propietario'}
         </h1>
-        {condProp && `${condProp.nombres || ''} ${condProp.apellidos || ''}`.trim() && (
-          <p className="text-xs" style={{ color: '#5f7d6e', wordBreak: 'break-word' }}>{user?.email}</p>
-        )}
 
-        <div className="mt-4 grid grid-cols-1 gap-3">
-          <button onClick={() => setPantalla('rapidoPick')}
-            className="rounded-2xl px-5 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
-            <span className="block font-display text-lg font-extrabold">⚡ FUEC rápido</span>
-            <span className="block text-sm text-white/85">Copia el último del vehículo y solo cambia las fechas</span>
+        {/* Tres secciones */}
+        <div className="mt-5 flex flex-col gap-3">
+          <button onClick={() => setPantalla('preopPick')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+            <span className="text-3xl">📋</span>
+            <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: '#8fb6a3' }}>Revisar un vehículo</span></span>
           </button>
-          <button onClick={() => { setDupId(null); setPantalla('completo') }}
-            className="rounded-2xl border px-5 py-4 text-left" style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
-            <span className="block font-display text-lg font-extrabold">📝 FUEC completo</span>
-            <span className="block text-sm" style={{ color: '#8fb6a3' }}>Formulario completo (para el primero o casos nuevos)</span>
+          <button onClick={() => setPantalla('fuec')} className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left text-white shadow-glow" style={{ background: primary }}>
+            <span className="text-3xl">📄</span>
+            <span><span className="block font-display text-lg font-extrabold">FUEC</span><span className="block text-sm text-white/85">Generar y ver tus FUEC</span></span>
           </button>
-          <div className="grid grid-cols-2 gap-3">
-            <button onClick={() => setPantalla('preopPick')} className="rounded-2xl border px-4 py-4 text-left" style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
-              <span className="block font-display text-base font-extrabold">📋 Preoperacional</span>
-              <span className="block text-xs" style={{ color: '#8fb6a3' }}>Revisar un vehículo</span>
-            </button>
-            <button onClick={() => setPantalla('rutas')} className="rounded-2xl border px-4 py-4 text-left" style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
-              <span className="block font-display text-base font-extrabold">🗓️ Rutas</span>
-              <span className="block text-xs" style={{ color: '#8fb6a3' }}>Registro de recorridos</span>
-            </button>
-          </div>
-        </div>
-
-        {/* FUEC recientes */}
-        <div className="mt-6">
-          <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#8fb6a3' }}>Últimos FUEC</p>
-          {cargando ? (
-            <p className="text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
-          ) : fuecs.length === 0 ? (
-            <p className="rounded-xl px-4 py-3 text-sm" style={{ background: '#13201a', color: '#8fb6a3' }}>Aún no hay FUEC. Crea el primero con “FUEC completo”.</p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {fuecs.map((f) => (
-                <div key={f.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: '#203a2d', background: '#13201a' }}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold" style={{ color: '#eafff3' }}>{f.placa || '—'} · FUEC {f.contrato_hijo || f.numero_fuec || ''}</p>
-                    <p className="truncate text-xs" style={{ color: '#8fb6a3' }}>Vigencia: {f.vigencia_inicio || '—'} a {f.vigencia_fin || '—'}</p>
-                  </div>
-                  <div className="flex flex-none gap-1.5">
-                    <button onClick={() => repetir(f.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: primary, color: '#042012' }}>⚡ Repetir</button>
-                    <button onClick={() => verGenerado(f.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: '#1c2f26', color: '#cfeede' }}>Ver</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <button onClick={() => setPantalla('rutas')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+            <span className="text-3xl">🗓️</span>
+            <span><span className="block font-display text-lg font-extrabold">Rutas</span><span className="block text-sm" style={{ color: '#8fb6a3' }}>Registro de recorridos</span></span>
+          </button>
         </div>
       </div>
 
@@ -914,7 +923,7 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
 // App del usuario de MANTENIMIENTO: ve pendientes de todos los vehículos, quién hizo la
 // preoperacional del día y puede registrar un mantenimiento. Mismo diseño oscuro.
 function HomeMantenimiento({ empresa, user, onLogout }) {
-  const { actualizarPassword } = useAuth()
+  const { actualizarPassword, nombreUsuario } = useAuth()
   const primary = empresa?.color_primario || '#16a34a'
   const hoy = fechaLocalISO()
   const [seccion, setSeccion] = useState('mant')   // mant | preop
@@ -996,7 +1005,7 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
 
       <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
         <p className="text-sm" style={{ color: '#8fb6a3' }}>Hola,</p>
-        <h1 className="font-display text-2xl font-extrabold" style={{ color: '#eafff3', wordBreak: 'break-word' }}>{user?.email || 'Mantenimiento'}</h1>
+        <h1 className="font-display text-2xl font-extrabold" style={{ color: '#eafff3', wordBreak: 'break-word' }}>{nombreUsuario || 'Mantenimiento'}</h1>
 
         <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: vehiculos[0]?.id || '' })}
           className="mt-4 w-full rounded-2xl px-5 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
