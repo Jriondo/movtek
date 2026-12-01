@@ -4,11 +4,11 @@ import { getPropietario, savePropietario, buscarPersonaPorDocumento, datosComune
 import { useEmpresa } from '../context/EmpresaContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import BuscarAgregar from '../components/BuscarAgregar'
-import { faltantes, mensajeFaltantes } from '../lib/validar'
+import { faltantes, mensajeFaltantes, tituloNombre } from '../lib/validar'
 
 const VACIO = {
   tipo_identificacion: '', documento: '', tipo_persona: 'natural', compania: '',
-  nombres: '', apellidos: '', celular: '', correo: '',
+  nombres: '', segundo_nombre: '', apellidos: '', segundo_apellido: '', celular: '', correo: '',
   tipo_direccion: 'catastral', direccion: '', estado: 'activo',
   vehiculos_vinculados: [],
   via_tipo: 'Calle', via_num: '', placa1: '', placa2: '', complemento: '',
@@ -87,8 +87,13 @@ export default function PropietarioForm() {
 
   async function grabar() {
     const req = [['tipo_identificacion', 'Tipo de identificación'], ['documento', 'Documento']]
-    req.push(esJuridica ? ['compania', 'Compañía'] : ['nombres', 'Nombres'])
+    if (esJuridica) req.push(['compania', 'Compañía'])
+    else req.push(['nombres', 'Primer nombre'], ['apellidos', 'Primer apellido'])
+    req.push(['celular', 'Celular'], ['correo', 'Correo electrónico'])
     const falt = faltantes(form, req)
+    // Dirección obligatoria (compuesta o tradicional). La vinculación de vehículos NO es obligatoria.
+    if (form.tipo_direccion === 'catastral') { if (!String(form.via_num || '').trim() || !String(form.placa1 || '').trim()) falt.push('Dirección') }
+    else if (!String(form.direccion || '').trim()) falt.push('Dirección')
     if (falt.length) { setMsg(mensajeFaltantes(falt)); return }
     // Correo único entre propietarios.
     if (form.correo && form.correo.trim()) {
@@ -143,8 +148,10 @@ export default function PropietarioForm() {
             <Field label="Compañía" className="sm:col-span-2"><input className="input" value={form.compania} onChange={(e) => set('compania', e.target.value)} /></Field>
           )}
           {!esJuridica && <>
-            <Field label="Nombres"><input className="input" value={form.nombres} onChange={(e) => set('nombres', e.target.value)} /></Field>
-            <Field label="Apellidos"><input className="input" value={form.apellidos} onChange={(e) => set('apellidos', e.target.value)} /></Field>
+            <Field label="Primer nombre"><input className="input" value={form.nombres} onChange={(e) => set('nombres', tituloNombre(e.target.value))} /></Field>
+            <Field label="Segundo nombre (opcional)"><input className="input" value={form.segundo_nombre} onChange={(e) => set('segundo_nombre', tituloNombre(e.target.value))} /></Field>
+            <Field label="Primer apellido"><input className="input" value={form.apellidos} onChange={(e) => set('apellidos', tituloNombre(e.target.value))} /></Field>
+            <Field label="Segundo apellido (opcional)"><input className="input" value={form.segundo_apellido} onChange={(e) => set('segundo_apellido', tituloNombre(e.target.value))} /></Field>
           </>}
           <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value)} /></Field>
           <Field label="Correo electrónico"><input type="email" className="input" value={form.correo} onChange={(e) => set('correo', e.target.value)} /></Field>

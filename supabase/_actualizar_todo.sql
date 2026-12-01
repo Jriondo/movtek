@@ -124,3 +124,9 @@ begin
 end;
 $$;
 grant execute on function public.registrar_usuario_propietario(text, text, text, text, text) to anon, authenticated;
+
+-- ---------- Segundo nombre y segundo apellido (opcionales) ----------
+alter table conductores  add column if not exists segundo_nombre text;
+alter table conductores  add column if not exists segundo_apellido text;
+alter table propietarios add column if not exists segundo_nombre text;
+alter table propietarios add column if not exists segundo_apellido text;

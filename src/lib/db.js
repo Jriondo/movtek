@@ -405,21 +405,29 @@ export async function getConductor(id) {
   return lsAllC().find((r) => String(r.id) === String(id)) || null
 }
 
+// Inserta/actualiza una fila tolerando columnas que aún no existen en la base
+// (si una columna nueva falta, la quita y reintenta; así no rompe por un ALTER pendiente).
+async function guardarFilaTolerante(tabla, payload) {
+  let p = { ...payload }
+  for (let i = 0; i < 12; i++) {
+    let q
+    if (p.id) { const { id, created_at, ...rest } = p; q = supabase.from(tabla).update(nulls(rest)).eq('id', id).select().single() }
+    else { const { id, ...rest } = p; q = supabase.from(tabla).insert(nulls(rest)).select().single() }
+    const { data: d, error } = await q
+    if (!error) return d
+    if (!/column|schema cache/i.test(error.message || '')) throw error
+    const m = (error.message || '').match(/'([a-z_0-9]+)' column/i)
+    if (!m || !(m[1] in p)) throw error
+    const { [m[1]]: _o, ...sin } = p; p = sin
+  }
+  throw new Error('No se pudo guardar.')
+}
+
 export async function saveConductor(data) {
   const payload = { ...data }
   let res
   if (isSupabaseConfigured) {
-    if (payload.id) {
-      const { id, created_at, ...rest } = payload
-      const { data: d, error } = await supabase.from('conductores').update(nulls(rest)).eq('id', id).select().single()
-      if (error) throw error
-      res = d
-    } else {
-      delete payload.id
-      const { data: d, error } = await supabase.from('conductores').insert(nulls(payload)).select().single()
-      if (error) throw error
-      res = d
-    }
+    res = await guardarFilaTolerante('conductores', payload)
   } else {
     const rows = lsAllC()
     if (payload.id) {
@@ -441,7 +449,7 @@ export async function deleteConductor(id) {
   lsSaveC(lsAllC().filter((r) => String(r.id) !== String(id)))
 }
 
-export const nombreConductor = (c) => `${c.nombres || ''} ${c.apellidos || ''}`.trim() || '(Sin nombre)'
+export const nombreConductor = (c) => [c.nombres, c.segundo_nombre, c.apellidos, c.segundo_apellido].map((s) => (s || '').trim()).filter(Boolean).join(' ') || '(Sin nombre)'
 
 export function exportConductoresCsv(rows, empresa = null) {
   const cols = [
@@ -519,17 +527,7 @@ export async function savePropietario(data) {
   const payload = { ...data }
   let res
   if (isSupabaseConfigured) {
-    if (payload.id) {
-      const { id, created_at, ...rest } = payload
-      const { data: d, error } = await supabase.from('propietarios').update(nulls(rest)).eq('id', id).select().single()
-      if (error) throw error
-      res = d
-    } else {
-      delete payload.id
-      const { data: d, error } = await supabase.from('propietarios').insert(nulls(payload)).select().single()
-      if (error) throw error
-      res = d
-    }
+    res = await guardarFilaTolerante('propietarios', payload)
   } else {
     const rows = lsAllP()
     if (payload.id) {
@@ -553,7 +551,7 @@ export async function deletePropietario(id) {
 
 export function nombrePropietario(p) {
   if (p.tipo_persona === 'juridica') return p.compania || '(Sin nombre)'
-  return `${p.nombres || ''} ${p.apellidos || ''}`.trim() || '(Sin nombre)'
+  return [p.nombres, p.segundo_nombre, p.apellidos, p.segundo_apellido].map((s) => (s || '').trim()).filter(Boolean).join(' ') || '(Sin nombre)'
 }
 
 export function exportPropietariosCsv(rows, empresa = null) {
@@ -588,7 +586,9 @@ export function datosComunes(src = {}) {
   return {
     tipo_identificacion: src.tipo_identificacion || '',
     nombres: src.nombres || '',
+    segundo_nombre: src.segundo_nombre || '',
     apellidos: src.apellidos || '',
+    segundo_apellido: src.segundo_apellido || '',
     telefono_casa: src.telefono_casa || '',
     celular: src.celular || '',
     correo: src.correo || '',

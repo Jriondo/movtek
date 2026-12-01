@@ -5,10 +5,10 @@ import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import FechaInput from '../components/FechaInput'
-import { faltantes, mensajeFaltantes } from '../lib/validar'
+import { faltantes, mensajeFaltantes, tituloNombre } from '../lib/validar'
 
 const VACIO = {
-  tipo_identificacion: '', documento: '', nombres: '', apellidos: '', celular: '', correo: '',
+  tipo_identificacion: '', documento: '', nombres: '', segundo_nombre: '', apellidos: '', segundo_apellido: '', celular: '', correo: '',
   licencia_numero: '', licencia_vencimiento: '', categoria_licencia: '', vigencia_seguridad: '',
   estado_habilitacion: 'activo', direccion: '',
   // Seguridad social / pagos
@@ -59,6 +59,10 @@ export default function ConductorForm() {
     const falt = faltantes(form, [
       ['tipo_identificacion', 'Tipo de identificación'], ['documento', 'Documento'],
       ['nombres', 'Nombres'], ['apellidos', 'Apellidos'],
+      ['celular', 'Celular'], ['correo', 'Correo electrónico'],
+      ['licencia_numero', 'Licencia número'], ['licencia_vencimiento', 'Fecha de vencimiento (licencia)'],
+      ['categoria_licencia', 'Categoría de licencia'], ['vigencia_seguridad', 'Vigencia de la seguridad social'],
+      ['direccion', 'Dirección'],
     ])
     if (soloLectura) { setMsg('Tu rol solo permite ver la información del conductor, no modificarla.'); return }
     if (falt.length) { setMsg(mensajeFaltantes(falt)); return }
@@ -106,8 +110,10 @@ export default function ConductorForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tipo de identificación"><Select value={form.tipo_identificacion} onChange={(v) => set('tipo_identificacion', v)} options={TIPOS_ID} /></Field>
           <Field label="Documento"><input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value)} onBlur={verificarDocumento} /></Field>
-          <Field label="Nombres"><input className="input" value={form.nombres} onChange={(e) => set('nombres', e.target.value)} /></Field>
-          <Field label="Apellidos"><input className="input" value={form.apellidos} onChange={(e) => set('apellidos', e.target.value)} /></Field>
+          <Field label="Primer nombre"><input className="input" value={form.nombres} onChange={(e) => set('nombres', tituloNombre(e.target.value))} /></Field>
+          <Field label="Segundo nombre (opcional)"><input className="input" value={form.segundo_nombre} onChange={(e) => set('segundo_nombre', tituloNombre(e.target.value))} /></Field>
+          <Field label="Primer apellido"><input className="input" value={form.apellidos} onChange={(e) => set('apellidos', tituloNombre(e.target.value))} /></Field>
+          <Field label="Segundo apellido (opcional)"><input className="input" value={form.segundo_apellido} onChange={(e) => set('segundo_apellido', tituloNombre(e.target.value))} /></Field>
           <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value)} /></Field>
           <Field label="Correo electrónico"><input type="email" className="input" value={form.correo} onChange={(e) => set('correo', e.target.value)} /></Field>
           <Field label="Licencia número"><input className="input" value={form.licencia_numero} onChange={(e) => set('licencia_numero', e.target.value)} /></Field>

@@ -34,7 +34,20 @@ const VACIO = {
 }
 
 const TABS = ['Datos básicos', 'Datos complementarios', 'Datos operacionales', 'Datos adicionales']
-const REQUERIDOS = [['placa', 'Placa'], ['clase', 'Clase'], ['marca', 'Marca'], ['linea', 'Línea'], ['modelo', 'Modelo']]
+// Todos los datos del vehículo son obligatorios, EXCEPTO: asignar conductor y el tenedor.
+// El convenio solo se exige si el vehículo tiene convenio.
+const REQUERIDOS = [
+  ['placa', 'Placa'], ['clase', 'Clase'], ['marca', 'Marca'], ['linea', 'Línea'], ['modelo', 'Modelo'],
+  ['numero_interno', 'Móvil (N° interno)'], ['cilindraje', 'Cilindraje'], ['vehiculo_servicio', 'Servicio'],
+  ['capacidad', 'Capacidad'], ['peso', 'Peso'], ['registro_motor', 'Registro de motor'], ['serie_chasis', 'Serie / chasis'],
+  ['color', 'Color'], ['carroceria', 'Carrocería'], ['tipo_combustible', 'Combustible'],
+  ['aseguradora_soat', 'Aseguradora SOAT'], ['fecha_venc_soat', 'Vencimiento SOAT'],
+  ['aseguradora_rcc_rce', 'Aseguradora RCC/RCE'], ['fecha_venc_rcc_rce', 'Vencimiento RCC/RCE'],
+  ['fecha_venc_preventiva', 'Vencimiento preventiva'], ['fecha_venc_tecnomecanica', 'Vencimiento tecnomecánica'],
+  ['tarjeta_operacion', 'Tarjeta de operación'], ['fecha_venc_toperacion', 'Vencimiento tarjeta de operación'],
+  ['propietario_id', 'Propietario'], ['transportadora_id', 'Empresa transportadora'], ['valor_cobro', 'Valor de cobro'],
+  ['depto_matricula', 'Depto de matrícula'], ['ciudad_matricula', 'Ciudad de matrícula'], ['fecha_matricula', 'Fecha de matrícula'],
+]
 const ciudadesDeDepto = (dep) => DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades || []
 
 // Evita conductores repetidos: deja uno por documento (o por id si no tiene documento).
@@ -101,7 +114,9 @@ export default function VehiculoForm() {
 
   async function grabar() {
     if (soloLectura) { setMsg('Tu rol solo permite ver la información del vehículo, no modificarla.'); return }
-    const falt = faltantes(form, REQUERIDOS)
+    const req = [...REQUERIDOS]
+    if (form.tiene_convenio === 'SI') req.push(['inicio_convenio', 'Inicio de convenio'], ['caducidad_convenio', 'Caducidad de convenio'])
+    const falt = faltantes(form, req)
     if (falt.length) { setMsg(mensajeFaltantes(falt)); return }
     if (editando && !window.confirm('¿Estás seguro de guardar los cambios?')) return
     setBusy(true); setMsg('')
