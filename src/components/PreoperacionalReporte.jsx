@@ -63,7 +63,6 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
     const d = Number((r.fecha || '').slice(8, 10))
     if (!estadoDia[d] || (r.hora || '') > (estadoDia[d].hora || '')) estadoDia[d] = r
   }
-  const marcaDia = (d) => (estadoDia[d] ? (estadoDia[d].tipo === TIPO.TALLER ? 'T' : 'D') : '')
   const diasTaller = Object.entries(estadoDia).filter(([, r]) => r.tipo === TIPO.TALLER).map(([d]) => d).sort((a, b) => a - b)
   const diasDescanso = Object.entries(estadoDia).filter(([, r]) => r.tipo === TIPO.DESCANSO).map(([d]) => d).sort((a, b) => a - b)
 
@@ -121,7 +120,7 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
           </tr>
           <tr>
             <td colSpan={8}>
-              <span className="pr-k">Convenciones:</span> (B) Bueno &nbsp; (R) Regular &nbsp; (M) Malo &nbsp; (N/A) No Aplica &nbsp; (T) En taller &nbsp; (D) En descanso &nbsp; (en blanco) Sin revisión
+              <span className="pr-k">Convenciones:</span> (B) Bueno &nbsp; (R) Regular &nbsp; (M) Malo &nbsp; (N/A) No Aplica &nbsp; (en blanco) Sin revisión &nbsp; · &nbsp; Los días en <b>taller</b> o <b>descanso</b> aparecen marcados en toda la columna.
             </td>
           </tr>
         </tbody>
@@ -140,20 +139,28 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
           </tr>
         </thead>
         <tbody>
-          {preguntas.map((it) => (
+          {preguntas.map((it, qi) => (
             <tr key={it.key} style={{ height: filaAlto + 'px' }}>
               <td className="pr-itm"><b>{it.titulo}</b>{it.descripcion ? <span className="pr-desc"> · {it.descripcion}</span> : ''}</td>
-              {dias.map((d) => <td key={d} className="pr-c" style={{ verticalAlign: 'middle', color: colorCel(it.key, d), fontWeight: cel(it.key, d) && cel(it.key, d) !== 'B' ? 'bold' : 'normal' }}>{cel(it.key, d)}</td>)}
+              {dias.map((d) => {
+                const td = estadoDia[d]
+                // Día en taller/descanso: UNA sola celda que abarca toda la columna.
+                if (td) {
+                  if (qi !== 0) return null
+                  const esTaller = td.tipo === TIPO.TALLER
+                  return (
+                    <td key={d} rowSpan={preguntas.length} className="pr-c"
+                      style={{ verticalAlign: 'middle', background: esTaller ? '#fff7ed' : '#eef2ff' }}>
+                      <span style={{ writingMode: 'vertical-rl', whiteSpace: 'nowrap', display: 'inline-block', fontWeight: 'bold', letterSpacing: '1px', fontSize: '9px', color: esTaller ? '#c2410c' : '#4338ca' }}>
+                        {esTaller ? 'EN TALLER' : 'EN DESCANSO'}
+                      </span>
+                    </td>
+                  )
+                }
+                return <td key={d} className="pr-c" style={{ verticalAlign: 'middle', color: colorCel(it.key, d), fontWeight: cel(it.key, d) && cel(it.key, d) !== 'B' ? 'bold' : 'normal' }}>{cel(it.key, d)}</td>
+              })}
             </tr>
           ))}
-          {/* Estado del día: Taller (T) / Descanso (D) */}
-          <tr style={{ height: '20px', background: '#f1f5f9' }}>
-            <td className="pr-itm"><b>Estado del día</b> <span className="pr-desc">(T) Taller · (D) Descanso</span></td>
-            {dias.map((d) => {
-              const m = marcaDia(d)
-              return <td key={d} className="pr-c" style={{ verticalAlign: 'middle', fontWeight: 'bold', color: m === 'T' ? '#d97706' : m === 'D' ? '#4f46e5' : '#111827' }}>{m}</td>
-            })}
-          </tr>
         </tbody>
       </table>
 
