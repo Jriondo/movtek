@@ -7,6 +7,30 @@ import { useAuth } from '../context/AuthContext'
 import { normalizarPreguntas, LEYENDA, TIPO, SALUD, saludEnRiesgo } from '../lib/preoperacional'
 import PreoperacionalReporte from '../components/PreoperacionalReporte'
 
+// Carga las librerías del ZIP. Si un chunk quedó viejo tras un despliegue
+// ("Failed to fetch dynamically imported module"), limpia la caché y recarga UNA vez.
+async function cargarDepsZip() {
+  try {
+    const deps = await Promise.all([
+      import('jszip'), import('jspdf'), import('html2canvas-pro'), import('react-dom/client'),
+    ])
+    try { sessionStorage.removeItem('mv_reload_zip') } catch {}
+    return deps
+  } catch (e) {
+    let yaRecargo = false
+    try { yaRecargo = !!sessionStorage.getItem('mv_reload_zip') } catch {}
+    if (!yaRecargo) {
+      try { sessionStorage.setItem('mv_reload_zip', '1') } catch {}
+      try { const regs = (await navigator.serviceWorker?.getRegistrations?.()) || []; await Promise.all(regs.map((r) => r.unregister())) } catch {}
+      try { const keys = (await caches?.keys?.()) || []; await Promise.all(keys.map((k) => caches.delete(k))) } catch {}
+      alert('Se actualizó la aplicación. Vamos a recargar; vuelve a tocar "ZIP" para descargar.')
+      window.location.reload()
+      return new Promise(() => {}) // detiene la ejecución (la página se recarga)
+    }
+    throw e
+  }
+}
+
 const PERIODOS = [
   { v: 'todos', label: 'Todos' },
   { v: 'dia', label: 'Día' },
@@ -138,9 +162,7 @@ export default function Preoperacionales() {
     setZip({ busy: true, hecho: 0, total: placas.length })
 
     try {
-      const [{ default: JSZip }, { jsPDF }, h2c, { createRoot }] = await Promise.all([
-        import('jszip'), import('jspdf'), import('html2canvas-pro'), import('react-dom/client'),
-      ])
+      const [{ default: JSZip }, { jsPDF }, h2c, { createRoot }] = await cargarDepsZip()
       const html2canvas = h2c.default
       const vehiculos = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
       const mes = (fIni || fFin || '').slice(0, 7)
