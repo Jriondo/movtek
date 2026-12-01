@@ -257,13 +257,17 @@ function ModalRuta({ empresa, base, onClose, onSaved }) {
   const [f, setF] = useState({
     id: base.id, nombre: base.nombre || '', empresa_cliente: base.empresa_cliente || '', descripcion: base.descripcion || '',
     origen: base.origen || '', destino: base.destino || '',
+    tipo: base.tipo || 'ocasional', hora_inicial: hhmm(base.hora_inicial),
   })
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
   const [busy, setBusy] = useState(false)
   async function guardar() {
     if (!f.nombre.trim()) { alert('Escribe el nombre de la ruta.'); return }
+    if (f.tipo === 'fijo' && !f.hora_inicial) { alert('Como es una ruta FIJA, indica la hora.'); return }
     setBusy(true)
-    await saveRutaMaestra({ ...f, empresa_id: empresa?.id }).catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
+    // Si es ocasional, no guardamos hora fija (el servicio la pondrá a mano).
+    const payload = { ...f, hora_inicial: f.tipo === 'fijo' ? f.hora_inicial : '', empresa_id: empresa?.id }
+    await saveRutaMaestra(payload).catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
     setBusy(false); onSaved()
   }
   return (
@@ -275,6 +279,20 @@ function ModalRuta({ empresa, base, onClose, onSaved }) {
           <div><label className="label">Empresa (cliente)</label><input className="input mt-1" value={f.empresa_cliente} onChange={(e) => set('empresa_cliente', e.target.value)} /></div>
           <div><label className="label">Origen</label><input className="input mt-1" value={f.origen} onChange={(e) => set('origen', e.target.value)} /></div>
           <div><label className="label">Destino</label><input className="input mt-1" value={f.destino} onChange={(e) => set('destino', e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="label">Tipo de ruta</label>
+              <select className="input mt-1" value={f.tipo} onChange={(e) => set('tipo', e.target.value)}>
+                <option value="ocasional">Ocasional</option>
+                <option value="fijo">Fija</option>
+              </select>
+            </div>
+            {f.tipo === 'fijo' && (
+              <div><label className="label">Hora *</label>
+                <input type="time" className="input mt-1" value={f.hora_inicial} onChange={(e) => set('hora_inicial', e.target.value)} />
+              </div>
+            )}
+          </div>
+          {f.tipo === 'fijo' && <p className="-mt-1 text-xs text-ink-faint">Al crear un servicio con esta ruta, la hora se llenará sola. Igual podrás cambiarla.</p>}
         </div>
         <div className="mt-4 flex gap-2">
           <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>

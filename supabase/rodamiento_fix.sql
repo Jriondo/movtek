@@ -18,5 +18,10 @@ alter table rodamiento add column if not exists clase text;
 alter table rodamiento add column if not exists conductor_nombre text;
 alter table rodamiento add column if not exists novedad text;              -- novedad reportada por el conductor al terminar
 
+-- Rutas maestras: tipo (fija/ocasional) y hora fija.
+alter table rutas_maestras add column if not exists tipo text default 'ocasional';
+alter table rutas_maestras add column if not exists hora_inicial text;
+alter table rutas_maestras add column if not exists hora_final text;
+
 -- Deja en 'programado' los servicios que quedaron sin estado.
 update rodamiento set estado = 'programado' where estado is null;

@@ -77,6 +77,10 @@ alter table rodamiento add column if not exists clase text;
 alter table rodamiento add column if not exists conductor_nombre text;
 alter table rodamiento add column if not exists novedad text;
 update rodamiento set estado = 'programado' where estado is null;
+-- Rutas maestras: tipo (fija/ocasional) y hora fija.
+alter table rutas_maestras add column if not exists tipo text default 'ocasional';
+alter table rutas_maestras add column if not exists hora_inicial text;
+alter table rutas_maestras add column if not exists hora_final text;
 
 -- ---------- (Opcional) Índice único del nombre de usuario ----------
 -- Si falla, es porque hay nombres de usuario repetidos; límpialos y vuelve a correr SOLO esta línea.
