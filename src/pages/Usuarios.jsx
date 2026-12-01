@@ -218,7 +218,7 @@ export default function Usuarios() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-cloud-line text-left text-xs uppercase tracking-wide text-ink-faint">
-              <th className="px-4 py-3 font-bold">Nombre</th><th className="px-4 py-3 font-bold">Correo</th><th className="px-4 py-3 font-bold">Rol</th><th className="px-4 py-3 font-bold">Empresa</th><th className="px-4 py-3 font-bold">Propietario</th><th className="px-4 py-3 font-bold"></th>
+              <th className="px-4 py-3 font-bold">Nombre</th><th className="px-4 py-3 font-bold">Correo</th><th className="px-4 py-3 font-bold">Rol</th><th className="px-4 py-3 font-bold">Empresa</th><th className="px-4 py-3 font-bold"></th>
             </tr></thead>
             <tbody>
               {usuarios.map((u) => (
@@ -227,7 +227,6 @@ export default function Usuarios() {
                   <td className="px-4 py-3 text-ink-soft">{u.email}</td>
                   <td className="px-4 py-3"><span className="pill bg-brand-50 text-brand-600">{u.rol === 'admin' ? 'Superadministrador' : rolLabel(u.rol)}</span></td>
                   <td className="px-4 py-3 text-ink-soft">{u.rol === 'admin' ? 'Movtek (sistema)' : (empresas.find((e) => e.id === u.empresa_id)?.nombre || '—')}</td>
-                  <td className="px-4 py-3 text-ink-soft">{u.propietario_id ? (propietarios.find((p) => String(p.id) === String(u.propietario_id)) ? nombrePropietario(propietarios.find((p) => String(p.id) === String(u.propietario_id))) : 'Propietario') : '—'}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <div className="flex justify-end gap-1">
                       <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => editar(u)}>✎ Editar</button>
@@ -236,7 +235,7 @@ export default function Usuarios() {
                   </td>
                 </tr>
               ))}
-              {!usuarios.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-ink-soft">Aún no hay usuarios en esta empresa.</td></tr>}
+              {!usuarios.length && <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-ink-soft">Aún no hay usuarios en esta empresa.</td></tr>}
             </tbody>
           </table>
         </div>

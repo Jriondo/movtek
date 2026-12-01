@@ -440,13 +440,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
                   {enlaceCopiado ? '✅ Enlace copiado — pégalo en Chrome' : '📋 Copiar enlace para Chrome'}
                 </button>
               </div>
-            ) : avisosOk ? (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border px-4 py-2.5" style={{ borderColor: '#1e5a34', background: '#102a1b' }}>
-                <span className="text-sm font-bold" style={{ color: '#9ff0c2' }}>🔔 Avisos activados</span>
-                <button onClick={enviarPrueba} className="ml-auto rounded-lg px-2.5 py-1 text-xs font-bold" style={{ background: '#16a34a', color: '#042012' }}>Enviar prueba</button>
-                <button onClick={revisarAvisos} className="text-xs font-semibold" style={{ color: '#8fb6a3' }}>Revisar</button>
-              </div>
-            ) : (
+            ) : avisosOk ? null : (
               <div className="mt-3 rounded-xl border px-4 py-3" style={{ borderColor: '#5a4a1c', background: '#2a2410' }}>
                 <p className="text-sm font-bold" style={{ color: '#f5d98a' }}>🔔 Avisos desactivados</p>
                 <p className="mt-0.5 text-xs" style={{ color: '#d9c48a' }}>No recibirás preoperacional ni rutas. Toca para activarlos{permiso === 'denied' ? '; si no aparece el permiso, actívalos en Ajustes del teléfono → Notificaciones' : ''}.</p>
@@ -458,14 +452,22 @@ function Home({ empresa, user, conductorId, onLogout }) {
               <p className="mt-2 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#13201a', color: '#e6f2ec' }}>{avisoMsg}</p>
             )}
 
-            {/* Pestañas / carpetas */}
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button onClick={() => setSeccion('preop')} className="rounded-xl py-2.5 text-sm font-extrabold"
-                style={seccion === 'preop' ? { background: primary, color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>📋 Preoperacional</button>
-              <button onClick={verRutas} className="relative rounded-xl py-2.5 text-sm font-extrabold"
-                style={seccion === 'rutas' ? { background: primary, color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>
-                🗓️ Mis rutas
-                {nuevas > 0 && <span className="absolute -right-1 -top-1 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nuevas}</span>}
+            {/* Secciones (mismo diseño de tarjetas que el propietario) */}
+            <div className="mt-5 flex flex-col gap-3">
+              <button onClick={() => setSeccion('preop')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                style={seccion === 'preop'
+                  ? { border: '1px solid transparent', background: primary, color: '#042012', boxShadow: `0 12px 26px -12px ${primary}` }
+                  : { borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+                <span className="text-3xl">📋</span>
+                <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: seccion === 'preop' ? '#063' : '#8fb6a3' }}>Registrar el día del vehículo</span></span>
+              </button>
+              <button onClick={verRutas} className="relative flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                style={seccion === 'rutas'
+                  ? { border: '1px solid transparent', background: primary, color: '#042012', boxShadow: `0 12px 26px -12px ${primary}` }
+                  : { borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+                <span className="text-3xl">🗓️</span>
+                <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: seccion === 'rutas' ? '#063' : '#8fb6a3' }}>Recorridos asignados</span></span>
+                {nuevas > 0 && <span className="absolute right-3 top-3 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nuevas}</span>}
               </button>
             </div>
 
