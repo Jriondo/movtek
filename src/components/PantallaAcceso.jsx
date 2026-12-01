@@ -18,6 +18,9 @@ export default function PantallaAcceso({ children, maxW = 'max-w-md' }) {
         .fusion-card .text-ink-soft { color: rgba(255,255,255,.8); }
         .fusion-card .text-ink-faint { color: rgba(255,255,255,.6); }
         .fusion-card .text-brand-600, .fusion-card .text-brand-500 { color: rgb(var(--brand-300, 147 180 255)); }
+        /* Mensajes de éxito/error legibles sobre el fondo oscuro. */
+        .fusion-card .text-mint-600, .fusion-card .text-mint-500 { color: #6ee7b7; }
+        .fusion-card .text-coral-500, .fusion-card .text-coral-400 { color: #fda4af; }
         .fusion-card .btn-ghost { color: rgba(255,255,255,.82); }
       `}</style>
       <div className="fusion-bg absolute inset-0" />
