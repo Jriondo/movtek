@@ -8,7 +8,7 @@ import {
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
-import { DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
+import { DEPARTAMENTOS_NOMBRES, DEPARTAMENTOS } from '../lib/colombia'
 import { validarFuec, documentosVehiculo } from '../lib/fuecValidacion'
 import { generarNumeroFuec } from '../lib/fuecNumero'
 import FechaInput from '../components/FechaInput'
@@ -106,7 +106,12 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   }, [hijoActual, editando])
 
   const vehiculo = useMemo(() => vehiculos.find((v) => String(v.id) === String(form.vehiculo_id)), [vehiculos, form.vehiculo_id])
-  const ciudadesDe = (dep) => destinos.filter((d) => d.departamento === dep).map((d) => d.nombre)
+  // Ciudades del catálogo ACTUALIZADO de Colombia + cualquier destino propio guardado en la base.
+  const ciudadesDe = (dep) => {
+    const base = (DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades) || []
+    const extra = destinos.filter((d) => d.departamento === dep).map((d) => d.nombre)
+    return Array.from(new Set([...base, ...extra]))
+  }
 
   // El propietario solo puede usar sus propios vehículos (como propietario o tenedor).
   const vehiculosDisponibles = useMemo(() => {
