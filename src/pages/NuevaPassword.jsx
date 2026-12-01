@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
+import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
 
@@ -14,6 +15,21 @@ export default function NuevaPassword() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState(false)
+  const [validando, setValidando] = useState(false)
+
+  // Valida el enlace de restablecer EN EL NAVEGADOR (token_hash). Así el token no lo consume
+  // un escáner de correo (que no ejecuta JS) antes que el usuario.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    const m = (window.location.href || '').match(/[?&]token_hash=([^&#]+)/)
+    const th = m ? decodeURIComponent(m[1]) : ''
+    if (!th) return
+    setValidando(true)
+    supabase.auth.verifyOtp({ token_hash: th, type: 'recovery' })
+      .then(({ error }) => { if (error) setError('El enlace ya no es válido o expiró. Pide uno nuevo.') })
+      .catch(() => setError('El enlace ya no es válido o expiró. Pide uno nuevo.'))
+      .finally(() => setValidando(false))
+  }, [])
 
   async function onSubmit(e) {
     e.preventDefault()
@@ -48,7 +64,7 @@ export default function NuevaPassword() {
             <div><label className="label">Nueva contraseña</label><PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
             <div><label className="label">Repite la contraseña</label><PasswordInput value={password2} onChange={(e) => setPassword2(e.target.value)} required /></div>
             {error && <p className="rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-medium text-coral-500">{error}</p>}
-            <button className="btn-primary mt-1 w-full" disabled={busy}>{busy ? 'Guardando…' : 'Guardar contraseña'}</button>
+            <button className="btn-primary mt-1 w-full" disabled={busy || validando}>{validando ? 'Validando enlace…' : busy ? 'Guardando…' : 'Guardar contraseña'}</button>
           </form>
         )}
       </div>

@@ -89,7 +89,13 @@ Deno.serve(async (req) => {
     } catch { /* si falla, se envía con la marca por defecto */ }
 
     // 3) Enlace de acción (confirmar, restablecer, etc.).
-    const link = `${SUPABASE_URL}/auth/v1/verify?token=${ed.token_hash}&type=${tipo}&redirect_to=${encodeURIComponent(ed.redirect_to || '')}`
+    // El enlace de RESTABLECER apunta a la página (con token_hash) para que se valide por JavaScript:
+    // así los escáneres de correo (que NO ejecutan JS) no consumen el token antes que el usuario.
+    // Los demás (confirmar cuenta, etc.) usan el verify normal.
+    const redir = ed.redirect_to || ''
+    const link = tipo === 'recovery'
+      ? `${redir}${redir.includes('?') ? '&' : '?'}token_hash=${ed.token_hash}&type=recovery`
+      : `${SUPABASE_URL}/auth/v1/verify?token=${ed.token_hash}&type=${tipo}&redirect_to=${encodeURIComponent(redir)}`
     const c = contenido(tipo, link, empresaNombre)
 
     const html = `
