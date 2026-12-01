@@ -83,9 +83,11 @@ alter table rutas_maestras add column if not exists tipo text default 'ocasional
 alter table rutas_maestras add column if not exists hora_inicial text;
 alter table rutas_maestras add column if not exists hora_final text;
 
--- ---------- (Opcional) Índice único del nombre de usuario ----------
--- Si falla, es porque hay nombres de usuario repetidos; límpialos y vuelve a correr SOLO esta línea.
-create unique index if not exists uq_usuarios_username on usuarios (lower(username)) where username is not null and username <> '';
+-- ---------- Índice del nombre de usuario (NO único) ----------
+-- El nombre de usuario puede repetirse entre las fichas de la MISMA persona (cuando está en
+-- varias empresas con el mismo correo). La app valida que no lo use OTRA persona.
+drop index if exists uq_usuarios_username;
+create index if not exists idx_usuarios_username on usuarios (lower(username)) where username is not null and username <> '';
 
 -- ---------- Registro de propietario: crea el usuario y SINCRONIZA su ficha ----------
 -- Si el propietario se registra/actualiza con nombre, teléfono, dirección o correo distintos,

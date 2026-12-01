@@ -7,8 +7,10 @@
 alter table usuarios add column if not exists username text;
 alter table usuarios add column if not exists telefono text;
 
--- Único ignorando mayúsculas (permite varios vacíos/nulos).
-create unique index if not exists uq_usuarios_username
+-- El nombre de usuario puede repetirse entre fichas de la MISMA persona (varias empresas);
+-- NO se hace único a nivel de base. La app valida que no lo use otra persona.
+drop index if exists uq_usuarios_username;
+create index if not exists idx_usuarios_username
   on usuarios (lower(username)) where username is not null and username <> '';
 
 -- 2) RPC seguro: a partir de un identificador (correo o nombre de usuario)
