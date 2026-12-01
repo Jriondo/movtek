@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listMantRegistro, saveMantRegistro, getMantTipos, MANT_TIPOS_DEFAULT, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listMantRegistro, saveMantRegistro, getMantTipos, MANT_TIPOS_DEFAULT, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -260,6 +260,16 @@ function Home({ empresa, user, conductorId, onLogout }) {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [conductor?.id])
   const avisosOk = permiso === 'granted' && suscrito === true
+
+  // Enviarse una notificación de PRUEBA al propio teléfono (para verificar).
+  async function enviarPrueba() {
+    if (!conductor?.id) { setAvisoMsg('⚠️ Tu usuario no está vinculado a una ficha de conductor.'); return }
+    setAvisoMsg('⏳ Enviando prueba…')
+    const r = await probarNotificacion({ conductorId: conductor.id, empresaId: empresa?.id })
+    if (!r.ok) setAvisoMsg('⚠️ No se pudo: ' + (r.error || '') + (/(not found|does not exist)/i.test(r.error || '') ? ' (falta desplegar la función notificar-ruta en Supabase)' : ''))
+    else if (r.enviados > 0) setAvisoMsg(`✅ Prueba enviada a ${r.enviados} dispositivo(s). Debe llegarte en unos segundos.`)
+    else setAvisoMsg('⚠️ 0 dispositivos. Toca "Activar avisos" y vuelve a intentar.')
+  }
   const [enlaceCopiado, setEnlaceCopiado] = useState(false)
   async function copiarEnlaceApp() {
     const url = `${window.location.origin}/e/${empresa?.slug || ''}/app`
@@ -433,7 +443,8 @@ function Home({ empresa, user, conductorId, onLogout }) {
             ) : avisosOk ? (
               <div className="mt-3 flex items-center gap-2 rounded-xl border px-4 py-2.5" style={{ borderColor: '#1e5a34', background: '#102a1b' }}>
                 <span className="text-sm font-bold" style={{ color: '#9ff0c2' }}>🔔 Avisos activados</span>
-                <button onClick={revisarAvisos} className="ml-auto text-xs font-semibold" style={{ color: '#8fb6a3' }}>Revisar</button>
+                <button onClick={enviarPrueba} className="ml-auto rounded-lg px-2.5 py-1 text-xs font-bold" style={{ background: '#16a34a', color: '#042012' }}>Enviar prueba</button>
+                <button onClick={revisarAvisos} className="text-xs font-semibold" style={{ color: '#8fb6a3' }}>Revisar</button>
               </div>
             ) : (
               <div className="mt-3 rounded-xl border px-4 py-3" style={{ borderColor: '#5a4a1c', background: '#2a2410' }}>
