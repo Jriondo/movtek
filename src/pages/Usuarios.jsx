@@ -160,13 +160,23 @@ export default function Usuarios() {
   }
 
   async function eliminar(u) {
-    if (!window.confirm(`¿Eliminar el usuario ${u.nombre || u.email}?`)) return
-    // Borra TODAS las filas con el mismo correo (por si quedaron duplicadas).
+    if (!window.confirm(`¿Eliminar el usuario ${u.nombre || u.email} de esta empresa?`)) return
+    // Borra las filas con el mismo correo SOLO de ESTA empresa (no de las demás donde esté).
     const todos = await listUsuarios().catch(() => [])
-    const mismos = todos.filter((x) => (x.email || '').toLowerCase() === (u.email || '').toLowerCase())
+    const mismos = todos.filter((x) => (x.email || '').toLowerCase() === (u.email || '').toLowerCase() && String(x.empresa_id || '') === String(u.empresa_id || ''))
     registrarCambio({ accion: 'eliminar', entidad: 'Usuario', descripcion: `${u.nombre || ''} (${u.email || ''})`, empresa_id: u.empresa_id })
     for (const x of (mismos.length ? mismos : [u])) { await deleteUsuario(x.id).catch(() => {}) }
     cargar()
+  }
+
+  // Activar / inactivar: un usuario inactivo NO puede ingresar a la aplicación.
+  async function toggleEstado(u) {
+    const activar = u.estado === 'inactivo'
+    if (!window.confirm(activar
+      ? `¿Activar a ${u.nombre || u.email}? Podrá volver a ingresar.`
+      : `¿Inactivar a ${u.nombre || u.email}? No podrá ingresar a la aplicación hasta que lo actives de nuevo.`)) return
+    try { await saveUsuario({ id: u.id, estado: activar ? 'activo' : 'inactivo' }); await cargar() }
+    catch (e) { setMsg('No se pudo cambiar el estado. ' + (e?.message || '')) }
   }
 
   // Quita la duplicación: una fila por correo, conservando la de mayor rango (admin > operativo > propietario) y activa.
@@ -274,23 +284,35 @@ export default function Usuarios() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-cloud-line text-left text-xs uppercase tracking-wide text-ink-faint">
-              <th className="px-4 py-3 font-bold">Nombre</th><th className="px-4 py-3 font-bold">Correo</th><th className="px-4 py-3 font-bold">Rol</th><th className="px-4 py-3 font-bold"></th>
+              <th className="px-4 py-3 font-bold">Nombre</th><th className="px-4 py-3 font-bold">Correo</th><th className="px-4 py-3 font-bold">Rol</th><th className="px-4 py-3 font-bold">Estado</th><th className="px-4 py-3 font-bold"></th>
             </tr></thead>
             <tbody>
-              {usuarios.map((u) => (
+              {usuarios.map((u) => {
+                const inactivo = u.estado === 'inactivo'
+                return (
                 <tr key={u.id} className="border-b border-cloud-line last:border-0 hover:bg-cloud/60">
                   <td className="px-4 py-3 font-semibold text-ink">{u.nombre || '—'}</td>
                   <td className="px-4 py-3 text-ink-soft">{u.email}</td>
                   <td className="px-4 py-3"><span className="pill bg-brand-50 text-brand-600">{u.rol === 'admin' ? 'Superadministrador' : rolLabel(u.rol)}</span></td>
+                  <td className="px-4 py-3">
+                    {inactivo
+                      ? <span className="pill bg-coral-400/15 text-coral-600">● Inactivo</span>
+                      : <span className="pill bg-mint-500/15 text-mint-600">● Activo</span>}
+                  </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <div className="flex justify-end gap-1">
+                      {puedeGestionar && (
+                        <button className={`btn-ghost !px-3 !py-1.5 text-xs ${inactivo ? 'text-mint-600' : 'text-amber-600'}`} onClick={() => toggleEstado(u)}>
+                          {inactivo ? '✓ Activar' : '⛔ Inactivar'}
+                        </button>
+                      )}
                       <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => editar(u)}>✎ Editar</button>
                       {esAdmin && <button className="btn-ghost !px-2 !py-1.5 text-xs text-coral-500" onClick={() => eliminar(u)}>🗑️</button>}
                     </div>
                   </td>
                 </tr>
-              ))}
-              {!usuarios.length && <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-ink-soft">Aún no hay usuarios en esta empresa.</td></tr>}
+              )})}
+              {!usuarios.length && <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-ink-soft">Aún no hay usuarios en esta empresa.</td></tr>}
             </tbody>
           </table>
         </div>
