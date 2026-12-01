@@ -86,3 +86,41 @@ alter table rutas_maestras add column if not exists hora_final text;
 -- ---------- (Opcional) Índice único del nombre de usuario ----------
 -- Si falla, es porque hay nombres de usuario repetidos; límpialos y vuelve a correr SOLO esta línea.
 create unique index if not exists uq_usuarios_username on usuarios (lower(username)) where username is not null and username <> '';
+
+-- ---------- Registro de propietario: crea el usuario y SINCRONIZA su ficha ----------
+-- Si el propietario se registra/actualiza con nombre, teléfono, dirección o correo distintos,
+-- la ficha del sistema se actualiza también.
+create or replace function public.registrar_usuario_propietario(
+  doc text, p_nombre text, p_tel text, p_dir text, p_email text
+) returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  prop propietarios%rowtype;
+  uid uuid;
+  v_actual text;
+begin
+  select * into prop from propietarios where documento = doc limit 1;
+  if not found then
+    return json_build_object('ok', false, 'motivo', 'no-propietario');
+  end if;
+  v_actual := trim(coalesce(prop.nombres,'') || ' ' || coalesce(prop.apellidos,''));
+  update propietarios set
+    celular   = coalesce(nullif(p_tel,''),  celular),
+    direccion = coalesce(nullif(p_dir,''),  direccion),
+    correo    = coalesce(nullif(p_email,''),correo),
+    compania  = case when coalesce(tipo_persona,'')='juridica'  and nullif(p_nombre,'') is not null then p_nombre else compania end,
+    nombres   = case when coalesce(tipo_persona,'')<>'juridica' and nullif(p_nombre,'') is not null and p_nombre <> v_actual then p_nombre else nombres end,
+    apellidos = case when coalesce(tipo_persona,'')<>'juridica' and nullif(p_nombre,'') is not null and p_nombre <> v_actual then '' else apellidos end
+  where id = prop.id;
+  select id into uid from usuarios where propietario_id = prop.id limit 1;
+  if uid is null then
+    insert into usuarios (empresa_id, nombre, email, rol, propietario_id, estado)
+    values (prop.empresa_id, coalesce(nullif(p_nombre,''), v_actual, prop.compania), p_email, 'propietario', prop.id, 'activo')
+    returning id into uid;
+  else
+    update usuarios set email = p_email, nombre = coalesce(nullif(p_nombre,''), nombre) where id = uid;
+  end if;
+  return json_build_object('ok', true, 'usuario_id', uid, 'empresa_id', prop.empresa_id, 'propietario_id', prop.id);
+end;
+$$;
+grant execute on function public.registrar_usuario_propietario(text, text, text, text, text) to anon, authenticated;

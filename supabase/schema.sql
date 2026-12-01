@@ -368,7 +368,10 @@ begin
   update propietarios set
     celular = coalesce(nullif(p_tel, ''), celular),
     direccion = coalesce(nullif(p_dir, ''), direccion),
-    correo = coalesce(nullif(p_email, ''), correo)
+    correo = coalesce(nullif(p_email, ''), correo),
+    compania  = case when coalesce(tipo_persona,'')='juridica'  and nullif(p_nombre,'') is not null then p_nombre else compania end,
+    nombres   = case when coalesce(tipo_persona,'')<>'juridica' and nullif(p_nombre,'') is not null and p_nombre <> trim(coalesce(nombres,'')||' '||coalesce(apellidos,'')) then p_nombre else nombres end,
+    apellidos = case when coalesce(tipo_persona,'')<>'juridica' and nullif(p_nombre,'') is not null and p_nombre <> trim(coalesce(nombres,'')||' '||coalesce(apellidos,'')) then '' else apellidos end
   where id = prop.id;
   select id into uid from usuarios where propietario_id = prop.id limit 1;
   if uid is null then

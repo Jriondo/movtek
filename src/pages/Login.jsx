@@ -239,7 +239,7 @@ export default function Login({ marca = null }) {
                 <div><label className="label">Correo</label><input type="email" className="input" value={reg.correo} onChange={(e) => setR('correo', e.target.value)} placeholder="tucorreo@ejemplo.com" required /></div>
                 <div>
                   <label className="label">Nombre de usuario (opcional)</label>
-                  <input className="input" value={reg.username} onChange={(e) => setR('username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase())} />
+                  <input className="input" value={reg.username} onChange={(e) => setR('username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))} />
                   <p className="mt-1 text-xs text-ink-soft">Podrás iniciar sesión con este nombre o con tu correo.</p>
                 </div>
                 <div><label className="label">Contraseña</label><PasswordInput value={reg.password} onChange={(e) => setR('password', e.target.value)} placeholder="Crea tu contraseña" required /></div>

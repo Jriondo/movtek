@@ -1291,7 +1291,15 @@ export async function registrarUsuarioPropietario({ documento, nombre, telefono,
   // Modo demo
   const prop = await buscarPropietarioGlobalPorDocumento(doc)
   if (!prop) return { ok: false, motivo: 'no-propietario' }
-  try { await savePropietario({ ...prop, celular: telefono || prop.celular, direccion: direccion || prop.direccion, correo: email || prop.correo }) } catch {}
+  try {
+    const patch = { celular: telefono || prop.celular, direccion: direccion || prop.direccion, correo: email || prop.correo }
+    const nom = (nombre || '').trim()
+    if (nom) {
+      if ((prop.tipo_persona || '') === 'juridica') patch.compania = nom
+      else if (nom !== `${prop.nombres || ''} ${prop.apellidos || ''}`.trim()) { patch.nombres = nom; patch.apellidos = '' }
+    }
+    await savePropietario({ ...prop, ...patch })
+  } catch {}
   const existentes = await listUsuarios({ empresaId: prop.empresa_id })
   const yaUsuario = existentes.find((u) => String(u.propietario_id) === String(prop.id))
   const base = { empresa_id: prop.empresa_id, nombre: nombre || nombrePropietario(prop), email, rol: 'propietario', propietario_id: prop.id, estado: 'activo' }

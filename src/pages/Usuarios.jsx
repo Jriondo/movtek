@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listUsuarios, saveUsuario, deleteUsuario, listPropietarios, nombrePropietario, ROLES, rolLabel, registrarCambio, getUsuarioPorEmail, getUsuarioPorUsername } from '../lib/db'
+import { listUsuarios, saveUsuario, deleteUsuario, listPropietarios, nombrePropietario, ROLES, rolLabel, registrarCambio, getUsuarioPorEmail, getUsuarioPorUsername, getPropietario, savePropietario, getConductor, saveConductor } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -87,6 +87,29 @@ export default function Usuarios() {
       const esNuevo = !form.id
       const cambioCorreo = !esNuevo && form.emailOrig && payload.email.trim().toLowerCase() !== form.emailOrig.trim().toLowerCase()
       await saveUsuario(payload)
+      // Sincroniza los datos básicos con la ficha del sistema (propietario o conductor vinculado):
+      // si el correo o el teléfono se cambiaron aquí, también se actualizan en su ficha.
+      try {
+        const tel = (form.telefono || '').trim()
+        const correo = (payload.email || '').trim()
+        if (payload.propietario_id) {
+          const p = await getPropietario(payload.propietario_id)
+          if (p) {
+            const upd = {}
+            if (correo && correo.toLowerCase() !== (p.correo || '').trim().toLowerCase()) upd.correo = correo
+            if (tel && tel !== (p.celular || '').trim()) upd.celular = tel
+            if (Object.keys(upd).length) await savePropietario({ ...p, ...upd })
+          }
+        } else if (payload.conductor_id) {
+          const c = await getConductor(payload.conductor_id)
+          if (c) {
+            const upd = {}
+            if (correo && correo.toLowerCase() !== (c.correo || '').trim().toLowerCase()) upd.correo = correo
+            if (tel && tel !== (c.celular || '').trim()) upd.celular = tel
+            if (Object.keys(upd).length) await saveConductor({ ...c, ...upd })
+          }
+        }
+      } catch { /* la sincronización con la ficha es un extra; no bloquea el guardado */ }
       // Al CREAR (o al CAMBIAR el correo), se envía la verificación para activar el acceso.
       if (esNuevo) {
         const res = await crearAccesoUsuario(payload.email)
@@ -197,7 +220,7 @@ export default function Usuarios() {
             )}
           </Field>
           <Field label="Nombre de usuario (opcional)">
-            <input className="input" value={form.username} onChange={(e) => set('username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase())} />
+            <input className="input" value={form.username} onChange={(e) => set('username', e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))} />
             <p className="mt-1 text-xs text-ink-soft">Puede iniciar sesión con este nombre o con su correo. Sin espacios ni @.</p>
           </Field>
           <Field label="Teléfono">
