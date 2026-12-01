@@ -98,15 +98,21 @@ export async function getEmpresa(id) {
 }
 
 // Busca la empresa por su link (slug) — para la página de acceso de cada empresa.
+// Importante: usa la MISMA regla que EmpresaContext (slug guardado O slugify(nombre)),
+// porque hay empresas sin la columna 'slug' llenada y su link igual es /e/<slugify(nombre)>.
 export async function getEmpresaPorSlug(slug) {
   const s = slugify(slug)
   if (!s) return null
+  const coincide = (e) => slugify(e.slug || '') === s || slugify(e.nombre || '') === s
   if (isSupabaseConfigured) {
-    const { data, error } = await supabase.from('empresas').select('*').eq('slug', s).limit(1)
-    if (error) return null
-    return (data && data[0]) || null
+    // 1) por columna slug (lo normal y rápido)
+    const { data } = await supabase.from('empresas').select('*').eq('slug', s).limit(1)
+    if (data && data[0]) return data[0]
+    // 2) respaldo: alguna empresa cuyo nombre normalizado coincida (slug vacío en BD)
+    const { data: todas } = await supabase.from('empresas').select('*')
+    return (todas || []).find(coincide) || null
   }
-  return lsAllE().find((e) => (e.slug || slugify(e.nombre)) === s) || null
+  return lsAllE().find(coincide) || null
 }
 
 export async function saveEmpresa(data) {
