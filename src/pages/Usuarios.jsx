@@ -16,6 +16,8 @@ export default function Usuarios() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [ok, setOk] = useState('')
+  const [docProp, setDocProp] = useState('')   // cédula para vincular propietario
+  const [propAviso, setPropAviso] = useState('')
 
   // Movtek es el sistema: ahí se ven los superadministradores. Dentro de una empresa, sus usuarios.
   const esMovtek = !empresa || empresa.es_maestra || empresa.id === 'movtek'
@@ -47,21 +49,34 @@ export default function Usuarios() {
   // Propietarios que ya tienen usuario (para marcarlos).
   const propConUsuario = useMemo(() => new Set(usuarios.filter((u) => u.propietario_id).map((u) => String(u.propietario_id))), [usuarios])
 
-  function elegirPropietario(id) {
-    const p = propietarios.find((x) => String(x.id) === String(id))
-    setForm((f) => ({ ...f, propietario_id: id, nombre: p ? nombrePropietario(p) : f.nombre, email: p?.correo || f.email }))
+  // Verifica una cédula contra el módulo de Propietarios de la empresa y vincula si existe.
+  function verificarCedulaProp(doc) {
+    const d = String(doc || '').trim()
+    setPropAviso('')
+    if (!d) { setForm((f) => ({ ...f, propietario_id: '' })); return }
+    const p = propietarios.find((x) => String(x.documento || '').trim() === d)
+    if (!p) { setForm((f) => ({ ...f, propietario_id: '' })); setPropAviso('no-existe'); return }
+    const yaUsuario = propConUsuario.has(String(p.id)) && String(p.id) !== String(form.propietario_id)
+    setForm((f) => ({ ...f, propietario_id: p.id, nombre: nombrePropietario(p), email: p.correo || f.email }))
+    setPropAviso((yaUsuario ? 'ya-usuario:' : 'ok:') + nombrePropietario(p))
   }
+  // Al editar un usuario de propietario, muestra su cédula.
+  useEffect(() => {
+    if (!esProp || !form.propietario_id) return
+    const p = propietarios.find((x) => String(x.id) === String(form.propietario_id))
+    if (p && !docProp) setDocProp(p.documento || '')
+  }, [esProp, form.propietario_id, propietarios])
 
-  function nuevo() { setForm({ ...VACIO, rol: esMovtek ? 'admin' : 'operativo' }); setMsg(''); setOk('') }
+  function nuevo() { setForm({ ...VACIO, rol: esMovtek ? 'admin' : 'operativo' }); setMsg(''); setOk(''); setDocProp(''); setPropAviso('') }
   function editar(u) {
     setForm({ id: u.id, rol: u.rol || 'operativo', nombre: u.nombre || '', email: u.email || '', emailOrig: u.email || '', username: u.username || '', telefono: u.telefono || '', propietario_id: u.propietario_id || '', empresa_id: u.empresa_id || '', estado: u.estado || 'activo' })
-    setMsg(''); setOk(''); window.scrollTo({ top: 0, behavior: 'smooth' })
+    setMsg(''); setOk(''); setDocProp(''); setPropAviso(''); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function guardar() {
     setMsg(''); setOk('')
     if (!form.nombre.trim() || !form.email.trim()) { setMsg('Completa el nombre y el correo.'); return }
-    if (esProp && !form.propietario_id) { setMsg('Selecciona el propietario al que pertenece este usuario.'); return }
+    if (esProp && !form.propietario_id) { setMsg('Escribe la cédula de un propietario registrado en el módulo Propietarios.'); return }
     if (necesitaEmpresa && !form.empresa_id) { setMsg('Elige la empresa a la que pertenece este usuario.'); return }
     // Evita correos duplicados entre usuarios (un correo = una sola persona).
     const yaCorreo = await getUsuarioPorEmail(form.email.trim()).catch(() => null)
@@ -206,15 +221,12 @@ export default function Usuarios() {
             )}
           </Field>
           {esProp && (
-            <Field label="Propietario">
-              <select className="input" value={form.propietario_id} onChange={(e) => elegirPropietario(e.target.value)}>
-                <option value="">Selecciona el propietario…</option>
-                {propietarios.map((p) => (
-                  <option key={p.id} value={p.id} disabled={propConUsuario.has(String(p.id)) && String(p.id) !== String(form.propietario_id)}>
-                    {nombrePropietario(p)}{p.documento ? ` · ${p.documento}` : ''}{propConUsuario.has(String(p.id)) ? ' (ya tiene usuario)' : ''}
-                  </option>
-                ))}
-              </select>
+            <Field label="Cédula del propietario">
+              <input className="input" value={docProp} onChange={(e) => setDocProp(e.target.value.replace(/[^0-9a-zA-Z.-]/g, ''))} onBlur={(e) => verificarCedulaProp(e.target.value)} placeholder="Escribe la cédula (sale del módulo Propietarios)" />
+              {propAviso.startsWith('ok:') && <p className="mt-1 text-xs font-semibold text-mint-600">✅ {propAviso.slice(3)} — se vinculará a este usuario.</p>}
+              {propAviso.startsWith('ya-usuario:') && <p className="mt-1 text-xs font-semibold text-amber-600">⚠️ {propAviso.slice(11)} ya tiene un usuario. Si continúas, quedará vinculado a este.</p>}
+              {propAviso === 'no-existe' && <p className="mt-1 text-xs font-semibold text-coral-500">⚠️ No hay un propietario con esa cédula en esta empresa. Créalo primero en el módulo <b>Propietarios</b>.</p>}
+              {!propAviso && <p className="mt-1 text-xs text-ink-soft">Se verifica automáticamente contra el módulo de Propietarios.</p>}
             </Field>
           )}
           <Field label="Nombre"><input className="input" value={form.nombre} onChange={(e) => set('nombre', e.target.value)} /></Field>
