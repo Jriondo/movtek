@@ -46,10 +46,13 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (isSupabaseConfigured) {
+      // Tope de seguridad: si la sesión tarda, no dejamos la app colgada en "Cargando".
+      const safety = setTimeout(() => setLoading(false), 6000)
       supabase.auth.getSession().then(({ data }) => {
+        clearTimeout(safety)
         const u = data.session?.user ?? null
         setUser(u); cargarRol(u); setLoading(false)
-      })
+      }).catch(() => { clearTimeout(safety); setLoading(false) })
       const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
         const u = session?.user ?? null
         setUser(u); cargarRol(u)
