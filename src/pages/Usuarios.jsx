@@ -79,10 +79,15 @@ export default function Usuarios() {
     if (!form.nombre.trim() || !form.email.trim()) { setMsg('Completa el nombre y el correo.'); return }
     if (esProp && !form.propietario_id) { setMsg('Escribe la cédula de un propietario registrado en el módulo Propietarios.'); return }
     if (necesitaEmpresa && !form.empresa_id) { setMsg('Elige la empresa a la que pertenece este usuario.'); return }
-    // Evita correos duplicados entre usuarios (un correo = una sola persona).
-    const yaCorreo = await getUsuarioPorEmail(form.email.trim()).catch(() => null)
-    if (yaCorreo && String(yaCorreo.id) !== String(form.id)) {
-      setMsg(`Ya existe un usuario con el correo ${form.email.trim()} (${rolLabel(yaCorreo.rol)}). Usa otro correo o edita el usuario existente.`); return
+    // Un mismo correo PUEDE estar en varias empresas. Solo se bloquea si ya existe en ESTA empresa.
+    const targetEmp = form.rol === 'admin' ? null : (esMovtek ? (form.empresa_id || null) : (empresa?.id || null))
+    const emailN = form.email.trim().toLowerCase()
+    const todos = await listUsuarios().catch(() => [])
+    const dupMisma = todos.find((u) => String(u.id) !== String(form.id)
+      && (u.email || '').trim().toLowerCase() === emailN
+      && String(u.empresa_id || '') === String(targetEmp || ''))
+    if (dupMisma) {
+      setMsg(`Ya existe un usuario con el correo ${form.email.trim()} en esta empresa (${rolLabel(dupMisma.rol)}). Usa otro correo o edita el usuario existente.`); return
     }
     // Nombre de usuario ya tomado.
     if (form.username && form.username.trim()) {
