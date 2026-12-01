@@ -5,6 +5,7 @@
 
 -- 1) Nombre de usuario (opcional) en la tabla usuarios.
 alter table usuarios add column if not exists username text;
+alter table usuarios add column if not exists telefono text;
 
 -- Único ignorando mayúsculas (permite varios vacíos/nulos).
 create unique index if not exists uq_usuarios_username

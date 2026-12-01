@@ -7,6 +7,7 @@
 
 -- ---------- Login con correo o nombre de usuario ----------
 alter table usuarios add column if not exists username text;
+alter table usuarios add column if not exists telefono text;
 
 create or replace function email_por_identificador(p_identificador text)
 returns text language plpgsql security definer set search_path = public as $$
