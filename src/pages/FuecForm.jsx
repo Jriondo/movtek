@@ -184,9 +184,9 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     setSelCont('')
   }
   function addItinerario() {
+    if (form.itinerarios.length >= 1) return // solo un origen–destino
     if (!it.ciudad_origen || !it.ciudad_destino) return
-    const nuevos = [...form.itinerarios, it]
-    setForm((fm) => ({ ...fm, itinerarios: nuevos }))
+    setForm((fm) => ({ ...fm, itinerarios: [it] }))
     setIt({ depto_origen: '', ciudad_origen: '', depto_destino: '', ciudad_destino: '' })
   }
   const quitar = (campo, i) => set(campo, form[campo].filter((_, idx) => idx !== i))
@@ -409,29 +409,30 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
         <h2 className="mb-4 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wide text-brand-600"><span className="h-4 w-1.5 rounded-full bg-brand-500" />🗺️ Itinerario (origen – destino)</h2>
         <div className="grid gap-3 sm:grid-cols-4">
           <div><label className="label">Depto origen</label>
-            <select className="input uppercase" value={it.depto_origen} onChange={(e) => setIt({ ...it, depto_origen: e.target.value, ciudad_origen: '' })}>
+            <select className="input uppercase" value={it.depto_origen} disabled={form.itinerarios.length >= 1} onChange={(e) => setIt({ ...it, depto_origen: e.target.value, ciudad_origen: '' })}>
               <option value="">Seleccione…</option>{DEPARTAMENTOS_NOMBRES.map((d) => <option key={d}>{d}</option>)}
             </select>
           </div>
           <div><label className="label">Ciudad origen</label>
-            <select className="input uppercase" value={it.ciudad_origen} onChange={(e) => setIt({ ...it, ciudad_origen: e.target.value })} disabled={!it.depto_origen}>
+            <select className="input uppercase" value={it.ciudad_origen} onChange={(e) => setIt({ ...it, ciudad_origen: e.target.value })} disabled={!it.depto_origen || form.itinerarios.length >= 1}>
               <option value="">Seleccione…</option>{ciudadesDe(it.depto_origen).map((c) => <option key={c}>{c}</option>)}
             </select>
           </div>
           <div><label className="label">Depto destino</label>
-            <select className="input uppercase" value={it.depto_destino} onChange={(e) => setIt({ ...it, depto_destino: e.target.value, ciudad_destino: '' })}>
+            <select className="input uppercase" value={it.depto_destino} disabled={form.itinerarios.length >= 1} onChange={(e) => setIt({ ...it, depto_destino: e.target.value, ciudad_destino: '' })}>
               <option value="">Seleccione…</option>{DEPARTAMENTOS_NOMBRES.map((d) => <option key={d}>{d}</option>)}
             </select>
           </div>
           <div><label className="label">Ciudad destino</label>
             <div className="flex gap-2">
-              <select className="input uppercase" value={it.ciudad_destino} onChange={(e) => setIt({ ...it, ciudad_destino: e.target.value })} disabled={!it.depto_destino}>
+              <select className="input uppercase" value={it.ciudad_destino} onChange={(e) => setIt({ ...it, ciudad_destino: e.target.value })} disabled={!it.depto_destino || form.itinerarios.length >= 1}>
                 <option value="">Seleccione…</option>{ciudadesDe(it.depto_destino).map((c) => <option key={c}>{c}</option>)}
               </select>
-              <button type="button" onClick={addItinerario} className="btn-accent !px-3">+</button>
+              <button type="button" onClick={addItinerario} disabled={form.itinerarios.length >= 1} className="btn-accent !px-3 disabled:opacity-40">+</button>
             </div>
           </div>
         </div>
+        {form.itinerarios.length >= 1 && <p className="mt-2 text-xs text-ink-faint">Solo se permite un origen y destino. Para cambiarlo, quita el actual con la ✕.</p>}
         {form.itinerarios.length > 0 && (
           <ul className="mt-3 flex flex-col gap-1">
             {form.itinerarios.map((i, idx) => (
