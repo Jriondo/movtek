@@ -116,7 +116,7 @@ export default function Login({ marca = null }) {
     <div className="fusion relative min-h-screen overflow-hidden">
       {/* Estilos para que el formulario (tema claro) se lea sobre la tarjeta de cristal oscura */}
       <style>{`
-        .fusion-bg { background: radial-gradient(circle at 25% 20%, #16317e, #0a1024 60%); }
+        .fusion-bg { background: radial-gradient(circle at 25% 20%, rgb(var(--brand-800, 22 49 126)), #0a0f1a 62%); }
         .fusion-grid { background-image:
           linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
           linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
@@ -130,16 +130,15 @@ export default function Login({ marca = null }) {
         .fusion-card .input::placeholder { color: rgba(255,255,255,.45); }
         .fusion-card .input:focus { border-color: rgba(147,180,255,.8); box-shadow: 0 0 0 3px rgba(59,130,246,.3); }
         .fusion-card .text-ink { color: #fff; }
-        .fusion-card .text-ink-soft { color: #c7d2fe; }
-        .fusion-card .text-brand-600 { color: #93b4ff; }
-        .fusion-card .btn-primary { box-shadow: 0 10px 30px rgba(29,78,216,.5); }
+        .fusion-card .text-ink-soft { color: rgba(255,255,255,.8); }
+        .fusion-card .text-brand-600 { color: rgb(var(--brand-300, 147 180 255)); }
       `}</style>
 
       {/* Fondo tech */}
       <div className="fusion-bg absolute inset-0" />
       <div className="fusion-grid absolute inset-0" />
       <div className="pointer-events-none absolute left-[6%] top-[8%] h-[420px] w-[420px] rounded-full bg-brand-600 opacity-50 blur-[110px]" />
-      <div className="pointer-events-none absolute bottom-[2%] right-[6%] h-[360px] w-[360px] rounded-full bg-accent-500 opacity-50 blur-[110px]" style={{ backgroundColor: '#f97316' }} />
+      <div className="pointer-events-none absolute bottom-[2%] right-[6%] h-[360px] w-[360px] rounded-full opacity-50 blur-[110px]" style={{ backgroundColor: 'rgb(var(--accent-500, 249 115 22))' }} />
       <div className="pointer-events-none absolute left-[45%] top-[40%] h-[260px] w-[260px] rounded-full opacity-25 blur-[110px]" style={{ backgroundColor: '#22d3ee' }} />
 
       <div className="relative z-10 grid min-h-screen items-center gap-8 px-6 py-10 lg:grid-cols-2 lg:px-16">
