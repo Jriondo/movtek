@@ -1,7 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { listEmpresas, empresaMaestra, setActorHistorial } from '../lib/db'
+import { listEmpresas, empresaMaestra, setActorHistorial, slugify } from '../lib/db'
 import { applyTheme } from '../lib/theme'
 import { useAuth } from './AuthContext'
+import { SLUG_URL } from '../lib/baseUrl'
+
+const esMaestraEmp = (e) => !!(e && (e.es_maestra || e.id === 'movtek' || (e.nombre || '').toLowerCase() === 'movtek'))
+const baseDeEmpresa = (e) => esMaestraEmp(e) ? '' : (e?.slug || slugify(e?.nombre || ''))
 
 // Empresa activa + aplicación de su tema (color de marca).
 const EmpresaContext = createContext(null)
@@ -43,8 +47,12 @@ export function EmpresaProvider({ children }) {
   // El administrador de Movtek sí puede moverse entre todas.
   const bloqueado = !!rolReal && rolReal !== 'admin' && !!empresaIdUsuario
 
-  // Elige la empresa activa inicial: la guardada (si existe) o Movtek (maestra) para el admin.
+  // Elige la empresa activa inicial: si la URL es /e/<slug>, esa manda; si no, la guardada o Movtek.
   function elegirInicial(list) {
+    if (SLUG_URL) {
+      const porUrl = list.find((e) => (e.slug || slugify(e.nombre)) === SLUG_URL)
+      if (porUrl) return porUrl
+    }
     let saved = null
     try { saved = localStorage.getItem(LS_KEY) } catch {}
     return list.find((e) => e.id === saved) || empresaMaestra(list)
@@ -91,7 +99,12 @@ export function EmpresaProvider({ children }) {
   function cambiarEmpresa(id) {
     if (bloqueado) return // el usuario fijado no puede cambiar de empresa
     const e = empresas.find((x) => x.id === id)
-    if (e) setEmpresa(e)
+    if (!e) return
+    try { localStorage.setItem(LS_KEY, e.id) } catch {}
+    // La dirección debe reflejar la empresa (/e/<slug>). Si cambia de base, recargamos ahí.
+    const base = baseDeEmpresa(e)
+    if (base !== SLUG_URL) { window.location.assign(base ? `/e/${base}` : '/'); return }
+    setEmpresa(e)
   }
 
   // Entrar a una empresa por su link (/e/slug): fija cuál empresa se verá al iniciar sesión.
@@ -105,7 +118,9 @@ export function EmpresaProvider({ children }) {
   // Volver a la plataforma principal (Movtek).
   function irAMovtek() {
     const m = empresaMaestra(empresas)
-    try { localStorage.setItem(LS_KEY, m.id) } catch {}
+    try { localStorage.setItem(LS_KEY, m?.id) } catch {}
+    // Si venimos de /e/<slug>, volvemos a la raíz (Movtek) recargando.
+    if (SLUG_URL) { window.location.assign('/'); return }
     setEmpresa(m)
   }
 

@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { useEmpresa } from './context/EmpresaContext'
 import { slugify } from './lib/db'
+import { SLUG_URL } from './lib/baseUrl'
 import Layout from './components/Layout'
 
 // Si una página (trozo de código) no carga —por un despliegue nuevo o caché vieja en el
@@ -71,14 +72,13 @@ function Protected({ children }) {
   const { empresa } = useEmpresa() || {}
   if (loading) return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
   // El conductor solo usa la app de preoperacional (no la plataforma administrativa).
-  if (user && esConductor && empresa) {
-    return <Navigate to={`/e/${empresa.slug || slugify(empresa.nombre)}/app`} replace />
+  if (user && esConductor && (empresa || SLUG_URL)) {
+    return <Navigate to="/app" replace />
   }
   if (!user) {
-    // Si estabas dentro de una empresa, el login es el de esa empresa (/e/slug); si no, el de Movtek.
-    const esEmpresa = empresa && !(empresa.es_maestra || empresa.id === 'movtek' || (empresa.nombre || '').toLowerCase() === 'movtek')
-    const destino = esEmpresa ? `/e/${empresa.slug || slugify(empresa.nombre)}` : '/login'
-    return <Navigate to={destino} replace />
+    // Dentro de una empresa (/e/slug) mostramos su login con marca; en Movtek, el login general.
+    if (SLUG_URL) return <AccesoEmpresa />
+    return <Navigate to="/login" replace />
   }
   if (sinAcceso) return (
     <div className="grid min-h-full place-items-center p-6">
@@ -102,8 +102,8 @@ export default function App() {
       {/* Verificación pública del FUEC (QR) — sin login */}
       <Route path="/verificar/:id" element={<VerificarFuec />} />
       <Route path="/nueva-password" element={<NuevaPassword />} />
-      <Route path="/e/:slug/app" element={<AppConductor />} />
-      <Route path="/e/:slug" element={<AccesoEmpresa />} />
+      {/* App del conductor/propietario: /e/<slug>/app → aquí es /app (el prefijo /e/<slug> lo pone el basename). */}
+      <Route path="/app" element={<AppConductor />} />
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
       <Route
         path="/"
