@@ -26,25 +26,21 @@ export default function Inicio() {
   const navigate = useNavigate()
   const { rol, esAdmin, esPropietario, propietarioId, nombreUsuario } = useAuth()
   const { empresa } = useEmpresa() || {}
-  const verCobros = esAdmin || rol === 'admin_empresa' || esPropietario
-
-  // Avisos de cobros vencidos (pendientes después del día 10 del mes).
+  // El aviso de cobros vencidos es SOLO para el propietario.
   const [vencidos, setVencidos] = useState([])
   useEffect(() => {
-    if (!verCobros || !empresa?.id) { setVencidos([]); return }
+    if (!(esPropietario && propietarioId) || !empresa?.id) { setVencidos([]); return }
     (async () => {
-      // Genera automáticamente los cobros del mes (solo admin) antes de revisar vencidos.
-      if (esAdmin || rol === 'admin_empresa') await autoGenerarCobrosSiToca(empresa).catch(() => {})
       const cs = await listCobros({ empresaId: empresa.id, estado: 'pendiente' }).catch(() => [])
-      let pend = cs.filter((c) => cobroVencido(c))
-      if (esPropietario && propietarioId) {
-        const vs = await listVehiculos({ empresaId: empresa.id }).catch(() => [])
-        const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))
-        pend = pend.filter((c) => mios.has(String(c.vehiculo_id)))
-      }
-      setVencidos(pend)
+      const vs = await listVehiculos({ empresaId: empresa.id }).catch(() => [])
+      const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))
+      setVencidos(cs.filter((c) => cobroVencido(c) && mios.has(String(c.vehiculo_id))))
     })().catch(() => setVencidos([]))
-  }, [empresa?.id, verCobros, esPropietario, propietarioId])
+  }, [empresa?.id, esPropietario, propietarioId])
+  // El admin genera los cobros del mes en segundo plano, pero NO ve el aviso.
+  useEffect(() => {
+    if ((esAdmin || rol === 'admin_empresa') && empresa?.id) autoGenerarCobrosSiToca(empresa).catch(() => {})
+  }, [empresa?.id, esAdmin, rol])
   const totalVencido = useMemo(() => vencidos.reduce((s, c) => s + (Number(c.monto) || 0), 0), [vencidos])
   // El Administrador de empresa ve los módulos de nivel admin, salvo los del sistema (Movtek).
   const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/mantenimiento']
@@ -65,11 +61,7 @@ export default function Inicio() {
         <button onClick={() => navigate('/cobros')} className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-coral-400/50 bg-coral-400/10 px-4 py-3 text-left">
           <span className="text-xl">🔴</span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-coral-600">
-              {esPropietario
-                ? `Tienes ${vencidos.length} cobro(s) pendiente(s) vencido(s)`
-                : `Hay ${vencidos.length} cobro(s) vencido(s) sin pagar`}
-            </p>
+            <p className="text-sm font-bold text-coral-600">Tienes {vencidos.length} cobro(s) pendiente(s) vencido(s)</p>
             <p className="text-xs text-ink-soft">Total pendiente vencido: <b>${totalVencido.toLocaleString('es-CO')}</b>. Se pasó el día 10 del mes. Toca para ver el detalle.</p>
           </div>
           <span className="rounded-lg bg-coral-500 px-3 py-1.5 text-xs font-bold text-white">Ver cobros</span>
