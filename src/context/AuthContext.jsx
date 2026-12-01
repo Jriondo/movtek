@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseAux, isSupabaseConfigured } from '../lib/supabase'
 import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado } from '../lib/db'
+import { SLUG_URL } from '../lib/baseUrl'
 
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -104,7 +105,7 @@ export function AuthProvider({ children }) {
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { emailRedirectTo: `${window.location.origin}/login` },
+        options: { emailRedirectTo: `${window.location.origin}/login`, data: { empresa_slug: SLUG_URL } },
       })
       if (error) throw error
       // Si hay sesión, entra; si no, es porque Supabase pide confirmar el correo.
@@ -122,7 +123,7 @@ export function AuthProvider({ children }) {
     const tempPassword = 'Mv' + Math.random().toString(36).slice(2) + '!A9'
     const { data, error } = await supabaseAux.auth.signUp({
       email, password: tempPassword,
-      options: { emailRedirectTo: `${window.location.origin}/nueva-password` },
+      options: { emailRedirectTo: `${window.location.origin}/nueva-password`, data: { empresa_slug: SLUG_URL } },
     })
     // Cierra la sesión auxiliar por si el proyecto no exige confirmación.
     try { await supabaseAux.auth.signOut() } catch {}
@@ -157,7 +158,7 @@ export function AuthProvider({ children }) {
       // Crea la cuenta de acceso (contraseña del conductor).
       const { data: s, error: e2 } = await supabase.auth.signUp({
         email: correo, password,
-        options: { emailRedirectTo: `${window.location.origin}/login` },
+        options: { emailRedirectTo: `${window.location.origin}/login`, data: { empresa_slug: SLUG_URL } },
       })
       if (e2 && !(e2.message || '').toLowerCase().includes('already')) {
         return { ok: false, motivo: 'auth', error: e2.message }
