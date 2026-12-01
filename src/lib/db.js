@@ -1177,9 +1177,18 @@ function mejorUsuario(rows) {
   return [...rows].sort((a, b) => (peso(b) - peso(a)) || String(a.id).localeCompare(String(b.id)))[0] || null
 }
 
-export async function getUsuarioPorEmail(email) {
+export async function getUsuarioPorEmail(email, preferEmpresaId = null) {
   if (!email) return null
   const norm = String(email).trim().toLowerCase()
+  // Si el correo está en varias empresas, prioriza la ficha de la empresa indicada (donde inició sesión).
+  const elegir = (rows) => {
+    if (preferEmpresaId) {
+      const m = (rows || []).find((u) => String(u.empresa_id || '') === String(preferEmpresaId) && u.estado !== 'inactivo')
+        || (rows || []).find((u) => String(u.empresa_id || '') === String(preferEmpresaId))
+      if (m) return m
+    }
+    return mejorUsuario(rows)
+  }
   if (isSupabaseConfigured) {
     let { data, error } = await supabase.from('usuarios').select('*').ilike('email', norm)
     if (error) throw error // deja que el caller distinga error de "no existe"
@@ -1189,10 +1198,10 @@ export async function getUsuarioPorEmail(email) {
       const { data: todos } = await supabase.from('usuarios').select('*')
       rows = (todos || []).filter((u) => String(u.email || '').trim().toLowerCase() === norm)
     }
-    return mejorUsuario(rows)
+    return elegir(rows)
   }
   seedUsuarios()
-  return mejorUsuario(lsAllU().filter((r) => String(r.email || '').trim().toLowerCase() === norm))
+  return elegir(lsAllU().filter((r) => String(r.email || '').trim().toLowerCase() === norm))
 }
 
 // Busca un usuario por su nombre de usuario (sin importar mayúsculas).

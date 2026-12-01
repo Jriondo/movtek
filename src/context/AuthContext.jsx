@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseAux, isSupabaseConfigured } from '../lib/supabase'
-import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado } from '../lib/db'
+import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado, getEmpresaPorSlug } from '../lib/db'
 import { SLUG_URL } from '../lib/baseUrl'
 
 // Para que el correo salga con la marca de la empresa DESDE DONDE se pidió (clave en multi-empresa).
@@ -32,7 +32,10 @@ export function AuthProvider({ children }) {
   async function cargarRol(u) {
     if (!u?.email) { setRolReal(ROL_DEFECTO); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null); setSinAcceso(false); setNombreUsuario(''); setUsernameUsuario(''); return }
     try {
-      const reg = await getUsuarioPorEmail(u.email)
+      // Si inició sesión en /e/<empresa>, preferimos su ficha de ESA empresa (clave en multi-empresa).
+      let preferId = null
+      if (SLUG_URL) { try { const e = await getEmpresaPorSlug(SLUG_URL); preferId = e?.id || null } catch {} }
+      const reg = await getUsuarioPorEmail(u.email, preferId)
       if (reg && reg.estado !== 'inactivo') {
         let propId = reg.propietario_id || null
         // Autovinculación: si es propietario SIN ficha asignada, buscar su ficha por el correo
