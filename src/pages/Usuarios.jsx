@@ -235,7 +235,7 @@ export default function Usuarios() {
               {!propAviso && <p className="mt-1 text-xs text-ink-soft">Se verifica automáticamente contra el módulo de Propietarios.</p>}
             </Field>
           )}
-          <Field label="Nombre y apellido"><input className="input" value={form.nombre} onChange={(e) => set('nombre', tituloNombre(e.target.value))} placeholder="Ej. Valeria Estupiñán" /></Field>
+          <Field label="Nombre y apellido"><input className="input" value={form.nombre} onChange={(e) => set('nombre', tituloNombre(e.target.value))} /></Field>
           <Field label="Correo (usuario de acceso)">
             <input type="email" className="input" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="correo@ejemplo.com" />
             {editando && form.email.trim().toLowerCase() !== (form.emailOrig || '').trim().toLowerCase() && (
