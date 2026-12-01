@@ -49,7 +49,7 @@ function PlanMantenimientoInner() {
       listPreoperacionales({ empresaId: empresa?.id }).catch(() => []),
     ])
     let vs = vsAll
-    if (esPropietario && propietarioId) vs = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+    if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
     setVehiculos(vs)
     setSelId((prev) => prev || vs[0]?.id || '')
     // Km actual por vehículo = kilometraje de la última preoperacional.

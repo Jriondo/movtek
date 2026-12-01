@@ -724,7 +724,8 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
       propietarioId ? getPropietario(propietarioId).catch(() => null) : Promise.resolve(null),
     ])
     let vs = vsAll
-    if (esPropietario && propietarioId) vs = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+    // Un propietario ve SOLO sus vehículos; si no está vinculado a su ficha, no ve ninguno.
+    if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
     setVehiculos(vs)
     let fs = fsAll
     if (esPropietario && propietarioId) {

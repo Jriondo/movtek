@@ -23,7 +23,7 @@ export default function Vehiculos() {
       const f = filtros || { estado }
       let vs = await listVehiculos({ empresaId: empresa?.id, ...f })
       // El propietario solo ve SUS vehículos (propietario o tenedor).
-      if (esPropietario && propietarioId) vs = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+      if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
       setRows(vs)
     } finally {
       setLoading(false)
