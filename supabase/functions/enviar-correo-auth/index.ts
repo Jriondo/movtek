@@ -47,24 +47,36 @@ Deno.serve(async (req) => {
     const ed = data.email_data || {}
     const tipo = ed.email_action_type || 'signup'
 
-    // 2) Empresa (logo + nombre) según el slug guardado al registrarse.
-    const slug = (user.user_metadata && user.user_metadata.empresa_slug) || ''
+    // 2) Empresa (logo + nombre): primero por el slug del registro; si no, buscando
+    //    la empresa del usuario por su correo. Así siempre sale la marca correcta.
     let empresaNombre = 'Movtek'
     let logo = ''
     let color = '#16a34a'
-    if (slug) {
-      try {
-        const r = await fetch(`${SUPABASE_URL}/rest/v1/empresas?slug=eq.${encodeURIComponent(slug)}&select=nombre,razon_social,logo_url,color_primario&limit=1`, {
-          headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
-        })
-        const arr = await r.json()
-        if (Array.isArray(arr) && arr[0]) {
-          empresaNombre = arr[0].nombre || arr[0].razon_social || empresaNombre
-          logo = arr[0].logo_url || ''
-          color = arr[0].color_primario || color
-        }
-      } catch { /* si falla, se envía con la marca por defecto */ }
+    const traer = async (url: string) => {
+      const r = await fetch(url, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } })
+      return await r.json()
     }
+    try {
+      let emp: any = null
+      const slug = (user.user_metadata && user.user_metadata.empresa_slug) || ''
+      if (slug) {
+        const a = await traer(`${SUPABASE_URL}/rest/v1/empresas?slug=eq.${encodeURIComponent(slug)}&select=nombre,razon_social,logo_url,color_primario&limit=1`)
+        if (Array.isArray(a) && a[0]) emp = a[0]
+      }
+      if (!emp && user.email) {
+        const u = await traer(`${SUPABASE_URL}/rest/v1/usuarios?email=ilike.${encodeURIComponent(user.email)}&select=empresa_id&limit=1`)
+        const empId = Array.isArray(u) && u[0] && u[0].empresa_id
+        if (empId) {
+          const a = await traer(`${SUPABASE_URL}/rest/v1/empresas?id=eq.${empId}&select=nombre,razon_social,logo_url,color_primario&limit=1`)
+          if (Array.isArray(a) && a[0]) emp = a[0]
+        }
+      }
+      if (emp) {
+        empresaNombre = emp.nombre || emp.razon_social || empresaNombre
+        logo = emp.logo_url || ''
+        color = emp.color_primario || color
+      }
+    } catch { /* si falla, se envía con la marca por defecto */ }
 
     // 3) Enlace de acción (confirmar, restablecer, etc.).
     const link = `${SUPABASE_URL}/auth/v1/verify?token=${ed.token_hash}&type=${tipo}&redirect_to=${encodeURIComponent(ed.redirect_to || '')}`
