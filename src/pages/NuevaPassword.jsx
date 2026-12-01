@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { getEmpresaPorSlug } from '../lib/db'
+import { applyTheme } from '../lib/theme'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
 
@@ -12,6 +14,17 @@ export default function NuevaPassword() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState(false)
+  const [empresa, setEmpresa] = useState(null)
+
+  // Muestra la empresa DESDE DONDE se pidió el restablecimiento (parámetro ?emp= del enlace).
+  useEffect(() => {
+    const m = (window.location.href || '').match(/[?&]emp=([^&#]+)/)
+    const slug = m ? decodeURIComponent(m[1]) : ''
+    if (!slug) return
+    getEmpresaPorSlug(slug).then((e) => {
+      if (e) { setEmpresa(e); if (e.color_primario) applyTheme({ primary: e.color_primario, accent: e.color_acento }) }
+    }).catch(() => {})
+  }, [])
 
   async function onSubmit(e) {
     e.preventDefault()
@@ -31,7 +44,12 @@ export default function NuevaPassword() {
   return (
     <div className="grid min-h-full place-items-center p-6">
       <div className="w-full max-w-sm">
-        <div className="mb-6"><Logo /></div>
+        <div className="mb-5 flex flex-col items-center text-center">
+          {empresa?.logo_url
+            ? <img src={empresa.logo_url} alt={empresa.nombre} className="h-16 w-auto max-w-[200px] object-contain" />
+            : <Logo />}
+          {empresa?.nombre && <p className="mt-2 font-display text-base font-extrabold text-ink">{empresa.nombre}</p>}
+        </div>
         <h2 className="font-display text-2xl font-extrabold text-ink">Nueva contraseña</h2>
         <p className="mt-1 text-sm text-ink-soft">Crea tu nueva contraseña para ingresar.</p>
         {ok ? (
