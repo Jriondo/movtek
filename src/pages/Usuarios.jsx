@@ -89,11 +89,17 @@ export default function Usuarios() {
     if (dupMisma) {
       setMsg(`Ya existe un usuario con el correo ${form.email.trim()} en esta empresa (${rolLabel(dupMisma.rol)}). Usa otro correo o edita el usuario existente.`); return
     }
-    // Nombre de usuario ya tomado.
+    // Nombre de usuario: es un alias de login ÚNICO. Si ya existe pero es de la MISMA persona
+    // (mismo correo, p. ej. está en otra empresa), no lo bloqueamos: no se duplica en esta fila.
+    let omitirUsername = false
     if (form.username && form.username.trim()) {
       const yaUser = await getUsuarioPorUsername(form.username.trim()).catch(() => null)
       if (yaUser && String(yaUser.id) !== String(form.id)) {
-        setMsg(`El nombre de usuario "${form.username.trim()}" ya está en uso${yaUser.nombre ? ` (${yaUser.nombre})` : ''}. Elige otro.`); return
+        if ((yaUser.email || '').trim().toLowerCase() === emailN) {
+          omitirUsername = true // mismo correo/persona: el usuario ya es suyo
+        } else {
+          setMsg(`El nombre de usuario "${form.username.trim()}" ya está en uso${yaUser.nombre ? ` (${yaUser.nombre})` : ''}. Elige otro.`); return
+        }
       }
     }
     // Teléfono ya usado por otro usuario de la empresa.
@@ -106,7 +112,7 @@ export default function Usuarios() {
       // La empresa del usuario: la activa, o (desde Movtek) la elegida en el formulario.
       const payload = { ...form, empresa_id: esMovtek ? (form.empresa_id || null) : empresa.id }
       delete payload.emailOrig // campo solo del formulario, no existe en la base
-      if (!payload.username) delete payload.username // solo se envía si se usó (requiere la columna)
+      if (!payload.username || omitirUsername) delete payload.username // no se envía si está vacío o ya es de la misma persona
       if (!payload.telefono) delete payload.telefono // solo se envía si se usó (requiere la columna)
       if (form.rol === 'admin') payload.empresa_id = null
       if (!esProp) payload.propietario_id = null
