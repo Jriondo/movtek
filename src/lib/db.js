@@ -1624,6 +1624,19 @@ export async function notificarRutaNueva({ conductorId, empresaId, cantidad = 1,
   } catch {}
 }
 
+// Envía una notificación de PRUEBA a un conductor y devuelve el resultado
+// (cuántos dispositivos la recibieron), para verificar que todo funciona.
+export async function probarNotificacion({ conductorId, empresaId }) {
+  if (!isSupabaseConfigured) return { ok: false, error: 'Modo demo: conecta Supabase.' }
+  try {
+    const { data, error } = await supabase.functions.invoke('notificar-ruta', {
+      body: { conductor_id: conductorId, empresa_id: empresaId, cantidad: 1, fecha: '' },
+    })
+    if (error) return { ok: false, error: error.message || String(error) }
+    return { ok: true, enviados: data?.enviados ?? 0, limpiados: data?.limpiados ?? 0 }
+  } catch (e) { return { ok: false, error: String(e?.message || e) } }
+}
+
 // ================= MÓDULO: PLAN DE MANTENIMIENTO =================
 // (A) Plan preventivo por vehículo (tareas con próximo por fecha/km).
 // (B) Bitácora de mantenimientos realizados.

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio } from '../lib/db'
+import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -15,6 +15,16 @@ export default function Conductores() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [buscado, setBuscado] = useState(false)
+  const [probando, setProbando] = useState(null)
+
+  async function probar(c) {
+    setProbando(c.id)
+    const r = await probarNotificacion({ conductorId: c.id, empresaId: empresa?.id })
+    setProbando(null)
+    if (!r.ok) { alert(`⚠️ No se pudo enviar.\nDetalle: ${r.error}\n\n(Si dice "not found", falta desplegar el edge function "notificar-ruta" en Supabase.)`); return }
+    if (r.enviados > 0) alert(`✅ Notificación enviada a ${r.enviados} dispositivo(s) de ${nombreConductor(c)}. Revisa que le haya llegado.`)
+    else alert(`⚠️ ${nombreConductor(c)} no tiene avisos activados (0 dispositivos). Debe entrar a su app y tocar "Activar avisos".`)
+  }
 
   async function consultar(e) {
     e?.preventDefault()
@@ -114,6 +124,7 @@ export default function Conductores() {
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="flex justify-end gap-1">
                           <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/conductores/${c.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
+                          {esAdmin && <button className="btn-ghost !px-2 !py-1.5 text-xs" title="Enviar notificación de prueba" disabled={probando === c.id} onClick={() => probar(c)}>{probando === c.id ? '⏳' : '🔔 Probar'}</button>}
                           {/* ⚠️ SOLO PRUEBAS · el propietario no puede eliminar */}
                           {esAdmin && <button className="btn-ghost !px-2 !py-1.5 text-xs text-coral-500" title="Eliminar" onClick={() => eliminar(c)}>🗑️</button>}
                         </div>
