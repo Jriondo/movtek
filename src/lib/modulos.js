@@ -11,7 +11,9 @@ export const MODULOS_CONFIGURABLES = [
   { to: '/fuec', label: 'FUEC' },
   { to: '/preoperacionales', label: 'Preoperacionales' },
   { to: '/rodamiento', label: 'Plan de rodamiento' },
+  { to: '/mantenimiento', label: 'Plan de mantenimiento' },
   { to: '/cobros', label: 'Cobros' },
+  { to: '/reportes', label: 'Reportes' },
 ]
 
 export const ROLES_PERMISO = [
@@ -26,10 +28,10 @@ export const esConfigurable = (to) => CONF_SET.has(to)
 
 // Módulos que cada rol ve por DEFECTO (según el menú), para los configurables.
 const DEFAULTS = {
-  admin_empresa: ['/clientes', '/conductores', '/propietarios', '/transportadoras', '/vehiculos', '/destinos', '/fuec', '/preoperacionales', '/rodamiento', '/cobros'],
-  operativo: ['/clientes', '/conductores', '/propietarios', '/transportadoras', '/vehiculos', '/destinos', '/fuec', '/preoperacionales', '/rodamiento'],
+  admin_empresa: ['/clientes', '/conductores', '/propietarios', '/transportadoras', '/vehiculos', '/destinos', '/fuec', '/preoperacionales', '/rodamiento', '/mantenimiento', '/cobros', '/reportes'],
+  operativo: ['/clientes', '/conductores', '/propietarios', '/transportadoras', '/vehiculos', '/destinos', '/fuec', '/preoperacionales', '/rodamiento', '/mantenimiento', '/reportes'],
   propietario: ['/conductores', '/vehiculos', '/fuec', '/preoperacionales', '/rodamiento', '/cobros'],
-  mantenimiento: ['/vehiculos', '/preoperacionales'],
+  mantenimiento: ['/vehiculos', '/preoperacionales', '/mantenimiento'],
 }
 export const modulosPorDefecto = (rol) => DEFAULTS[rol] || []
 
