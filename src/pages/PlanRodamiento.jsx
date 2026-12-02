@@ -271,7 +271,7 @@ export default function PlanRodamiento() {
       )}
 
       {modalServ && (
-        <ModalServicio empresa={empresa} base={modalServ} rutas={rutas} vehiculos={vehiculos} conductores={conductores}
+        <ModalServicio empresa={empresa} base={modalServ} rutas={rutas} vehiculos={vehiculos} conductores={conductores} servicios={servicios}
           onClose={() => setModalServ(null)} onSaved={() => { setModalServ(null); cargarServicios() }} />
       )}
       {modalRuta && (
@@ -443,7 +443,7 @@ function BuscadorSelect({ value, onChange, options, placeholder = 'Buscar o eleg
 }
 
 // ---------- Modal: un servicio (crear/editar) ----------
-function ModalServicio({ empresa, base, rutas, vehiculos, conductores, onClose, onSaved }) {
+function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios = [], onClose, onSaved }) {
   const [f, setF] = useState({
     id: base.id, fecha: base.fecha || fechaLocalISO(), placa: base.placa || '', clase: base.clase || '',
     conductor_id: base.conductor_id || '', conductor_nombre: base.conductor_nombre || '', descripcion: base.descripcion || '',
@@ -453,6 +453,12 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, onClose, 
   })
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
   const [busy, setBusy] = useState(false)
+
+  // Cuántas rutas ya tiene ese conductor ese día (sin contar la actual ni las canceladas).
+  const rutasCondDia = useMemo(() => {
+    if (!f.conductor_id || !f.fecha) return 0
+    return servicios.filter((s) => String(s.conductor_id) === String(f.conductor_id) && s.fecha === f.fecha && String(s.id) !== String(f.id || '') && s.estado !== 'cancelado').length
+  }, [servicios, f.conductor_id, f.fecha, f.id])
 
   function aplicarRuta(id) {
     const r = rutas.find((x) => String(x.id) === String(id))
@@ -520,6 +526,11 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, onClose, 
             <BuscadorSelect value={f.conductor_id} placeholder="Busca o elige el conductor…"
               options={conductores.map((c) => ({ value: c.id, label: nombreConductor(c) }))}
               onChange={(id) => set('conductor_id', id)} />
+            {f.conductor_id && f.fecha && (
+              <p className="mt-1 rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ background: 'var(--app-surface-2, #eef2ff)' }}>
+                👤 Este conductor ya tiene <b className="text-brand-600">{rutasCondDia}</b> ruta(s) asignada(s) el {String(f.fecha).split('-').reverse().join('/')}{base.id ? '' : <> · con esta serían <b className="text-brand-600">{rutasCondDia + 1}</b></>}.
+              </p>
+            )}
           </div>
           <div><label className="label">Ruta</label><input className="input mt-1" value={f.ruta} onChange={(e) => set('ruta', e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
