@@ -10,8 +10,18 @@
   --brand-600: 25 67 186;   --brand-700: 21 56 156;   --brand-800: 17 45 125; --brand-900: 13 35 97;
   --accent-400: 250 143 69; --accent-500: 249 115 22; --accent-600: 214 99 19;
 
-  /* Superficies OSCURAS de la app del conductor, tintadas con el color de la empresa.
-     Respaldo gris neutro + color-mix con --brand (se actualiza por empresa en runtime). */
+  /* Superficies de la app (conductor/propietario). CLARO por defecto; en tema oscuro
+     se sobrescriben abajo (html.movtek-dark) tintadas con el color de la empresa. */
+  --app-bg: #f5f7fb;
+  --app-surface: #ffffff;
+  --app-surface-2: #eef1f8;
+  --app-line: #e3e7ef;
+  --app-text: #171a21;
+  --app-text-soft: #5b6472;
+}
+
+/* Tema OSCURO: superficies de la app tintadas con el color de la empresa. */
+html.movtek-dark {
   --app-bg: #0b0d11;        --app-bg: color-mix(in srgb, rgb(var(--brand-900)) 16%, #090a0d);
   --app-surface: #141821;   --app-surface: color-mix(in srgb, rgb(var(--brand-900)) 24%, #0e1014);
   --app-surface-2: #172231; --app-surface-2: color-mix(in srgb, rgb(var(--brand-700)) 20%, #121722);

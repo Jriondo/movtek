@@ -11,7 +11,8 @@ export function getTema() {
 export function aplicarTema() {
   const pref = getTema()
   const sysDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches
-  const dark = esStandalone() ? true : (pref === 'dark' || (pref === 'auto' && sysDark))
+  // 'light' => claro; 'dark' => oscuro; 'auto' => según el teléfono (y oscuro por defecto en la app instalada).
+  const dark = pref === 'dark' ? true : pref === 'light' ? false : (sysDark || esStandalone())
   try { document.documentElement.classList.toggle('movtek-dark', !!dark) } catch {}
 }
 

@@ -18,6 +18,7 @@ import PantallaAcceso from '../../components/PantallaAcceso'
 import ModalCambiarPass from '../../components/ModalCambiarPass'
 import PreoperacionalCaptura from './PreoperacionalCaptura'
 import DocumentosApp from './DocumentosApp'
+import SelectorTema from '../../components/SelectorTema'
 
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
@@ -489,6 +490,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
               </div>
             )}
             <div className="mt-4"><InstalarApp empresa={empresa} /></div>
+            <div className="mt-4"><SelectorTema /></div>
           </>
         )}
       </div>
@@ -957,6 +959,7 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
             <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
           </button>
         </div>
+        <div className="mt-4"><SelectorTema /></div>
       </div>
 
       {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
