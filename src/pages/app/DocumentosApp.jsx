@@ -9,7 +9,6 @@ const fmt = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/
 export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', rol = '', primary = '#16a34a', onBack }) {
   const [sel, setSel] = useState(vehiculos.length === 1 ? String(vehiculos[0].id) : '')
   const [tipo, setTipo] = useState('soat')
-  const [vence, setVence] = useState('')
   const [docs, setDocs] = useState([])
   const [subiendo, setSubiendo] = useState(false)
   const [msg, setMsg] = useState('')
@@ -29,17 +28,16 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
     const esPdf = /pdf$/i.test(file.type)
     if (def.formato === 'pdf' && !esPdf) { setMsg('Este documento debe ser PDF.'); return }
     if (def.formato === 'img' && esPdf) { setMsg('La foto debe ser PNG o JPG.'); return }
-    if (def.vence && !vence) { setMsg('Indica la fecha de vencimiento.'); return }
     const v = vehiculos.find((x) => String(x.id) === String(sel))
     setSubiendo(true); setMsg('')
     try {
       const url = await subirDocumentoVehiculo(await leerDataUrl(file), empresa?.id)
       await crearDocVehiculo({
         empresa_id: empresa?.id, vehiculo_id: v.id, placa: v.placa, tipo,
-        archivo_url: url, formato: def.formato, vence: def.vence ? vence : null,
+        archivo_url: url, formato: def.formato, vence: null,
         estado: 'pendiente', subido_por: usuario, subido_rol: rol,
       })
-      setVence(''); setMsg('✅ Documento enviado. Queda pendiente de aprobación.'); cargar()
+      setMsg('✅ Documento enviado. Queda pendiente de aprobación.'); cargar()
     } catch (x) { setMsg('No se pudo enviar: ' + (x?.message || '')) }
     setSubiendo(false)
   }
@@ -69,12 +67,9 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
               </div>
             )}
             <label className="label">Tipo de documento</label>
-            <select className="input mt-1" value={tipo} onChange={(e) => { setTipo(e.target.value); setVence('') }}>
+            <select className="input mt-1" value={tipo} onChange={(e) => setTipo(e.target.value)}>
               {TIPOS_DOC_VEHICULO.map((t) => <option key={t.tipo} value={t.tipo}>{t.label}</option>)}
             </select>
-            {def.vence && (
-              <div className="mt-3"><label className="label">Fecha de vencimiento</label><input type="date" className="input mt-1" value={vence} onChange={(e) => setVence(e.target.value)} /></div>
-            )}
             <label className="btn-primary mt-3 block cursor-pointer text-center">
               {subiendo ? 'Enviando…' : (def.formato === 'img' ? '🖼️ Elegir foto (PNG/JPG)' : '📄 Elegir PDF')}
               <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : 'application/pdf'} capture={def.formato === 'img' ? 'environment' : undefined} onChange={subir} disabled={subiendo} />

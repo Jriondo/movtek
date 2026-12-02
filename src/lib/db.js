@@ -1889,7 +1889,7 @@ export async function aprobarDocVehiculo(doc, revisor = '') {
   if (isSupabaseConfigured) {
     // Quita la vigencia al anterior del mismo tipo (queda en el historial).
     await supabase.from('vehiculo_documentos').update({ vigente: false }).eq('vehiculo_id', doc.vehiculo_id).eq('tipo', doc.tipo).eq('vigente', true)
-    await supabase.from('vehiculo_documentos').update({ estado: 'aprobado', vigente: true, revisado_por: revisor, fecha_revision: ahora, motivo_rechazo: null }).eq('id', doc.id)
+    await supabase.from('vehiculo_documentos').update({ estado: 'aprobado', vigente: true, revisado_por: revisor, fecha_revision: ahora, motivo_rechazo: null, vence: doc.vence || null }).eq('id', doc.id)
     const col = VENC_COL_DOC[doc.tipo]
     if (col && doc.vence) await supabase.from('vehiculos').update({ [col]: doc.vence }).eq('id', doc.vehiculo_id).then(() => {}, () => {})
     return

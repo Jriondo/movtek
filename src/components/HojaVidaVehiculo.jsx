@@ -140,8 +140,14 @@ export function DocsPendientes({ empresa, revisor, onCambio }) {
   useEffect(() => { cargar() }, [empresa?.id])
 
   async function aprobar(d) {
+    const def = TIPOS_DOC_VEHICULO.find((t) => t.tipo === d.tipo)
+    let vence = d.vence || null
+    if (def?.vence && !vence) {
+      const r = prompt(`Fecha de vencimiento de ${docTipoLabel(d.tipo)} (${d.placa}).\nFormato AAAA-MM-DD (deja vacío si no aplica):`)
+      if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.trim())) vence = r.trim()
+    }
     setBusyId(d.id)
-    await aprobarDocVehiculo(d, revisor).catch(() => {})
+    await aprobarDocVehiculo({ ...d, vence }, revisor).catch(() => {})
     setBusyId(''); cargar(); onCambio?.()
   }
   async function rechazar(d) {
