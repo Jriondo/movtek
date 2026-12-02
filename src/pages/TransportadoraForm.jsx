@@ -92,7 +92,7 @@ export default function TransportadoraForm() {
               {TIPOS_ID.map((t) => <option key={t}>{t}</option>)}
             </select>
           </Field>
-          <Field label="Documento"><input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value)} onBlur={verificarDocumento} /></Field>
+          <Field label="Documento"><input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value.replace(/\s/g, ''))} onBlur={verificarDocumento} /></Field>
 
           <div className="sm:col-span-2 flex flex-wrap gap-5">
             <Radio label="Persona natural" checked={!esJuridica} onChange={() => set('tipo_persona', 'natural')} />
@@ -105,7 +105,7 @@ export default function TransportadoraForm() {
             <Field label="Nombres"><input className="input" value={form.nombres} onChange={(e) => set('nombres', e.target.value)} /></Field>
             <Field label="Apellidos"><input className="input" value={form.apellidos} onChange={(e) => set('apellidos', e.target.value)} /></Field>
           </>}
-          <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value)} /></Field>
+          <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value.replace(/\s/g, ''))} /></Field>
           <Field label="Correo electrónico"><input type="email" className="input" value={form.correo} onChange={(e) => set('correo', e.target.value)} /></Field>
 
           {/* Dirección */}
@@ -146,7 +146,7 @@ export default function TransportadoraForm() {
         <div className="mt-5 border-t border-cloud-line pt-5">
           <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-ink-faint">Datos del responsable</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Documento responsable N°"><input className="input" value={form.doc_responsable} onChange={(e) => set('doc_responsable', e.target.value)} /></Field>
+            <Field label="Documento responsable N°"><input className="input" value={form.doc_responsable} onChange={(e) => set('doc_responsable', e.target.value.replace(/\s/g, ''))} /></Field>
             <Field label="Nombre responsable"><input className="input" value={form.nombre_responsable} onChange={(e) => set('nombre_responsable', e.target.value)} /></Field>
           </div>
         </div>

@@ -109,14 +109,14 @@ export default function ConductorForm() {
       <div className="card p-5 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tipo de identificación"><Select value={form.tipo_identificacion} onChange={(v) => set('tipo_identificacion', v)} options={TIPOS_ID} /></Field>
-          <Field label="Documento"><input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value)} onBlur={verificarDocumento} /></Field>
+          <Field label="Documento"><input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value.replace(/\s/g, ''))} onBlur={verificarDocumento} /></Field>
           <Field label="Primer nombre"><input className="input" value={form.nombres} onChange={(e) => set('nombres', tituloNombre(e.target.value))} /></Field>
           <Field label="Segundo nombre (opcional)"><input className="input" value={form.segundo_nombre} onChange={(e) => set('segundo_nombre', tituloNombre(e.target.value))} /></Field>
           <Field label="Primer apellido"><input className="input" value={form.apellidos} onChange={(e) => set('apellidos', tituloNombre(e.target.value))} /></Field>
           <Field label="Segundo apellido (opcional)"><input className="input" value={form.segundo_apellido} onChange={(e) => set('segundo_apellido', tituloNombre(e.target.value))} /></Field>
-          <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value)} /></Field>
+          <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value.replace(/\s/g, ''))} /></Field>
           <Field label="Correo electrónico"><input type="email" className="input" value={form.correo} onChange={(e) => set('correo', e.target.value)} /></Field>
-          <Field label="Licencia número"><input className="input" value={form.licencia_numero} onChange={(e) => set('licencia_numero', e.target.value)} /></Field>
+          <Field label="Licencia número"><input className="input" value={form.licencia_numero} onChange={(e) => set('licencia_numero', e.target.value.replace(/\s/g, ''))} /></Field>
           <Field label="Fecha de vencimiento (licencia)"><FechaInput value={form.licencia_vencimiento} onChange={(v) => set('licencia_vencimiento', v)} /></Field>
           <Field label="Categoría de licencia"><Select value={form.categoria_licencia} onChange={(v) => set('categoria_licencia', v)} options={CATEGORIAS} /></Field>
           <Field label="Vigencia de la seguridad social"><FechaInput value={form.vigencia_seguridad} onChange={(v) => set('vigencia_seguridad', v)} /></Field>

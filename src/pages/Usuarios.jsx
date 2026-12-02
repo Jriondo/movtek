@@ -269,7 +269,7 @@ export default function Usuarios() {
             <p className="mt-1 text-xs text-ink-soft">Puede iniciar sesión con este nombre o con su correo. Sin espacios ni @.</p>
           </Field>
           <Field label="Teléfono">
-            <input type="tel" className="input" value={form.telefono} onChange={(e) => set('telefono', e.target.value.replace(/[^0-9+ ]/g, ''))} placeholder="Ej. 300 123 4567" />
+            <input type="tel" className="input" value={form.telefono} onChange={(e) => set('telefono', e.target.value.replace(/[^0-9+]/g, ''))} placeholder="Ej. 3001234567" />
           </Field>
         </div>
         {ok && <p className="mt-3 rounded-xl bg-mint-500/15 px-4 py-2.5 text-sm font-medium text-mint-600">{ok}</p>}

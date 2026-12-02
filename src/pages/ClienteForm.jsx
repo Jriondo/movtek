@@ -146,7 +146,7 @@ export default function ClienteForm() {
               </select>
             </Field>
             <Field label="Documento">
-              <input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value)} />
+              <input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value.replace(/\s/g, ''))} />
             </Field>
             {!esJuridica && <>
               <Field label="Nombres">
@@ -249,13 +249,13 @@ export default function ClienteForm() {
         {tab === 2 && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Documento responsable N°">
-              <input className="input" value={form.doc_responsable} onChange={(e) => set('doc_responsable', e.target.value)} />
+              <input className="input" value={form.doc_responsable} onChange={(e) => set('doc_responsable', e.target.value.replace(/\s/g, ''))} />
             </Field>
             <Field label="Nombre responsable">
               <input className="input" value={form.nombre_responsable} onChange={(e) => set('nombre_responsable', e.target.value)} />
             </Field>
             <Field label="Teléfono responsable">
-              <input className="input" value={form.telefono_responsable} onChange={(e) => set('telefono_responsable', e.target.value)} />
+              <input className="input" value={form.telefono_responsable} onChange={(e) => set('telefono_responsable', e.target.value.replace(/\s/g, ''))} />
             </Field>
 
             <div className="sm:col-span-2 border-t border-cloud-line pt-4">

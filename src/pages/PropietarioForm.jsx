@@ -138,7 +138,7 @@ export default function PropietarioForm() {
       <div className="card p-5 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tipo de identificación"><Select value={form.tipo_identificacion} onChange={(v) => set('tipo_identificacion', v)} options={TIPOS_ID} /></Field>
-          <Field label="Documento"><input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value)} onBlur={verificarDocumento} /></Field>
+          <Field label="Documento"><input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value.replace(/\s/g, ''))} onBlur={verificarDocumento} /></Field>
 
           <div className="sm:col-span-2 flex flex-wrap gap-5">
             <Radio label="Persona natural" checked={!esJuridica} onChange={() => set('tipo_persona', 'natural')} />
@@ -153,7 +153,7 @@ export default function PropietarioForm() {
             <Field label="Primer apellido"><input className="input" value={form.apellidos} onChange={(e) => set('apellidos', tituloNombre(e.target.value))} /></Field>
             <Field label="Segundo apellido (opcional)"><input className="input" value={form.segundo_apellido} onChange={(e) => set('segundo_apellido', tituloNombre(e.target.value))} /></Field>
           </>}
-          <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value)} /></Field>
+          <Field label="Celular"><input className="input" value={form.celular} onChange={(e) => set('celular', e.target.value.replace(/\s/g, ''))} /></Field>
           <Field label="Correo electrónico"><input type="email" className="input" value={form.correo} onChange={(e) => set('correo', e.target.value)} /></Field>
 
           {/* Dirección */}
