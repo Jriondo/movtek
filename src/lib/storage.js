@@ -37,3 +37,9 @@ export function subirEvidenciaMant(dataUrl, empresaId) {
   const ext = /application\/pdf/.test(dataUrl.slice(0, 40)) ? 'pdf' : (/(jpe?g)/i.test(dataUrl.slice(0, 30)) ? 'jpg' : 'png')
   return subirDataUrl(dataUrl, `mantenimiento/${empresaId || 'gen'}/${rid()}.${ext}`)
 }
+
+// Documento de la hoja de vida del vehículo (PDF) o foto (PNG/JPG).
+export function subirDocumentoVehiculo(dataUrl, empresaId) {
+  const ext = /application\/pdf/.test(dataUrl.slice(0, 40)) ? 'pdf' : (/(jpe?g)/i.test(dataUrl.slice(0, 30)) ? 'jpg' : 'png')
+  return subirDataUrl(dataUrl, `documentos/${empresaId || 'gen'}/${rid()}.${ext}`)
+}

@@ -1827,6 +1827,95 @@ export async function getMantPreguntas(empresaId) {
   try { const all = JSON.parse(localStorage.getItem('movtek_mant_preguntas') || '{}'); const a = all[empresaId]; return (Array.isArray(a) && a.length) ? a : [...MANT_PREGUNTAS_DEFAULT] } catch { return [...MANT_PREGUNTAS_DEFAULT] }
 }
 
+// ====== Hoja de vida del vehículo: documentos + aprobación + bitácora ======
+export const TIPOS_DOC_VEHICULO = [
+  { tipo: 'tarjeta_propiedad', label: 'Tarjeta de propiedad', formato: 'pdf', vence: false },
+  { tipo: 'tarjeta_operacion', label: 'Tarjeta de operación', formato: 'pdf', vence: true },
+  { tipo: 'soat', label: 'SOAT', formato: 'pdf', vence: true },
+  { tipo: 'tecnomecanica', label: 'Tecnomecánica', formato: 'pdf', vence: true },
+  { tipo: 'poliza', label: 'Pólizas (RCC/RCE)', formato: 'pdf', vence: true },
+  { tipo: 'foto', label: 'Foto del vehículo', formato: 'img', vence: false },
+]
+export const docTipoLabel = (t) => (TIPOS_DOC_VEHICULO.find((x) => x.tipo === t) || {}).label || t
+// Columna de vencimiento del vehículo que alimenta Reportes, por tipo de documento.
+const VENC_COL_DOC = { soat: 'fecha_venc_soat', tecnomecanica: 'fecha_venc_tecnomecanica', tarjeta_operacion: 'fecha_venc_toperacion', poliza: 'fecha_venc_rcc_rce' }
+
+const LS_KEY_DOC = 'movtek_veh_docs'
+const lsDocs = () => { try { return JSON.parse(localStorage.getItem(LS_KEY_DOC) || '[]') } catch { return [] } }
+const lsSaveDocs = (r) => { try { localStorage.setItem(LS_KEY_DOC, JSON.stringify(r)) } catch {} }
+
+export async function listDocsVehiculo({ empresaId = null, vehiculoId = '' } = {}) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('vehiculo_documentos').select('*').order('created_at', { ascending: false })
+    if (empresaId) q = q.eq('empresa_id', empresaId)
+    if (vehiculoId) q = q.eq('vehiculo_id', vehiculoId)
+    const { data, error } = await q; if (error) throw error; return data || []
+  }
+  let r = lsDocs(); if (empresaId) r = r.filter((d) => d.empresa_id === empresaId); if (vehiculoId) r = r.filter((d) => String(d.vehiculo_id) === String(vehiculoId)); return r
+}
+
+export async function listDocsPendientes({ empresaId = null } = {}) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('vehiculo_documentos').select('*').eq('estado', 'pendiente').order('created_at', { ascending: false })
+    if (empresaId) q = q.eq('empresa_id', empresaId)
+    const { data, error } = await q; if (error) throw error; return data || []
+  }
+  return lsDocs().filter((d) => d.estado === 'pendiente' && (!empresaId || d.empresa_id === empresaId))
+}
+
+// Documentos de un conjunto de vehículos (para que propietario/conductor vean los suyos y su estado).
+export async function listDocsDeVehiculos({ empresaId = null, vehiculoIds = [] } = {}) {
+  const ids = new Set((vehiculoIds || []).map(String))
+  const todos = await listDocsVehiculo({ empresaId })
+  return todos.filter((d) => ids.has(String(d.vehiculo_id)))
+}
+
+export async function crearDocVehiculo(data) {
+  const payload = { ...data }
+  if (isSupabaseConfigured) {
+    delete payload.id
+    const { data: d, error } = await supabase.from('vehiculo_documentos').insert(nulls(payload)).select().single()
+    if (error) throw error
+    if (d.estado === 'aprobado') await aprobarDocVehiculo(d, d.revisado_por || d.subido_por || '')
+    return d
+  }
+  const rows = lsDocs(); payload.id = newId(); payload.created_at = new Date().toISOString(); rows.unshift(payload); lsSaveDocs(rows)
+  if (payload.estado === 'aprobado') await aprobarDocVehiculo(payload, payload.subido_por || '')
+  return payload
+}
+
+export async function aprobarDocVehiculo(doc, revisor = '') {
+  const ahora = new Date().toISOString()
+  if (isSupabaseConfigured) {
+    // Quita la vigencia al anterior del mismo tipo (queda en el historial).
+    await supabase.from('vehiculo_documentos').update({ vigente: false }).eq('vehiculo_id', doc.vehiculo_id).eq('tipo', doc.tipo).eq('vigente', true)
+    await supabase.from('vehiculo_documentos').update({ estado: 'aprobado', vigente: true, revisado_por: revisor, fecha_revision: ahora, motivo_rechazo: null }).eq('id', doc.id)
+    const col = VENC_COL_DOC[doc.tipo]
+    if (col && doc.vence) await supabase.from('vehiculos').update({ [col]: doc.vence }).eq('id', doc.vehiculo_id).then(() => {}, () => {})
+    return
+  }
+  const rows = lsDocs().map((d) => {
+    if (String(d.vehiculo_id) === String(doc.vehiculo_id) && d.tipo === doc.tipo && d.vigente) return { ...d, vigente: false }
+    if (String(d.id) === String(doc.id)) return { ...d, estado: 'aprobado', vigente: true, revisado_por: revisor, fecha_revision: ahora, motivo_rechazo: null }
+    return d
+  })
+  lsSaveDocs(rows)
+}
+
+export async function rechazarDocVehiculo(doc, motivo = '', revisor = '') {
+  const ahora = new Date().toISOString()
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('vehiculo_documentos').update({ estado: 'rechazado', vigente: false, motivo_rechazo: motivo, revisado_por: revisor, fecha_revision: ahora }).eq('id', doc.id)
+    if (error) throw error; return
+  }
+  lsSaveDocs(lsDocs().map((d) => String(d.id) === String(doc.id) ? { ...d, estado: 'rechazado', vigente: false, motivo_rechazo: motivo, revisado_por: revisor, fecha_revision: ahora } : d))
+}
+
+export async function deleteDocVehiculo(id) {
+  if (isSupabaseConfigured) { const { error } = await supabase.from('vehiculo_documentos').delete().eq('id', id); if (error) throw error; return }
+  lsSaveDocs(lsDocs().filter((d) => String(d.id) !== String(id)))
+}
+
 export async function saveMantPreguntas(empresaId, preguntas) {
   const limpias = (Array.isArray(preguntas) ? preguntas : []).filter((q) => q && q.t)
   if (isSupabaseConfigured && empresaId) {

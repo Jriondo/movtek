@@ -29,6 +29,32 @@ alter table mantenimiento_plan add column if not exists evidencias jsonb default
 alter table empresas add column if not exists mant_preguntas jsonb default '[]'::jsonb;
 alter table empresas add column if not exists mant_tipos jsonb default '[]'::jsonb;
 
+-- ---------- Hoja de vida del vehículo: documentos + aprobación + bitácora ----------
+create table if not exists vehiculo_documentos (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid,
+  vehiculo_id uuid,
+  placa text,
+  tipo text,                 -- tarjeta_propiedad | tarjeta_operacion | soat | tecnomecanica | poliza | foto
+  archivo_url text,
+  formato text,              -- pdf | img
+  vence date,
+  estado text default 'pendiente',   -- pendiente | aprobado | rechazado
+  motivo_rechazo text,
+  vigente boolean default false,     -- true = es el vigente en la hoja de vida (uno por tipo)
+  subido_por text,
+  subido_rol text,
+  revisado_por text,
+  fecha_revision timestamptz,
+  created_at timestamptz default now()
+);
+create index if not exists idx_vehdoc_emp on vehiculo_documentos (empresa_id);
+create index if not exists idx_vehdoc_veh on vehiculo_documentos (vehiculo_id);
+alter table vehiculo_documentos enable row level security;
+-- Política base (permisiva). El aislamiento real por empresa lo aplica rls_aislar_empresas.sql.
+drop policy if exists "dev_vehiculo_documentos_all" on vehiculo_documentos;
+create policy "dev_vehiculo_documentos_all" on vehiculo_documentos for all to authenticated using (true) with check (true);
+
 -- ---------- Permisos de módulos por rol, POR EMPRESA ----------
 -- { "propietario": ["/fuec","/vehiculos"], "operativo": [...], ... }
 alter table empresas add column if not exists modulos_rol jsonb default '{}'::jsonb;

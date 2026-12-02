@@ -22,7 +22,7 @@ declare
   tablas text[] := array[
     'clientes_maestros','conductores','propietarios','empresas_transportadoras',
     'vehiculos','fuec','preoperacionales','rodamiento','rutas_maestras',
-    'mantenimiento_plan','mantenimiento_registro','cobros'
+    'mantenimiento_plan','mantenimiento_registro','cobros','vehiculo_documentos'
   ];
 begin
   foreach t in array tablas loop

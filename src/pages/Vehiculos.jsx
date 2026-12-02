@@ -4,12 +4,16 @@ import { listVehiculos, exportVehiculosCsv, propietarioTieneVehiculo } from '../
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
+import HojaVidaVehiculo, { DocsPendientes } from '../components/HojaVidaVehiculo'
 
 // Módulo 4.5 — Consulta de vehículos.
 export default function Vehiculos() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
-  const { esPropietario, propietarioId } = useAuth()
+  const { esPropietario, propietarioId, esAdmin, rol, nombreUsuario, usernameUsuario } = useAuth()
+  const puedeGestionar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
+  const revisor = nombreUsuario || usernameUsuario || 'Administrativo'
+  const [hojaVida, setHojaVida] = useState(null)
   const [placa, setPlaca] = useState('')
   const [movil, setMovil] = useState('')
   const [estado, setEstado] = useState('activo')
@@ -42,6 +46,9 @@ export default function Vehiculos() {
         <h1 className="font-display text-2xl font-extrabold text-ink">Vehículos</h1>
         <p className="mt-1 text-sm text-ink-soft">Flota de la empresa, con su propietario y empresa transportadora.</p>
       </div>
+
+      {/* Cola de documentos por revisar (admin / operativo) */}
+      {puedeGestionar && <DocsPendientes empresa={empresa} revisor={revisor} />}
 
       {/* Filtros */}
       <form onSubmit={buscar} className="card p-4">
@@ -101,8 +108,9 @@ export default function Vehiculos() {
                     ? <span className="pill flex-none bg-coral-400/15 text-coral-500">Inactivo</span>
                     : <span className="pill flex-none bg-mint-500/15 text-mint-600">Activo</span>}
                 </div>
-                <div className="mt-3">
-                  <button className="btn-ghost w-full !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
+                <div className="mt-3 flex gap-2">
+                  <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
+                  <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => setHojaVida(v)}>🚗 Hoja de vida</button>
                 </div>
               </div>
             ))}
@@ -141,6 +149,7 @@ export default function Vehiculos() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
+                      <button className="btn-ghost ml-1 !px-3 !py-1.5 text-xs" onClick={() => setHojaVida(v)} title="Hoja de vida y documentos">🚗 Hoja de vida</button>
                     </td>
                   </tr>
                 ))}
@@ -150,6 +159,10 @@ export default function Vehiculos() {
           </>
         )}
       </div>
+      )}
+
+      {hojaVida && (
+        <HojaVidaVehiculo empresa={empresa} vehiculo={hojaVida} puedeGestionar={puedeGestionar} revisor={revisor} onClose={() => setHojaVida(null)} />
       )}
     </div>
   )
