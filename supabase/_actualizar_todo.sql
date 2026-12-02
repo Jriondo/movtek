@@ -14,6 +14,21 @@ alter table usuarios add column if not exists telefono text;
 alter table clientes_maestros add column if not exists vehiculos_scope text default 'todos';
 alter table clientes_maestros add column if not exists vehiculos_ids jsonb default '[]'::jsonb;
 
+-- ---------- Plan de mantenimiento: mantenimientos por hacer + caso ----------
+alter table mantenimiento_plan add column if not exists tipo text;              -- Preventivo | Correctivo
+alter table mantenimiento_plan add column if not exists fecha_programada date;
+alter table mantenimiento_plan add column if not exists descripcion text;
+alter table mantenimiento_plan add column if not exists responsable text;
+alter table mantenimiento_plan add column if not exists estado_caso text default 'abierto'; -- abierto | cerrado
+alter table mantenimiento_plan add column if not exists resultado text;         -- realizado | no_realizado | aplazado
+alter table mantenimiento_plan add column if not exists motivo text;
+alter table mantenimiento_plan add column if not exists fecha_ejecucion date;
+alter table mantenimiento_plan add column if not exists respuestas jsonb default '{}'::jsonb;
+alter table mantenimiento_plan add column if not exists evidencias jsonb default '[]'::jsonb;
+-- Preguntas del formulario de mantenimiento (editables por empresa)
+alter table empresas add column if not exists mant_preguntas jsonb default '[]'::jsonb;
+alter table empresas add column if not exists mant_tipos jsonb default '[]'::jsonb;
+
 -- ---------- Permisos de módulos por rol, POR EMPRESA ----------
 -- { "propietario": ["/fuec","/vehiculos"], "operativo": [...], ... }
 alter table empresas add column if not exists modulos_rol jsonb default '{}'::jsonb;

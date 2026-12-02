@@ -1,292 +1,271 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listVehiculos, listPreoperacionales,
-  listMantPlan, saveMantPlan, deleteMantPlan,
-  listMantRegistro, saveMantRegistro, deleteMantRegistro,
-  estadoMantenimiento, calcularProximo, fechaLocalISO,
-  getMantTipos, saveMantTipos, MANT_TIPOS_DEFAULT, propietarioTieneVehiculo,
+  listMantPlan, saveMantPlan, deleteMantPlan, listVehiculos, fechaLocalISO,
+  getMantPreguntas, saveMantPreguntas, MANT_PREGUNTAS_DEFAULT, propietarioTieneVehiculo,
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
-import ListaEditableModal from '../components/ListaEditableModal'
-const EST = {
-  vencido: { label: '🔴 Vencido', cls: 'bg-coral-400/15 text-coral-500' },
-  proximo: { label: '🟠 Próximo', cls: 'bg-amber-100 text-amber-700' },
-  ok: { label: '🟢 Al día', cls: 'bg-mint-500/15 text-mint-600' },
+
+const TIPOS = ['Preventivo', 'Correctivo']
+const ESTADOS_F = [['abierto', 'Pendientes / abiertos'], ['cerrado', 'Cerrados'], ['todos', 'Todos']]
+const DIAS_COR = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+const MESES_COR = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+function fechaCorta(iso) {
+  if (!iso) return '—'
+  const [y, m, d] = String(iso).split('-').map(Number)
+  if (!y || !m || !d) return iso
+  const dt = new Date(y, m - 1, d)
+  return `${DIAS_COR[dt.getDay()]}, ${String(d).padStart(2, '0')} ${MESES_COR[m - 1]} ${y}`
+}
+function resultadoInfo(r) {
+  if (r.resultado === 'realizado') return { txt: '✓ Realizado', cls: 'bg-mint-500/15 text-mint-600' }
+  if (r.resultado === 'no_realizado') return { txt: '✕ No se realizó', cls: 'bg-coral-400/15 text-coral-500' }
+  if (r.resultado === 'aplazado') return { txt: '⏳ Aplazado', cls: 'bg-amber-400/20 text-amber-700' }
+  return { txt: '• Pendiente', cls: 'bg-cloud text-ink-soft' }
 }
 
-// Envoltorio: por ahora el módulo está en construcción y solo lo ve el superadministrador.
 export default function PlanMantenimiento() {
-  const { esAdmin } = useAuth()
-  if (!esAdmin) return (
-    <div className="card p-8 text-center">
-      <div className="text-4xl">🚧</div>
-      <h1 className="mt-3 font-display text-xl font-extrabold text-ink">Plan de mantenimiento</h1>
-      <p className="mt-1 text-sm text-ink-soft">Este módulo está en construcción. Pronto estará disponible.</p>
-    </div>
-  )
-  return <PlanMantenimientoInner />
-}
-
-function PlanMantenimientoInner() {
   const { empresa } = useEmpresa() || {}
-  const { esPropietario, propietarioId } = useAuth()
+  const { esAdmin, esPropietario, propietarioId, rol } = useAuth()
+  const puedeGestionar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
+  const puedeEditarPreguntas = esAdmin || rol === 'admin_empresa'
+
   const [vehiculos, setVehiculos] = useState([])
-  const [selId, setSelId] = useState('')
-  const [planes, setPlanes] = useState([])
-  const [registros, setRegistros] = useState([])
-  const [kmPorVeh, setKmPorVeh] = useState({})
+  const [rows, setRows] = useState([])
   const [cargando, setCargando] = useState(true)
-  const [modalTarea, setModalTarea] = useState(null)   // plan a editar/crear
-  const [modalReg, setModalReg] = useState(null)       // registro a crear/editar (puede venir de un plan)
-  const [tipos, setTipos] = useState(MANT_TIPOS_DEFAULT)
-  const [modalTipos, setModalTipos] = useState(false)
-
-  async function cargarBase() {
-    setCargando(true)
-    const [vsAll, preops] = await Promise.all([
-      listVehiculos({ empresaId: empresa?.id }).catch(() => []),
-      listPreoperacionales({ empresaId: empresa?.id }).catch(() => []),
-    ])
-    let vs = vsAll
-    if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
-    setVehiculos(vs)
-    setSelId((prev) => prev || vs[0]?.id || '')
-    // Km actual por vehículo = kilometraje de la última preoperacional.
-    const km = {}
-    for (const r of preops) {
-      if (!r.kilometraje) continue
-      const k = String(r.vehiculo_id)
-      const fh = (r.fecha || '') + (r.hora || '')
-      if (!km[k] || fh > km[k].fh) km[k] = { km: r.kilometraje, fh }
-    }
-    setKmPorVeh(Object.fromEntries(Object.entries(km).map(([k, v]) => [k, v.km])))
-    setCargando(false)
-  }
-  useEffect(() => { cargarBase() }, [empresa?.id])
-  useEffect(() => { getMantTipos(empresa?.id).then(setTipos).catch(() => setTipos(MANT_TIPOS_DEFAULT)) }, [empresa?.id])
-
-  async function guardarTipos(lista) {
-    const g = await saveMantTipos(empresa?.id, lista).catch(() => null)
-    if (g) setTipos(g)
-    setModalTipos(false)
-  }
+  const [estadoF, setEstadoF] = useState('abierto')
+  const [q, setQ] = useState('')
+  const [modal, setModal] = useState(null)       // mantenimiento a crear/editar
+  const [modalPreg, setModalPreg] = useState(false)
 
   async function cargarVeh() {
-    if (!selId) { setPlanes([]); setRegistros([]); return }
-    setPlanes(await listMantPlan({ empresaId: empresa?.id, vehiculoId: selId }).catch(() => []))
-    setRegistros(await listMantRegistro({ empresaId: empresa?.id, vehiculoId: selId }).catch(() => []))
+    let vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
+    if (esPropietario && propietarioId) vs = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+    setVehiculos(vs.filter((v) => v.estado !== 'inactivo'))
   }
-  useEffect(() => { cargarVeh() }, [selId, empresa?.id])
+  async function cargar() {
+    setCargando(true)
+    setRows(await listMantPlan({ empresaId: empresa?.id }).catch(() => []))
+    setCargando(false)
+  }
+  useEffect(() => { cargarVeh() }, [empresa?.id])
+  useEffect(() => { cargar() }, [empresa?.id])
 
-  const vehiculo = useMemo(() => vehiculos.find((v) => String(v.id) === String(selId)), [vehiculos, selId])
-  const kmActual = kmPorVeh[String(selId)] || ''
+  const filtrados = useMemo(() => {
+    let base = rows
+    if (esPropietario && propietarioId) {
+      const placas = new Set(vehiculos.map((v) => (v.placa || '').toUpperCase()))
+      base = base.filter((r) => placas.has((r.placa || '').toUpperCase()))
+    }
+    if (estadoF !== 'todos') base = base.filter((r) => (r.estado_caso || 'abierto') === estadoF)
+    const t = q.trim().toLowerCase()
+    if (t) base = base.filter((r) => [r.placa, r.descripcion, r.tipo, r.responsable].some((x) => (x || '').toLowerCase().includes(t)))
+    return [...base].sort((a, b) => (a.fecha_programada || '').localeCompare(b.fecha_programada || ''))
+  }, [rows, estadoF, q, esPropietario, propietarioId, vehiculos])
 
-  // Resumen de alertas (de este vehículo).
-  const resumen = useMemo(() => {
-    let venc = 0, prox = 0
-    for (const p of planes) { const e = estadoMantenimiento(p, kmActual); if (e === 'vencido') venc++; else if (e === 'proximo') prox++ }
-    return { venc, prox }
-  }, [planes, kmActual])
-
-  async function guardarTarea(data) {
-    await saveMantPlan({ ...data, empresa_id: empresa?.id, vehiculo_id: selId, placa: vehiculo?.placa })
-    setModalTarea(null); cargarVeh()
-  }
-  async function borrarTarea(id) {
-    if (!confirm('¿Eliminar esta tarea del plan preventivo?')) return
-    await deleteMantPlan(id); cargarVeh()
-  }
-  async function guardarRegistro(data) {
-    await saveMantRegistro({ ...data, empresa_id: empresa?.id, vehiculo_id: selId, placa: vehiculo?.placa })
-    setModalReg(null); cargarVeh()
-  }
-  async function borrarRegistro(id) {
-    if (!confirm('¿Eliminar este registro de la bitácora?')) return
-    await deleteMantRegistro(id); cargarVeh()
+  async function borrar(r) {
+    if (!confirm('¿Eliminar este mantenimiento?')) return
+    await deleteMantPlan(r.id); cargar()
   }
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-2xl font-extrabold text-ink">🔧 Plan de mantenimiento</h1>
+        <div className="flex flex-wrap gap-2">
+          {puedeEditarPreguntas && <button onClick={() => setModalPreg(true)} className="btn-ghost">📝 Preguntas</button>}
+          {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary">+ Mantenimiento</button>}
+        </div>
       </div>
 
-      {/* Selector de vehículo */}
+      {/* Filtros */}
       <div className="card flex flex-wrap items-center gap-3 p-3">
-        <label className="text-sm font-bold text-ink">Vehículo:</label>
-        <select className="input w-auto" value={selId} onChange={(e) => setSelId(e.target.value)}>
-          {vehiculos.map((v) => <option key={v.id} value={v.id}>{v.placa} · Móvil {v.numero_interno || '—'}</option>)}
-        </select>
-        {kmActual !== '' && <span className="text-sm text-ink-soft">Km actual (última preop.): <b className="text-ink tabular-nums">{kmActual}</b></span>}
-        {(resumen.venc > 0 || resumen.prox > 0) && (
-          <span className="ml-auto flex gap-2 text-xs font-bold">
-            {resumen.venc > 0 && <span className="rounded-full bg-coral-400/15 px-2.5 py-1 text-coral-500">{resumen.venc} vencido(s)</span>}
-            {resumen.prox > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">{resumen.prox} próximo(s)</span>}
-          </span>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {ESTADOS_F.map(([v, l]) => (
+            <button key={v} onClick={() => setEstadoF(v)}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition ${estadoF === v ? 'bg-brand-500 text-white shadow-glow' : 'bg-cloud text-ink-soft hover:text-ink'}`}>{l}</button>
+          ))}
+        </div>
+        <input className="input ml-auto w-auto flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar placa, descripción, responsable…" />
+        <span className="text-sm text-ink-soft">{filtrados.length}</span>
       </div>
 
-      {cargando ? <p className="text-ink-faint">Cargando…</p> : vehiculos.length === 0 ? (
-        <div className="card p-8 text-center text-ink-soft">No hay vehículos.</div>
-      ) : (
-        <>
-          {/* A) PLAN PREVENTIVO */}
-          <div className="card p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold uppercase tracking-wide text-brand-600">📋 Plan preventivo</h2>
-              <div className="flex gap-2">
-                <button onClick={() => setModalTipos(true)} className="btn-ghost text-sm">⚙️ Tipos</button>
-                <button onClick={() => setModalTarea({})} className="btn-primary text-sm">+ Tarea</button>
+      {cargando ? <p className="text-ink-faint">Cargando…</p> : (
+        <div className="flex flex-col gap-3">
+          {filtrados.map((r) => {
+            const info = resultadoInfo(r)
+            const cerrado = (r.estado_caso || 'abierto') === 'cerrado'
+            return (
+              <div key={r.id} className="card p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink-soft">{fechaCorta(r.fecha_programada)} · {r.tipo || '—'}{cerrado ? ' · cerrado' : ''}</p>
+                    <h3 className="truncate font-display text-lg font-extrabold text-ink">{r.placa || 'Equipo'}</h3>
+                    {r.descripcion && <p className="text-sm text-ink-soft">{r.descripcion}</p>}
+                    {r.responsable && <p className="text-xs text-ink-faint">Responsable: {r.responsable}</p>}
+                    {r.resultado && r.resultado !== 'realizado' && r.motivo && <p className="mt-1 text-xs text-amber-700">Motivo: {r.motivo}</p>}
+                    {r.resultado === 'realizado' && r.fecha_ejecucion && <p className="mt-1 text-xs text-mint-600">Ejecutado el {r.fecha_ejecucion}</p>}
+                    {Array.isArray(r.evidencias) && r.evidencias.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                        {r.evidencias.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer" className="font-semibold text-brand-600 hover:underline">📎 Evidencia {i + 1}</a>)}
+                      </div>
+                    )}
+                  </div>
+                  <span className={`pill flex-none ${info.cls}`}>{info.txt}</span>
+                </div>
+                {puedeGestionar && (
+                  <div className="mt-3 flex gap-2">
+                    <button onClick={() => setModal(r)} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">✎ Editar</button>
+                    <button onClick={() => borrar(r)} className="flex-1 rounded-xl border border-coral-400 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>
+                  </div>
+                )}
               </div>
+            )
+          })}
+          {filtrados.length === 0 && (
+            <div className="card p-8 text-center text-ink-soft">
+              {puedeGestionar ? 'Sin mantenimientos en este filtro. Usa "+ Mantenimiento" para programar uno.' : 'No hay mantenimientos en este filtro.'}
             </div>
-            {planes.length === 0 ? (
-              <p className="text-sm text-ink-soft">Sin tareas programadas. Agrega, por ejemplo, “Cambio de aceite cada 5.000 km o 90 días”.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {planes.map((p) => {
-                  const est = estadoMantenimiento(p, kmActual)
-                  return (
-                    <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-cloud-line p-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-ink">{p.tipo}</p>
-                        <p className="text-xs text-ink-soft">
-                          {p.cada_km ? `Cada ${Number(p.cada_km).toLocaleString()} km` : ''}{p.cada_km && p.cada_dias ? ' · ' : ''}{p.cada_dias ? `cada ${p.cada_dias} días` : ''}
-                        </p>
-                        <p className="text-xs text-ink-soft">
-                          Próximo: {p.proxima_fecha ? <b className="text-ink">{p.proxima_fecha}</b> : '—'}{p.proximo_km ? <> · <b className="text-ink tabular-nums">{Number(p.proximo_km).toLocaleString()} km</b></> : ''}
-                        </p>
-                      </div>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${EST[est].cls}`}>{EST[est].label}</span>
-                      <div className="flex gap-1.5">
-                        <button onClick={() => setModalReg({ plan_id: p.id, tipo: p.tipo, km: kmActual, fecha: fechaLocalISO() })} className="rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-bold text-brand-600">✓ Registrar</button>
-                        <button onClick={() => setModalTarea(p)} className="rounded-lg bg-cloud px-2.5 py-1.5 text-xs font-bold text-ink">Editar</button>
-                        <button onClick={() => borrarTarea(p.id)} className="rounded-lg px-2 py-1.5 text-xs font-bold text-coral-500">✕</button>
-                      </div>
+          )}
+        </div>
+      )}
+
+      {modal && <ModalMant empresa={empresa} base={modal} vehiculos={vehiculos} onClose={() => setModal(null)} onSaved={() => { setModal(null); cargar() }} />}
+      {modalPreg && <ModalPreguntas empresa={empresa} onClose={() => setModalPreg(false)} />}
+    </div>
+  )
+}
+
+// ---------- Crear / editar un mantenimiento por hacer ----------
+function ModalMant({ empresa, base, vehiculos, onClose, onSaved }) {
+  const [f, setF] = useState({
+    id: base.id, placa: base.placa || '', vehiculo_id: base.vehiculo_id || '',
+    tipo: base.tipo || 'Preventivo', fecha_programada: base.fecha_programada || fechaLocalISO(),
+    descripcion: base.descripcion || '', responsable: base.responsable || '',
+    estado_caso: base.estado_caso || 'abierto', resultado: base.resultado || '',
+  })
+  const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
+  const [busy, setBusy] = useState(false)
+  function elegirPlaca(placa) {
+    const v = vehiculos.find((x) => (x.placa || '') === placa)
+    setF((o) => ({ ...o, placa, vehiculo_id: v?.id || '' }))
+  }
+  async function guardar() {
+    if (!f.placa) { alert('Elige el vehículo (placa).'); return }
+    if (!f.fecha_programada) { alert('Indica la fecha programada.'); return }
+    setBusy(true)
+    await saveMantPlan({ ...f, empresa_id: empresa?.id }).catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
+    setBusy(false); onSaved()
+  }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="card max-h-[88vh] w-full max-w-md overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold text-ink">{base.id ? 'Editar mantenimiento' : 'Nuevo mantenimiento'}</h2>
+        <div className="mt-3 flex flex-col gap-3">
+          <div><label className="label">Vehículo (placa)</label>
+            <select className="input mt-1" value={f.placa} onChange={(e) => elegirPlaca(e.target.value)}>
+              <option value="">Selecciona…</option>
+              {vehiculos.map((v) => <option key={v.id} value={v.placa}>{v.placa}{v.numero_interno ? ` · Móvil ${v.numero_interno}` : ''}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="label">Tipo</label>
+              <select className="input mt-1" value={f.tipo} onChange={(e) => set('tipo', e.target.value)}>{TIPOS.map((t) => <option key={t}>{t}</option>)}</select>
+            </div>
+            <div><label className="label">Fecha programada</label>
+              <input type="date" className="input mt-1" value={f.fecha_programada} onChange={(e) => set('fecha_programada', e.target.value)} />
+            </div>
+          </div>
+          <div><label className="label">Descripción</label>
+            <textarea className="input mt-1 h-20" value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)} placeholder="Qué se debe hacer (ej. cambio de aceite, revisión de frenos…)" />
+          </div>
+          <div><label className="label">Responsable (opcional)</label>
+            <input className="input mt-1" value={f.responsable} onChange={(e) => set('responsable', e.target.value)} placeholder="Nombre de quien debe hacerlo" />
+          </div>
+          {base.id && (
+            <p className="rounded-lg bg-cloud px-3 py-2 text-xs text-ink-soft">
+              Estado del caso: <b className="text-ink">{(f.estado_caso || 'abierto') === 'cerrado' ? 'Cerrado' : 'Abierto'}</b>. El resultado (realizado / no se realizó / aplazado) lo registra el personal de mantenimiento desde su app.
+            </p>
+          )}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
+          <button onClick={guardar} disabled={busy} className="btn-primary">{busy ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------- Editor de preguntas del formulario de mantenimiento ----------
+const TIPOS_PREG = [['text', 'Texto corto'], ['area', 'Texto largo'], ['date', 'Fecha'], ['choice', 'Una opción'], ['multi', 'Varias opciones']]
+const CUANDO = [['', 'Siempre'], ['P', 'Solo preventivo'], ['C', 'Solo correctivo']]
+
+function ModalPreguntas({ empresa, onClose }) {
+  const [preg, setPreg] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    getMantPreguntas(empresa?.id).then((p) => { setPreg(p); setCargando(false) }).catch(() => { setPreg([...MANT_PREGUNTAS_DEFAULT]); setCargando(false) })
+  }, [empresa?.id])
+
+  const upd = (i, k, v) => setPreg((o) => o.map((q, idx) => idx === i ? { ...q, [k]: v } : q))
+  const mover = (i, d) => setPreg((o) => { const a = [...o]; const j = i + d; if (j < 0 || j >= a.length) return o;[a[i], a[j]] = [a[j], a[i]]; return a })
+  const quitar = (i) => setPreg((o) => o.filter((_, idx) => idx !== i))
+  const agregar = () => setPreg((o) => [...o, { id: 'q' + Date.now().toString(36), s: 'General', t: '', type: 'text', when: '', opt: 0 }])
+  const restaurar = () => { if (confirm('¿Restaurar las preguntas por defecto? Se perderán tus cambios.')) setPreg([...MANT_PREGUNTAS_DEFAULT]) }
+
+  async function guardar() {
+    setBusy(true); setMsg('')
+    try { await saveMantPreguntas(empresa?.id, preg.filter((q) => (q.t || '').trim())); setMsg('✅ Preguntas guardadas.'); setTimeout(onClose, 700) }
+    catch (e) { setMsg('No se pudo guardar. ' + (e?.message || '')) }
+    setBusy(false)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-extrabold text-ink">📝 Preguntas del mantenimiento</h2>
+          <button onClick={restaurar} className="text-xs font-semibold text-brand-600 hover:underline">Restaurar por defecto</button>
+        </div>
+        <p className="mt-1 text-xs text-ink-soft">Lo que cambies aquí aplica solo a <b>{empresa?.nombre || 'esta empresa'}</b>. Las firmas se quitaron; la evidencia (foto/PDF) se pide aparte.</p>
+
+        {cargando ? <p className="mt-4 text-ink-faint">Cargando…</p> : (
+          <div className="mt-3 flex flex-col gap-3">
+            {preg.map((qp, i) => (
+              <div key={i} className="rounded-xl border border-cloud-line p-3">
+                <div className="flex items-start gap-2">
+                  <div className="flex-1">
+                    <input className="input" value={qp.t || ''} onChange={(e) => upd(i, 't', e.target.value)} placeholder="Escribe la pregunta…" />
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <input className="input !py-1.5 text-xs" value={qp.s || ''} onChange={(e) => upd(i, 's', e.target.value)} placeholder="Sección" />
+                      <select className="input !py-1.5 text-xs" value={qp.type || 'text'} onChange={(e) => upd(i, 'type', e.target.value)}>{TIPOS_PREG.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                      <select className="input !py-1.5 text-xs" value={qp.when || ''} onChange={(e) => upd(i, 'when', e.target.value)}>{CUANDO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft"><input type="checkbox" checked={!!qp.opt} onChange={(e) => upd(i, 'opt', e.target.checked ? 1 : 0)} /> Opcional</label>
                     </div>
-                  )
-                })}
+                    {(qp.type === 'choice' || qp.type === 'multi') && (
+                      <input className="input mt-2 !py-1.5 text-xs" value={(qp.opts || []).join(', ')} onChange={(e) => upd(i, 'opts', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} placeholder="Opciones separadas por coma" />
+                    )}
+                  </div>
+                  <div className="flex flex-none flex-col gap-1">
+                    <button onClick={() => mover(i, -1)} className="rounded-lg bg-cloud px-2 py-1 text-xs" title="Subir">▲</button>
+                    <button onClick={() => mover(i, 1)} className="rounded-lg bg-cloud px-2 py-1 text-xs" title="Bajar">▼</button>
+                    <button onClick={() => quitar(i)} className="rounded-lg bg-coral-400/15 px-2 py-1 text-xs text-coral-500" title="Quitar">✕</button>
+                  </div>
+                </div>
               </div>
-            )}
+            ))}
+            <button onClick={agregar} className="btn-ghost">+ Agregar pregunta</button>
           </div>
+        )}
 
-          {/* B) BITÁCORA */}
-          <div className="card p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold uppercase tracking-wide text-brand-600">🗒️ Bitácora de mantenimientos</h2>
-              <button onClick={() => setModalReg({ fecha: fechaLocalISO(), km: kmActual })} className="btn-ghost text-sm">+ Registrar</button>
-            </div>
-            {registros.length === 0 ? (
-              <p className="text-sm text-ink-soft">Aún no hay mantenimientos registrados para este vehículo.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
-                  <thead><tr className="border-b border-cloud-line text-left text-xs uppercase text-ink-faint">
-                    <th className="py-2 pr-3">Fecha</th><th className="pr-3">Tipo</th><th className="pr-3">Km</th><th className="pr-3">Descripción</th><th className="pr-3">Taller</th><th className="pr-3">Costo</th><th></th>
-                  </tr></thead>
-                  <tbody>
-                    {registros.map((r) => (
-                      <tr key={r.id} className="border-b border-cloud-line/60">
-                        <td className="py-2 pr-3 whitespace-nowrap">{r.fecha}</td>
-                        <td className="pr-3">{r.tipo || '—'}</td>
-                        <td className="pr-3 tabular-nums">{r.km || '—'}</td>
-                        <td className="pr-3">{r.descripcion || '—'}</td>
-                        <td className="pr-3">{r.taller || '—'}</td>
-                        <td className="pr-3 tabular-nums">{r.costo ? `$${Number(r.costo).toLocaleString()}` : '—'}</td>
-                        <td className="whitespace-nowrap pr-1 text-right">
-                          <button onClick={() => setModalReg(r)} className="mr-2 text-xs font-bold text-brand-600">Editar</button>
-                          <button onClick={() => borrarRegistro(r.id)} className="text-xs font-bold text-coral-500">✕</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {modalTarea && <ModalTarea plan={modalTarea} tipos={tipos} onClose={() => setModalTarea(null)} onSave={guardarTarea} />}
-      {modalReg && <ModalRegistro base={modalReg} tipos={tipos} onClose={() => setModalReg(null)} onSave={guardarRegistro} />}
-      {modalTipos && (
-        <ListaEditableModal titulo="Tipos de mantenimiento" descripcion="Personaliza la lista de tipos para este negocio."
-          items={tipos} onClose={() => setModalTipos(false)} onSave={guardarTipos} />
-      )}
-    </div>
-  )
-}
-
-function ModalTarea({ plan, tipos, onClose, onSave }) {
-  const [f, setF] = useState({
-    id: plan.id, tipo: plan.tipo || tipos[0] || 'Otro', cada_km: plan.cada_km || '', cada_dias: plan.cada_dias || '',
-    ultimo_km: plan.ultimo_km || '', ultima_fecha: plan.ultima_fecha || '',
-  })
-  const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
-  const prox = calcularProximo(f)
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-extrabold text-ink">{plan.id ? 'Editar tarea' : 'Nueva tarea preventiva'}</h2>
-        <div className="mt-3 flex flex-col gap-3">
-          <div><label className="label">Tipo de mantenimiento</label>
-            <select className="input mt-1" value={f.tipo} onChange={(e) => set('tipo', e.target.value)}>
-              {tipos.map((t) => <option key={t}>{t}</option>)}
-              {f.tipo && !tipos.includes(f.tipo) && <option>{f.tipo}</option>}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Cada (km)</label><input className="input mt-1" inputMode="numeric" value={f.cada_km} onChange={(e) => set('cada_km', e.target.value)} placeholder="5000" /></div>
-            <div><label className="label">Cada (días)</label><input className="input mt-1" inputMode="numeric" value={f.cada_dias} onChange={(e) => set('cada_dias', e.target.value)} placeholder="90" /></div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Último km</label><input className="input mt-1" inputMode="numeric" value={f.ultimo_km} onChange={(e) => set('ultimo_km', e.target.value)} /></div>
-            <div><label className="label">Última fecha</label><input type="date" className="input mt-1" value={f.ultima_fecha} onChange={(e) => set('ultima_fecha', e.target.value)} /></div>
-          </div>
-          <p className="rounded-lg bg-cloud px-3 py-2 text-xs text-ink-soft">
-            Próximo calculado: <b className="text-ink">{prox.proxima_fecha || '—'}</b>{prox.proximo_km ? <> · <b className="text-ink">{Number(prox.proximo_km).toLocaleString()} km</b></> : ''}
-          </p>
-        </div>
+        {msg && <p className={`mt-3 rounded-xl px-4 py-2.5 text-sm font-medium ${msg.startsWith('✅') ? 'bg-mint-500/15 text-mint-600' : 'bg-coral-400/15 text-coral-500'}`}>{msg}</p>}
         <div className="mt-4 flex gap-2">
-          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
-          <button onClick={() => onSave(f)} className="btn-primary">Guardar</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ModalRegistro({ base, tipos, onClose, onSave }) {
-  const [f, setF] = useState({
-    id: base.id, plan_id: base.plan_id || '', fecha: base.fecha || fechaLocalISO(), km: base.km || '',
-    tipo: base.tipo || tipos[0] || 'Otro', descripcion: base.descripcion || '', taller: base.taller || '', costo: base.costo || '', nota: base.nota || '',
-  })
-  const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-extrabold text-ink">{base.id ? 'Editar mantenimiento' : 'Registrar mantenimiento'}</h2>
-        {base.plan_id && !base.id && <p className="mt-1 text-xs text-brand-600">Actualiza el próximo del plan preventivo.</p>}
-        <div className="mt-3 flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Fecha</label><input type="date" className="input mt-1" value={f.fecha} onChange={(e) => set('fecha', e.target.value)} /></div>
-            <div><label className="label">Kilometraje</label><input className="input mt-1" inputMode="numeric" value={f.km} onChange={(e) => set('km', e.target.value)} /></div>
-          </div>
-          <div><label className="label">Tipo</label>
-            <select className="input mt-1" value={f.tipo} onChange={(e) => set('tipo', e.target.value)}>
-              {tipos.map((t) => <option key={t}>{t}</option>)}
-              {f.tipo && !tipos.includes(f.tipo) && <option>{f.tipo}</option>}
-            </select>
-          </div>
-          <div><label className="label">Descripción</label><textarea className="input mt-1 h-16" value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)} placeholder="Qué se hizo…" /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Taller</label><input className="input mt-1" value={f.taller} onChange={(e) => set('taller', e.target.value)} /></div>
-            <div><label className="label">Costo</label><input className="input mt-1" inputMode="numeric" value={f.costo} onChange={(e) => set('costo', e.target.value)} /></div>
-          </div>
-        </div>
-        <div className="mt-4 flex gap-2">
-          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
-          <button onClick={() => onSave(f)} className="btn-primary">Guardar</button>
+          <button onClick={onClose} className="btn-ghost ml-auto">Cerrar</button>
+          <button onClick={guardar} disabled={busy} className="btn-primary">{busy ? 'Guardando…' : '💾 Guardar preguntas'}</button>
         </div>
       </div>
     </div>

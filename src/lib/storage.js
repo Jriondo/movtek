@@ -31,3 +31,9 @@ export async function subirDataUrl(dataUrl, ruta) {
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 export const subirFirma = (dataUrl, empresaId) => subirDataUrl(dataUrl, `firmas/${empresaId || 'gen'}/${rid()}.png`)
 export const subirLogo = (dataUrl, clave) => subirDataUrl(dataUrl, `logos/${(clave || rid()).toString().replace(/[^a-z0-9_-]/gi, '')}.png`)
+
+// Evidencia de mantenimiento (foto o PDF) a partir de un dataURL; devuelve la URL pública.
+export function subirEvidenciaMant(dataUrl, empresaId) {
+  const ext = /application\/pdf/.test(dataUrl.slice(0, 40)) ? 'pdf' : (/(jpe?g)/i.test(dataUrl.slice(0, 30)) ? 'jpg' : 'png')
+  return subirDataUrl(dataUrl, `mantenimiento/${empresaId || 'gen'}/${rid()}.${ext}`)
+}

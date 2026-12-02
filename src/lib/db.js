@@ -1793,6 +1793,51 @@ async function saveListaEmpresa(empresaId, columna, lsKey, lista, def, entidad) 
 
 export const getMantTipos = (empresaId) => getListaEmpresa(empresaId, 'mant_tipos', 'movtek_mant_tipos', MANT_TIPOS_DEFAULT)
 export const saveMantTipos = (empresaId, lista) => saveListaEmpresa(empresaId, 'mant_tipos', 'movtek_mant_tipos', lista, MANT_TIPOS_DEFAULT, 'Tipos de mantenimiento')
+
+// ====== Preguntas del formulario de mantenimiento (editables por empresa) ======
+// 'when': 'P' (solo preventivo), 'C' (solo correctivo), '' o ausente (siempre).
+// Sin sección de firmas (se quitó a propósito). La evidencia (foto/PDF) va aparte.
+export const MANT_PREGUNTAS_DEFAULT = [
+  { id: 'km', s: 'Equipo', t: '¿Kilometraje u horas de uso actuales?', type: 'text', ph: 'Ej. 85.400 km', opt: 1 },
+  { id: 'check', s: 'Preventivo', t: '¿Qué actividades se realizaron?', type: 'multi', when: 'P',
+    opts: ['Cambio de aceite', 'Cambio de filtros', 'Revisión de frenos', 'Revisión de llantas', 'Niveles de líquidos', 'Batería y sistema eléctrico', 'Suspensión y dirección', 'Luces y señales', 'Limpieza y lubricación'] },
+  { id: 'otras', s: 'Preventivo', t: '¿Otras actividades no listadas?', type: 'text', ph: 'Escríbalas o deje vacío', opt: 1, when: 'P' },
+  { id: 'rep', s: 'Preventivo', t: '¿Qué repuestos o insumos se usaron?', type: 'area', ph: 'Ej. 5 L aceite 15W40, filtro…', opt: 1, when: 'P' },
+  { id: 'prox', s: 'Preventivo', t: '¿Cuándo toca el próximo mantenimiento?', type: 'text', ph: 'Fecha o kilometraje', opt: 1, when: 'P' },
+  { id: 'falla', s: 'Correctivo', t: 'Describa la falla o novedad', type: 'area', ph: '¿Qué pasó? ¿Qué síntomas tenía?', when: 'C' },
+  { id: 'causa', s: 'Correctivo', t: '¿Cuál fue la causa probable o raíz?', type: 'area', ph: 'Ej. desgaste por falta de revisión', when: 'C' },
+  { id: 'trab', s: 'Correctivo', t: '¿Qué trabajo se realizó?', type: 'area', ph: 'Describa la reparación', when: 'C' },
+  { id: 'rep2', s: 'Correctivo', t: '¿Qué repuestos se cambiaron?', type: 'area', ph: 'Ej. pastillas de freno', opt: 1, when: 'C' },
+  { id: 'parada', s: 'Correctivo', t: '¿Cuánto tiempo estuvo parado el equipo?', type: 'text', ph: 'Ej. 2 días o 5 horas', opt: 1, when: 'C' },
+  { id: 'cmo', s: 'Costos', t: '¿Costo de mano de obra?', type: 'text', ph: 'Ej. $150.000', opt: 1 },
+  { id: 'crp', s: 'Costos', t: '¿Costo de repuestos e insumos?', type: 'text', ph: 'Ej. $320.000', opt: 1 },
+  { id: 'ctot', s: 'Costos', t: '¿Costo total?', type: 'text', ph: 'Ej. $470.000', opt: 1 },
+  { id: 'obs', s: 'Cierre', t: '¿Observaciones?', type: 'area', ph: 'Opcional', opt: 1 },
+  { id: 'estado', s: 'Cierre', t: '¿En qué estado queda el equipo?', type: 'choice', opts: ['Operativo', 'En observación', 'Fuera de servicio'] },
+]
+
+export async function getMantPreguntas(empresaId) {
+  if (isSupabaseConfigured && empresaId) {
+    try {
+      const { data } = await supabase.from('empresas').select('mant_preguntas').eq('id', empresaId).single()
+      if (Array.isArray(data?.mant_preguntas) && data.mant_preguntas.length) return data.mant_preguntas
+    } catch {}
+    return [...MANT_PREGUNTAS_DEFAULT]
+  }
+  try { const all = JSON.parse(localStorage.getItem('movtek_mant_preguntas') || '{}'); const a = all[empresaId]; return (Array.isArray(a) && a.length) ? a : [...MANT_PREGUNTAS_DEFAULT] } catch { return [...MANT_PREGUNTAS_DEFAULT] }
+}
+
+export async function saveMantPreguntas(empresaId, preguntas) {
+  const limpias = (Array.isArray(preguntas) ? preguntas : []).filter((q) => q && q.t)
+  if (isSupabaseConfigured && empresaId) {
+    const { error } = await supabase.from('empresas').update({ mant_preguntas: limpias }).eq('id', empresaId)
+    if (error) throw error
+  } else {
+    try { const all = JSON.parse(localStorage.getItem('movtek_mant_preguntas') || '{}'); all[empresaId] = limpias; localStorage.setItem('movtek_mant_preguntas', JSON.stringify(all)) } catch {}
+  }
+  registrarCambio({ accion: 'editar', entidad: 'Preguntas de mantenimiento', descripcion: `${limpias.length} preguntas`, empresa_id: empresaId })
+  return limpias
+}
 export const getRodTurnos = (empresaId) => getListaEmpresa(empresaId, 'rod_turnos', 'movtek_rod_turnos', ROD_TURNOS_DEFAULT)
 export const saveRodTurnos = (empresaId, lista) => saveListaEmpresa(empresaId, 'rod_turnos', 'movtek_rod_turnos', lista, ROD_TURNOS_DEFAULT, 'Turnos de rodamiento')
 
