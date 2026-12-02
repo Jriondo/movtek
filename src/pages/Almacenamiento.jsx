@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { almacenamientoStats, migrarImagenesAStorage } from '../lib/db'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
 
 export default function Almacenamiento() {
+  const { esAdmin } = useAuth()
   const [stats, setStats] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [migrando, setMigrando] = useState(false)
@@ -26,6 +28,16 @@ export default function Almacenamiento() {
   }
 
   const pendientes = stats ? stats.firmasBase64 + stats.logosBase64 : 0
+
+  // Solo el superadministrador (Movtek) gestiona el almacenamiento del sistema.
+  if (!esAdmin) {
+    return (
+      <div className="card p-8 text-center">
+        <p className="text-sm font-semibold text-ink">Acceso restringido</p>
+        <p className="mt-1 text-sm text-ink-soft">Solo el administrador del sistema puede ver el almacenamiento.</p>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-5">
