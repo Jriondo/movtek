@@ -292,7 +292,45 @@ export default function Preoperacionales() {
       </div>
 
       {/* Tabla */}
-      <div className="flex flex-col gap-3">
+      {/* TABLA (computador) */}
+      <div className="hidden card overflow-x-auto p-0 md:block">
+        <table className="w-full text-sm">
+          <thead className="bg-cloud text-left text-xs uppercase tracking-wide text-ink-soft">
+            <tr>
+              <th className="px-3 py-2.5">Fecha</th><th className="px-3 py-2.5">Placa</th>
+              <th className="px-3 py-2.5">Conductor</th><th className="px-3 py-2.5">Km</th>
+              <th className="px-3 py-2.5">Tipo</th><th className="px-3 py-2.5">Estado</th><th className="px-3 py-2.5"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {cargando ? (
+              <tr><td colSpan={7} className="px-3 py-8 text-center text-ink-faint">Buscando…</td></tr>
+            ) : !buscado ? (
+              <tr><td colSpan={7} className="px-3 py-8 text-center text-ink-faint">Elige el periodo y los filtros, luego presiona <b>🔍 Buscar</b>.</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={7} className="px-3 py-8 text-center text-ink-faint">No hay preoperacionales en este periodo.</td></tr>
+            ) : rows.map((r) => (
+              <tr key={r.id} className="border-t border-cloud-line">
+                <td className="whitespace-nowrap px-3 py-2.5">{r.fecha} <span className="text-ink-faint">{r.hora}</span></td>
+                <td className="px-3 py-2.5 font-semibold">{r.placa}</td>
+                <td className="px-3 py-2.5">{nombreResponsable(r)}</td>
+                <td className="px-3 py-2.5 tabular-nums">{r.kilometraje || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-2.5">{nombreTipo(r.tipo)}</td>
+                <td className="whitespace-nowrap px-3 py-2.5">{nombreEstado(r)}</td>
+                <td className="px-3 py-2.5 text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    {(!r.tipo || r.tipo === TIPO.PREOP) && <button onClick={() => setDetalle(r)} className="text-xs font-semibold text-brand-500 hover:underline">Ver</button>}
+                    {esAdmin && <button onClick={() => eliminarPreop(r)} className="text-xs font-semibold text-coral-500 hover:underline" title="Eliminar (solo superadministrador)">🗑️</button>}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* TARJETAS (celular) */}
+      <div className="flex flex-col gap-3 md:hidden">
         {cargando ? (
           <div className="card p-6 text-center text-ink-faint">Buscando…</div>
         ) : !buscado ? (

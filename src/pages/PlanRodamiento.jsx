@@ -191,14 +191,76 @@ export default function PlanRodamiento() {
           </div>
 
           {cargando ? <p className="text-ink-faint">Cargando…</p> : (
-            <div className="flex flex-col gap-3">
-              {filtrados.map((s) => <TarjetaServicio key={s.id} s={s} puedeEditar={puedeEditar} onEdit={() => setModalServ(s)} onDelete={() => borrarServicio(s.id)} />)}
-              {filtrados.length === 0 && (
-                <div className="card p-8 text-center text-ink-soft">
-                  {puedeEditar ? 'Sin servicios en este periodo. Usa "+ Servicio" para agregar al cronograma.' : 'No hay servicios en este periodo.'}
-                </div>
-              )}
-            </div>
+            <>
+              {/* TARJETAS (celular) */}
+              <div className="flex flex-col gap-3 md:hidden">
+                {filtrados.map((s) => <TarjetaServicio key={s.id} s={s} puedeEditar={puedeEditar} onEdit={() => setModalServ(s)} onDelete={() => borrarServicio(s.id)} />)}
+                {filtrados.length === 0 && (
+                  <div className="card p-8 text-center text-ink-soft">
+                    {puedeEditar ? 'Sin servicios en este periodo. Usa "+ Servicio" para agregar al cronograma.' : 'No hay servicios en este periodo.'}
+                  </div>
+                )}
+              </div>
+
+              {/* TABLA (computador) */}
+              <div className="hidden card overflow-x-auto p-0 md:block">
+                <table className="w-full min-w-[1100px] text-xs">
+                  <thead>
+                    <tr className="bg-cloud text-left">
+                      {['Fecha', 'Placa', 'Conductor', 'Descripción', 'Estado', 'Asignada', 'Inicio', 'H. final', 'Tiempo', 'Ruta', 'Origen', 'Destino', 'Empresa', 'Clase', 'Motivo / Novedad', ''].map((h) => (
+                        <th key={h} className="whitespace-nowrap px-2 py-2 font-bold text-ink">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtrados.map((s) => (
+                      <tr key={s.id} className="border-t border-cloud-line align-top hover:bg-cloud/50">
+                        <td className="whitespace-nowrap px-2 py-1.5">{s.fecha}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 font-bold">{s.placa || '—'}</td>
+                        <td className="px-2 py-1.5">{s.conductor_nombre || '—'}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5">{s.descripcion || ''}</td>
+                        <td className="px-2 py-1.5">
+                          {s.estado === 'cancelado'
+                            ? <span className="pill bg-coral-400/15 text-coral-600">✕ Cancelado</span>
+                            : s.hora_final
+                              ? <span className="pill bg-mint-500/15 text-mint-600">✓ Realizado</span>
+                              : s.hora_inicio
+                                ? <span className="pill bg-teal-400/20 text-teal-700">▶ En curso</span>
+                                : <span className="pill bg-amber-400/20 text-amber-700">⏳ Pendiente</span>}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_inicial)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_inicio)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_final)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
+                          {s.estado === 'cancelado'
+                            ? <span className="font-bold text-coral-500" title={s.motivo_cancelacion || ''}>✕ Cancelado</span>
+                            : s.hora_final ? (s.tiempo || '') : <span className="text-amber-600">⏳ pendiente</span>}
+                        </td>
+                        <td className="px-2 py-1.5">{s.ruta || ''}</td>
+                        <td className="px-2 py-1.5">{s.origen || ''}</td>
+                        <td className="px-2 py-1.5">{s.destino || ''}</td>
+                        <td className="px-2 py-1.5">{s.empresa_cliente || ''}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5">{s.clase || ''}</td>
+                        <td className="px-2 py-1.5 max-w-[220px]">
+                          {s.estado === 'cancelado'
+                            ? <span className="text-coral-600">{s.motivo_cancelacion || 'Sin especificar'}</span>
+                            : s.novedad
+                              ? <span className="text-amber-700">{s.novedad}</span>
+                              : <span className="text-ink-faint">—</span>}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                          {puedeEditar ? <>
+                            <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>
+                            <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500">✕</button>
+                          </> : <span className="text-ink-faint">—</span>}
+                        </td>
+                      </tr>
+                    ))}
+                    {filtrados.length === 0 && <tr><td colSpan={16} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa "+ Servicio" para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </>
       )}

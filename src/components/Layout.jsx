@@ -6,6 +6,7 @@ import Logo from './Logo'
 import Icon from './Icon'
 import ModalCambiarPass from './ModalCambiarPass'
 import SelectorEmpresaUsuario from './SelectorEmpresaUsuario'
+import SelectorTema from './SelectorTema'
 import AvisoActualizacion from './AvisoActualizacion'
 import AlertaAlmacenamiento from './AlertaAlmacenamiento'
 
@@ -124,7 +125,10 @@ export default function Layout() {
           </label>
         )}
 
-        <div className="mt-auto flex items-center gap-3 rounded-xl border border-cloud-line p-3">
+        {/* Tema (solo PC): Automático / Claro / Oscuro. En la app/APK siempre es oscuro. */}
+        <div className="mt-auto"><SelectorTema /></div>
+
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-cloud-line p-3">
           <div className="grid h-9 w-9 flex-none place-items-center rounded-full bg-brand-100 font-bold text-brand-600">{initial}</div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-bold text-ink" title={email}>{mostrar}</p>

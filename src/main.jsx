@@ -6,11 +6,11 @@ import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { EmpresaProvider } from './context/EmpresaContext.jsx'
 import { BASENAME } from './lib/baseUrl'
-import { esStandalone } from './lib/pwa'
+import { initTema } from './lib/tema'
 
-// En la app instalada / APK, toda la interfaz usa la piel OSCURA (tiñe con el color de la empresa).
-// En el navegador de escritorio se mantiene clara. La impresión siempre sale en blanco.
-try { if (esStandalone()) document.documentElement.classList.add('movtek-dark') } catch {}
+// Tema: en la app/APK siempre oscuro; en PC según la preferencia (Automático/Claro/Oscuro).
+// La impresión siempre sale en blanco (la piel oscura solo aplica en pantalla).
+initTema()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
