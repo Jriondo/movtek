@@ -27,8 +27,9 @@ function resultadoInfo(r) {
 
 export default function PlanMantenimiento() {
   const { empresa } = useEmpresa() || {}
-  const { esAdmin, esPropietario, propietarioId, rol } = useAuth()
+  const { esAdmin, esPropietario, esMantenimiento, propietarioId, rol } = useAuth()
   const puedeGestionar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
+  const puedeRegistrar = puedeGestionar || esMantenimiento  // quién puede registrar uno ya hecho
   const puedeEditarPreguntas = esAdmin || rol === 'admin_empresa'
 
   const [vehiculos, setVehiculos] = useState([])
@@ -76,6 +77,7 @@ export default function PlanMantenimiento() {
         <h1 className="font-display text-2xl font-extrabold text-ink">🔧 Plan de mantenimiento</h1>
         <div className="flex flex-wrap gap-2">
           {puedeEditarPreguntas && <button onClick={() => setModalPreg(true)} className="btn-ghost">📝 Preguntas</button>}
+          {puedeRegistrar && <button onClick={() => setAccion({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })} className="btn-accent">✓ Registrar hecho</button>}
           {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary">+ Mantenimiento</button>}
         </div>
       </div>
@@ -141,7 +143,7 @@ export default function PlanMantenimiento() {
 
       {modal && <ModalMant empresa={empresa} base={modal} vehiculos={vehiculos} onClose={() => setModal(null)} onSaved={() => { setModal(null); cargar() }} />}
       {modalPreg && <ModalPreguntas empresa={empresa} onClose={() => setModalPreg(false)} />}
-      {accion && <ModalResultado empresa={empresa} accion={accion} onClose={() => setAccion(null)} onSaved={() => { setAccion(null); cargar() }} />}
+      {accion && <ModalResultado empresa={empresa} accion={accion} vehiculos={vehiculos} onClose={() => setAccion(null)} onSaved={() => { setAccion(null); cargar() }} />}
     </div>
   )
 }
@@ -283,10 +285,13 @@ function ModalPreguntas({ empresa, onClose }) {
 }
 
 // ---------- Registrar el resultado del mantenimiento (desde la app del personal) ----------
-function ModalResultado({ empresa, accion, onClose, onSaved }) {
-  const { r, tipo } = accion
+function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
+  const { r, tipo, nuevo } = accion
   const esRealizado = tipo === 'realizado'
-  const titulo = esRealizado ? '✓ Se realizó' : tipo === 'aplazado' ? '⏳ Se aplazó' : '✕ No se realizó'
+  const titulo = nuevo ? '✓ Registrar mantenimiento hecho' : esRealizado ? '✓ Se realizó' : tipo === 'aplazado' ? '⏳ Se aplazó' : '✕ No se realizó'
+  // Para un registro nuevo (no programado): se elige vehículo, tipo y fecha aquí.
+  const [nv, setNv] = useState({ placa: '', vehiculo_id: '', tipo: r.tipo || 'Preventivo', fecha: r.fecha_programada || fechaLocalISO() })
+  const tipoActual = nuevo ? nv.tipo : r.tipo
   const [preg, setPreg] = useState([])
   const [resp, setResp] = useState(r.respuestas && typeof r.respuestas === 'object' ? r.respuestas : {})
   const [motivo, setMotivo] = useState(r.motivo || '')
@@ -299,7 +304,7 @@ function ModalResultado({ empresa, accion, onClose, onSaved }) {
 
   useEffect(() => { if (esRealizado) getMantPreguntas(empresa?.id).then(setPreg).catch(() => setPreg([...MANT_PREGUNTAS_DEFAULT])) }, [])
 
-  const visibles = preg.filter((q) => !q.when || (q.when === 'P' && r.tipo === 'Preventivo') || (q.when === 'C' && r.tipo === 'Correctivo'))
+  const visibles = preg.filter((q) => !q.when || (q.when === 'P' && tipoActual === 'Preventivo') || (q.when === 'C' && tipoActual === 'Correctivo'))
   const setRe = (id, v) => setResp((o) => ({ ...o, [id]: v }))
   const toggleMulti = (id, op) => setResp((o) => { const a = Array.isArray(o[id]) ? o[id] : []; return { ...o, [id]: a.includes(op) ? a.filter((x) => x !== op) : [...a, op] } })
 
@@ -326,12 +331,14 @@ function ModalResultado({ empresa, accion, onClose, onSaved }) {
   async function confirmar() {
     setErr('')
     if (esRealizado) {
+      if (nuevo && !nv.placa) { setErr('Elige el vehículo (placa).'); return }
       for (const q of visibles) {
         if (q.opt) continue
         const v = resp[q.id]
         if (v == null || v === '' || (Array.isArray(v) && !v.length)) { setErr('Responde: ' + q.t); return }
       }
-      return guardarCaso({ resultado: 'realizado', estado_caso: 'cerrado', fecha_ejecucion: fechaLocalISO(), respuestas: resp, evidencias: evid })
+      const extra = nuevo ? { placa: nv.placa, vehiculo_id: nv.vehiculo_id, tipo: nv.tipo, fecha_programada: nv.fecha, descripcion: r.descripcion || 'Mantenimiento registrado desde la app' } : {}
+      return guardarCaso({ ...extra, resultado: 'realizado', estado_caso: 'cerrado', fecha_ejecucion: fechaLocalISO(), respuestas: resp, evidencias: evid })
     }
     if (!motivo.trim()) { setErr('Escribe el motivo.'); return }
     if (reprog === null) { setErr('Indica si desea realizarla otro día.'); return }
@@ -344,10 +351,26 @@ function ModalResultado({ empresa, accion, onClose, onSaved }) {
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
       <div className="card max-h-[90vh] w-full overflow-y-auto rounded-t-3xl p-5 sm:max-w-md sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-lg font-extrabold text-ink">{titulo}</h2>
-        <p className="mt-0.5 text-sm text-ink-soft">{r.placa} · {r.tipo}{r.descripcion ? ` · ${r.descripcion}` : ''}</p>
+        {!nuevo && <p className="mt-0.5 text-sm text-ink-soft">{r.placa} · {r.tipo}{r.descripcion ? ` · ${r.descripcion}` : ''}</p>}
 
         {esRealizado ? (
           <div className="mt-4 flex flex-col gap-4">
+            {nuevo && (
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-cloud-line p-3 sm:grid-cols-3">
+                <div className="sm:col-span-3"><label className="label">Vehículo (placa)</label>
+                  <select className="input mt-1" value={nv.placa} onChange={(e) => { const v = vehiculos.find((x) => (x.placa || '') === e.target.value); setNv((o) => ({ ...o, placa: e.target.value, vehiculo_id: v?.id || '' })) }}>
+                    <option value="">Selecciona…</option>
+                    {vehiculos.map((v) => <option key={v.id} value={v.placa}>{v.placa}{v.numero_interno ? ` · Móvil ${v.numero_interno}` : ''}</option>)}
+                  </select>
+                </div>
+                <div className="sm:col-span-2"><label className="label">Tipo</label>
+                  <select className="input mt-1" value={nv.tipo} onChange={(e) => setNv((o) => ({ ...o, tipo: e.target.value }))}>{TIPOS.map((t) => <option key={t}>{t}</option>)}</select>
+                </div>
+                <div><label className="label">Fecha</label>
+                  <input type="date" className="input mt-1" value={nv.fecha} onChange={(e) => setNv((o) => ({ ...o, fecha: e.target.value }))} />
+                </div>
+              </div>
+            )}
             {visibles.map((q) => (
               <div key={q.id}>
                 <label className="label">{q.t}{q.opt ? ' (opcional)' : ''}</label>
