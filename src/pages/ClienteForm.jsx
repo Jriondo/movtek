@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getCliente, saveCliente, contarFuecCliente } from '../lib/db'
+import { getCliente, saveCliente, contarFuecCliente, listVehiculos } from '../lib/db'
 import { TIPOS_CONTRATO } from '../lib/tiposContrato'
 import { useEmpresa } from '../context/EmpresaContext'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
@@ -11,6 +11,8 @@ const VACIO = {
   contrato_maestro_nro: '', contrato_hijo_nro: '', asignar_objeto: false, objeto_contrato: '',
   doc_responsable: '', nombre_responsable: '', telefono_responsable: '',
   tipo_direccion: 'catastral', direccion: '',
+  // Vehículos asociados: 'todos' (todo el parque) o 'seleccion' (solo los marcados).
+  vehiculos_scope: 'todos', vehiculos_ids: [],
   // Campos auxiliares para construir la dirección (no se guardan):
   via_tipo: 'Calle', via_num: '', placa1: '', placa2: '', complemento: '',
 }
@@ -34,15 +36,30 @@ export default function ClienteForm() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [fuecCount, setFuecCount] = useState(0)
+  const [vehiculos, setVehiculos] = useState([])
   const editando = Boolean(id)
 
   useEffect(() => {
     if (!id) return
-    getCliente(id).then((c) => { if (c) setForm({ ...VACIO, ...c }) })
+    getCliente(id).then((c) => {
+      if (c) setForm({ ...VACIO, ...c, vehiculos_ids: Array.isArray(c.vehiculos_ids) ? c.vehiculos_ids : [], vehiculos_scope: c.vehiculos_scope || 'todos' })
+    })
     contarFuecCliente(id).then(setFuecCount).catch(() => setFuecCount(0))
   }, [id])
 
+  // Lista de vehículos de la empresa (para asociarlos al cliente maestro).
+  useEffect(() => {
+    listVehiculos({ empresaId: empresa?.id }).then((vs) => setVehiculos(vs.filter((v) => v.estado !== 'inactivo'))).catch(() => {})
+  }, [empresa?.id])
+
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
+
+  // Marca/desmarca un vehículo en la lista de asociados.
+  const toggleVehiculo = (vid) => setForm((f) => {
+    const ids = new Set((f.vehiculos_ids || []).map(String))
+    if (ids.has(String(vid))) ids.delete(String(vid)); else ids.add(String(vid))
+    return { ...f, vehiculos_ids: [...ids] }
+  })
 
   // Al elegir un tipo de contrato, coloca su objeto automáticamente.
   function aplicarTipoContrato(label) {
@@ -64,6 +81,9 @@ export default function ClienteForm() {
     try {
       const payload = { ...form }
       if (!payload.id && empresa?.id) payload.empresa_id = empresa.id
+      // Vehículos asociados: si es "todo el parque", no se guarda lista individual.
+      if (payload.vehiculos_scope === 'todos') payload.vehiculos_ids = []
+      else payload.vehiculos_ids = Array.isArray(payload.vehiculos_ids) ? payload.vehiculos_ids : []
       if (payload.tipo_direccion === 'catastral' &&
           (payload.via_num || payload.placa1 || payload.placa2 || payload.complemento)) {
         payload.direccion = componerDireccion(payload)
@@ -164,6 +184,39 @@ export default function ClienteForm() {
               <label className="label">Objeto del contrato</label>
               <textarea className="input mt-1 h-28" value={form.objeto_contrato} onChange={(e) => set('objeto_contrato', e.target.value)} placeholder="Se completa solo al elegir el tipo de contrato; puedes modificarlo." />
               <p className="mt-1 text-xs text-ink-soft">Se completa automáticamente al elegir el tipo de contrato. Puedes editarlo libremente.</p>
+            </div>
+
+            {/* ---------- VEHÍCULOS ASOCIADOS ---------- */}
+            <div className="sm:col-span-2 border-t border-cloud-line pt-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-bold text-ink">🚍 Vehículos asociados</p>
+                  <p className="text-xs text-ink-soft">A qué vehículos presta servicio este cliente: todo el parque o solo algunos.</p>
+                </div>
+                <select className="input ml-auto w-auto" value={form.vehiculos_scope} onChange={(e) => set('vehiculos_scope', e.target.value)}>
+                  <option value="todos">Todo el parque automotor</option>
+                  <option value="seleccion">Solo vehículos seleccionados</option>
+                </select>
+              </div>
+              {form.vehiculos_scope === 'seleccion' && (
+                <div className="mt-3">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-faint">
+                    Vehículos asociados {form.vehiculos_ids?.length ? `(${form.vehiculos_ids.length})` : ''}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {vehiculos.map((v) => {
+                      const on = (form.vehiculos_ids || []).map(String).includes(String(v.id))
+                      return (
+                        <label key={v.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? 'border-brand-400 bg-brand-50 text-brand-600' : 'border-cloud-line text-ink-soft'}`}>
+                          <input type="checkbox" checked={on} onChange={() => toggleVehiculo(v.id)} />
+                          {v.placa}
+                        </label>
+                      )
+                    })}
+                    {vehiculos.length === 0 && <span className="text-sm text-ink-faint">No hay vehículos registrados.</span>}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

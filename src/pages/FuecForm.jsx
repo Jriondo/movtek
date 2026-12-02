@@ -127,16 +127,17 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     return lista
   }, [vehiculos, esPropietario, propietarioId, form.vehiculo_id])
 
-  // Solo los conductores asignados a la placa elegida (si tiene asignados); si no, los activos.
+  // Conductores disponibles. El PROPIETARIO solo puede usar los asignados a la placa elegida.
+  // El admin / admin de empresa / operativo pueden elegir CUALQUIER conductor activo.
   const conductoresDisponibles = useMemo(() => {
     const activos = conductores.filter((c) => c.estado_habilitacion !== 'inactivo')
     const asignados = vehiculo?.conductores_asignados || []
-    if (asignados.length) {
+    if (esPropietario && asignados.length) {
       const ids = new Set(asignados.map((a) => String(a.id)))
       return activos.filter((c) => ids.has(String(c.id)))
     }
     return activos
-  }, [conductores, vehiculo])
+  }, [conductores, vehiculo, esPropietario])
 
   // Validación de documentos (vencidos / por vencer / convenio).
   const validacion = useMemo(

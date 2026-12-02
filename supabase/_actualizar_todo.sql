@@ -9,6 +9,11 @@
 alter table usuarios add column if not exists username text;
 alter table usuarios add column if not exists telefono text;
 
+-- ---------- Clientes maestros: vehículos asociados ----------
+-- 'todos' = todo el parque automotor; 'seleccion' = solo los ids en vehiculos_ids.
+alter table clientes_maestros add column if not exists vehiculos_scope text default 'todos';
+alter table clientes_maestros add column if not exists vehiculos_ids jsonb default '[]'::jsonb;
+
 create or replace function email_por_identificador(p_identificador text)
 returns text language plpgsql security definer set search_path = public as $$
 declare v_id text := trim(p_identificador); v_email text;
