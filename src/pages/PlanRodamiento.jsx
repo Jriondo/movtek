@@ -249,10 +249,13 @@ export default function PlanRodamiento() {
                               : <span className="text-ink-faint">—</span>}
                         </td>
                         <td className="whitespace-nowrap px-2 py-1.5 text-right">
-                          {puedeEditar ? <>
-                            <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>
-                            <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500">✕</button>
-                          </> : <span className="text-ink-faint">—</span>}
+                          {!puedeEditar ? <span className="text-ink-faint">—</span>
+                            : (s.estado !== 'cancelado' && s.hora_final)
+                              ? <span className="text-ink-faint" title="Un servicio realizado no se puede editar">🔒 Realizado</span>
+                              : <>
+                                  <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>
+                                  <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500">✕</button>
+                                </>}
                         </td>
                       </tr>
                     ))}
@@ -305,12 +308,14 @@ function TarjetaServicio({ s, puedeEditar, onEdit, onDelete }) {
         {!cancelada && s.novedad && <span className="text-amber-600"> · {s.novedad}</span>}
       </div>
 
-      {puedeEditar && (
-        <div className="mt-3 flex gap-2">
-          <button onClick={onEdit} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">✎ Editar</button>
-          <button onClick={onDelete} className="flex-1 rounded-xl border border-coral-400 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>
-        </div>
-      )}
+      {puedeEditar && (realizada
+        ? <p className="mt-3 text-xs font-semibold text-ink-faint">🔒 Servicio realizado — no editable.</p>
+        : (
+          <div className="mt-3 flex gap-2">
+            <button onClick={onEdit} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">✎ Editar</button>
+            <button onClick={onDelete} className="flex-1 rounded-xl border border-coral-400 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>
+          </div>
+        ))}
     </div>
   )
 }
