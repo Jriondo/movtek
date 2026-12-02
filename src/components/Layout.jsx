@@ -30,7 +30,7 @@ const nav = [
   { to: '/permisos', label: 'Permisos por rol', icon: 'usuarios', roles: ['admin'] },
   { to: '/almacenamiento', label: 'Almacenamiento', icon: 'almacenamiento', roles: ['admin'] },
   { to: '/historial', label: 'Historial', icon: 'libro', roles: ['admin'] },
-  { label: 'Reportes', icon: 'reportes', soon: true, roles: ['admin', 'operativo'] },
+  { to: '/reportes', label: 'Reportes', icon: 'reportes', roles: ['admin', 'admin_empresa', 'operativo'] },
 ]
 
 const ROLES_UI = [

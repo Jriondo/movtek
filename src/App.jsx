@@ -50,6 +50,7 @@ const FuecImprimir = lazyR(() => import('./pages/FuecImprimir'))
 const VerificarFuec = lazyR(() => import('./pages/VerificarFuec'))
 const Usuarios = lazyR(() => import('./pages/Usuarios'))
 const Permisos = lazyR(() => import('./pages/Permisos'))
+const Reportes = lazyR(() => import('./pages/Reportes'))
 const Empresas = lazyR(() => import('./pages/Empresas'))
 const Historial = lazyR(() => import('./pages/Historial'))
 const NuevaPassword = lazyR(() => import('./pages/NuevaPassword'))
@@ -144,6 +145,7 @@ export default function App() {
         <Route path="cobros" element={<Cobros />} />
         <Route path="usuarios" element={<Usuarios />} />
         <Route path="permisos" element={<Permisos />} />
+        <Route path="reportes" element={<Reportes />} />
         <Route path="almacenamiento" element={<Almacenamiento />} />
         <Route path="empresas" element={<Empresas />} />
         <Route path="historial" element={<Historial />} />

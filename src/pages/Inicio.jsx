@@ -20,6 +20,7 @@ const MODULOS = [
   { label: 'Cobros', icon: 'fuec', to: '/cobros', desc: 'Cuotas mensuales por vehículo', roles: ['admin', 'propietario'] },
   { label: 'Empresas', icon: 'empresa', to: '/empresas', desc: 'Plataforma de cada empresa', roles: ['admin'] },
   { label: 'Usuarios', icon: 'usuarios', to: '/usuarios', desc: 'Accesos y roles', roles: ['admin'] },
+  { label: 'Reportes', icon: 'reportes', to: '/reportes', desc: 'Vencimientos del mes', roles: ['admin', 'admin_empresa', 'operativo'] },
   { label: 'Almacenamiento', icon: 'almacenamiento', to: '/almacenamiento', desc: 'Espacio y optimización', roles: ['admin'] },
 ]
 
