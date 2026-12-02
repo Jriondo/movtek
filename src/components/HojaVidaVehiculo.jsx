@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TIPOS_DOC_VEHICULO, docTipoLabel, listDocsVehiculo, listDocsPendientes, crearDocVehiculo, aprobarDocVehiculo, rechazarDocVehiculo, fechaLocalISO } from '../lib/db'
 import { subirDocumentoVehiculo } from '../lib/storage'
+import { descargarHojaVidaPdf } from '../lib/hojaVidaPdf'
 
 const leerDataUrl = (file) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file) })
 const fmt = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : ''
@@ -14,9 +15,17 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, re
   const [tipo, setTipo] = useState('soat')
   const [vence, setVence] = useState('')
   const [subiendo, setSubiendo] = useState(false)
+  const [generando, setGenerando] = useState(false)
   const [msg, setMsg] = useState('')
 
   const def = TIPOS_DOC_VEHICULO.find((t) => t.tipo === tipo) || {}
+
+  async function descargar() {
+    setGenerando(true); setMsg('')
+    try { await descargarHojaVidaPdf(empresa, vehiculo, docs) }
+    catch (e) { setMsg('No se pudo generar el PDF: ' + (e?.message || '')) }
+    setGenerando(false)
+  }
 
   async function cargar() {
     setCargando(true)
@@ -57,7 +66,10 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, re
             <h2 className="font-display text-lg font-extrabold text-ink">🚗 Hoja de vida — {vehiculo.placa}</h2>
             <p className="text-xs text-ink-soft">{[vehiculo.marca, vehiculo.linea, vehiculo.modelo].filter(Boolean).join(' ')}</p>
           </div>
-          {foto && <a href={foto.archivo_url} target="_blank" rel="noreferrer"><img src={foto.archivo_url} alt="Vehículo" className="h-16 w-24 rounded-lg object-cover" /></a>}
+          <div className="flex flex-none flex-col items-end gap-2">
+            {foto && <a href={foto.archivo_url} target="_blank" rel="noreferrer"><img src={foto.archivo_url} alt="Vehículo" className="h-16 w-24 rounded-lg object-cover" /></a>}
+            <button onClick={descargar} disabled={generando} className="btn-primary !px-3 !py-1.5 text-xs">{generando ? 'Generando…' : '📥 Descargar PDF'}</button>
+          </div>
         </div>
 
         {/* Documentos vigentes */}
@@ -106,20 +118,30 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, re
 
         {/* Historial / bitácora */}
         <p className="mt-5 text-xs font-bold uppercase tracking-wide text-ink-faint">Historial del vehículo</p>
-        {cargando ? <p className="mt-2 text-sm text-ink-faint">Cargando…</p> : (
-          <div className="mt-2 flex flex-col gap-2">
-            {docs.map((d) => (
-              <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-cloud-line px-3 py-2 text-sm">
-                <span className="font-bold text-ink">{docTipoLabel(d.tipo)}</span>
-                <span className={`pill ${estadoPill(d.estado)}`}>{estadoTxt(d.estado)}</span>
-                {d.vigente && d.estado === 'aprobado' && <span className="pill bg-brand-50 text-brand-600">Vigente</span>}
-                {d.vence && <span className="text-xs text-ink-soft">Vence {fmt(d.vence)}</span>}
-                <a href={d.archivo_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-brand-600">Ver</a>
-                <span className="ml-auto text-xs text-ink-faint">{d.subido_por || '—'} · {fmt(d.created_at)}</span>
-                {d.estado === 'rechazado' && d.motivo_rechazo && <p className="w-full text-xs text-coral-500">Motivo: {d.motivo_rechazo}</p>}
-              </div>
-            ))}
-            {docs.length === 0 && <p className="text-sm text-ink-soft">Aún no hay documentos cargados.</p>}
+        {cargando ? <p className="mt-2 text-sm text-ink-faint">Cargando…</p> : docs.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-soft">Aún no hay documentos cargados.</p>
+        ) : (
+          <div className="mt-2 flex flex-col gap-3">
+            {TIPOS_DOC_VEHICULO.filter((t) => docs.some((d) => d.tipo === t.tipo)).map((t) => {
+              const lista = docs.filter((d) => d.tipo === t.tipo).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+              return (
+                <div key={t.tipo} className="rounded-xl border border-cloud-line">
+                  <p className="border-b border-cloud-line px-3 py-2 text-sm font-bold text-ink">{t.label} <span className="text-xs font-normal text-ink-faint">({lista.length})</span></p>
+                  <div className="divide-y divide-cloud-line">
+                    {lista.map((d) => (
+                      <div key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                        <span className={`pill ${estadoPill(d.estado)}`}>{estadoTxt(d.estado)}</span>
+                        {d.vigente && d.estado === 'aprobado' && <span className="pill bg-brand-50 text-brand-600">Vigente</span>}
+                        {d.vence && <span className="text-xs text-ink-soft">Vence {fmt(d.vence)}</span>}
+                        <a href={d.archivo_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-brand-600">{d.formato === 'img' ? '🖼️ Ver' : '📄 Ver'}</a>
+                        <span className="ml-auto text-xs text-ink-faint">{d.subido_por || '—'} · {fmt(d.created_at)}</span>
+                        {d.estado === 'rechazado' && d.motivo_rechazo && <p className="w-full text-xs text-coral-500">Motivo: {d.motivo_rechazo}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
 
