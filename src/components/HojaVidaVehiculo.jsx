@@ -82,7 +82,7 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
               <div key={t.tipo} className="flex items-center justify-between gap-2 rounded-xl border border-cloud-line p-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-ink">{t.label}</p>
-                  {d ? <p className="text-xs text-ink-soft">{d.vence ? `Vence ${fmt(d.vence)}` : 'Al día'}</p> : <p className="text-xs text-coral-500">Falta</p>}
+                  {d ? <p className="text-xs text-mint-600">✓ Cargado</p> : <p className="text-xs text-coral-500">Falta</p>}
                 </div>
                 {d
                   ? <a href={d.archivo_url} target="_blank" rel="noreferrer" className="flex-none rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-600">{d.formato === 'img' ? '🖼️ Ver' : '📄 Ver'}</a>
@@ -130,7 +130,6 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
                       <div key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                         <span className={`pill ${estadoPill(d.estado)}`}>{estadoTxt(d.estado)}</span>
                         {d.vigente && d.estado === 'aprobado' && <span className="pill bg-brand-50 text-brand-600">Vigente</span>}
-                        {d.vence && <span className="text-xs text-ink-soft">Vence {fmt(d.vence)}</span>}
                         <a href={d.archivo_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-brand-600">{d.formato === 'img' ? '🖼️ Ver' : '📄 Ver'}</a>
                         {esAdmin && <button onClick={() => borrarDoc(d)} title="Eliminar documento (solo superadministrador)" className="text-xs font-bold text-coral-500">🗑️</button>}
                         <span className="ml-auto text-xs text-ink-faint">{d.subido_por || '—'} · {fmt(d.created_at)}</span>
@@ -190,7 +189,7 @@ export function DocsPendientes({ empresa, revisor, onCambio }) {
           <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-cloud-line p-3">
             <div className="min-w-0">
               <p className="text-sm font-bold text-ink">{d.placa} · {docTipoLabel(d.tipo)}</p>
-              <p className="text-xs text-ink-soft">{d.subido_por || '—'}{d.vence ? ` · vence ${fmt(d.vence)}` : ''} · {fmt(d.created_at)}</p>
+              <p className="text-xs text-ink-soft">{d.subido_por || '—'} · {fmt(d.created_at)}</p>
             </div>
             <a href={d.archivo_url} target="_blank" rel="noreferrer" className="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-600">{d.formato === 'img' ? '🖼️ Ver' : '📄 Ver'}</a>
             <div className="ml-auto flex gap-2">

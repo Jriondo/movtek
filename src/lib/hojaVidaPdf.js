@@ -84,14 +84,12 @@ export async function descargarHojaVidaPdf(empresa, vehiculo, docs) {
   docs.filter((d) => d.vigente && d.estado === 'aprobado').forEach((d) => { vigentes[d.tipo] = d })
   // Cabecera de la mini-tabla
   page.drawText('NOMBRE DEL DOCUMENTO', { x: M, y, size: 8, font: bold, color: gris })
-  page.drawText('SÍ', { x: W - M - 120, y, size: 8, font: bold, color: gris })
-  page.drawText('VENCE', { x: W - M - 90, y, size: 8, font: bold, color: gris })
+  page.drawText('SÍ / NO', { x: W - M - 60, y, size: 8, font: bold, color: gris })
   y -= 4; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, color: linea, thickness: 0.5 }); y -= 14
   TIPOS_DOC_VEHICULO.forEach((t) => {
     const d = vigentes[t.tipo]
     page.drawText(t.label, { x: M, y, size: 10, font, color: rgb(0.1, 0.12, 0.16) })
-    page.drawText(d ? 'SÍ' : 'NO', { x: W - M - 118, y, size: 10, font: bold, color: d ? rgb(0.09, 0.64, 0.29) : rgb(0.86, 0.15, 0.15) })
-    page.drawText(d && d.vence ? fmt(d.vence) : '—', { x: W - M - 90, y, size: 9, font, color: gris })
+    page.drawText(d ? 'SÍ' : 'NO', { x: W - M - 50, y, size: 10, font: bold, color: d ? rgb(0.09, 0.64, 0.29) : rgb(0.86, 0.15, 0.15) })
     y -= 8; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, color: linea, thickness: 0.4 }); y -= 14
   })
 

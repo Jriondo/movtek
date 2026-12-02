@@ -94,7 +94,7 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
                 {d.estado === 'rechazado' && (
                   <p className="mt-1 text-xs text-coral-500">Rechazado: {d.motivo_rechazo || 'sin motivo'}. Debes subir uno nuevo.</p>
                 )}
-                {d.estado === 'aprobado' && d.vence && <p className="mt-1 text-xs text-mint-600">Vigente · vence {fmt(d.vence)}</p>}
+                {d.estado === 'aprobado' && <p className="mt-1 text-xs text-mint-600">Vigente</p>}
               </div>
             )
           })}
