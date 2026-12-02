@@ -6,6 +6,7 @@ import {
   tiempoRecorrido, DESCRIPCIONES_ROD, notificarRutaNueva, propietarioTieneVehiculo,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
+import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -125,7 +126,7 @@ export default function PlanRodamiento() {
             </button>
           )}
           {tab === 'crono' && <>
-            <button onClick={exportarExcel} className="btn-ghost">⬇️ Excel</button>
+            <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
             {puedeEditar && <button onClick={() => setModalServ({})} className="btn-primary">+ Servicio</button>}
           </>}
           {tab === 'rutas' && puedeEditar && <button onClick={() => setModalRuta({})} className="btn-primary">+ Ruta</button>}

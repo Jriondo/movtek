@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { listPreoperacionales, listVehiculos, fechaLocalISO, slugify, getPropietario, nombrePropietario, propietarioTieneVehiculo, deletePreoperacional } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
+import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import { normalizarPreguntas, LEYENDA, TIPO, SALUD, saludEnRiesgo } from '../lib/preoperacional'
@@ -238,7 +239,7 @@ export default function Preoperacionales() {
         <h1 className="font-display text-2xl font-extrabold text-ink">📋 Preoperacionales</h1>
         <div className="flex flex-wrap gap-2">
           {!esPropietario && <button onClick={() => navigate('/preoperacionales/preguntas')} className="btn-ghost">⚙️ Preguntas</button>}
-          <button onClick={exportarExcel} className="btn-ghost">⬇️ Excel</button>
+          <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
           <button onClick={descargarZip} disabled={zip.busy} className="btn-ghost" title="Un PDF por placa del periodo, en un ZIP">
             {zip.busy ? `⏳ ZIP ${zip.hecho}/${zip.total}…` : '🗜️ ZIP (PDF x placa)'}
           </button>

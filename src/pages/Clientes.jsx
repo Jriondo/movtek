@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { listClientes, exportClientesCsv, nombreMostrar, asegurarContratoGrupo } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
+import BotonExcel from '../components/BotonExcel'
 
 // Consulta de clientes maestros: búsqueda, lista, nuevo y descargar a Excel.
 export default function Clientes() {
@@ -59,7 +60,7 @@ export default function Clientes() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/clientes/nuevo')}>+ Nuevo</button>
-          <button type="button" className="btn-ghost" onClick={() => exportClientesCsv(rows, empresa)} disabled={!rows.length}>⭳ Descargar a Excel</button>
+          <BotonExcel onClick={() => exportClientesCsv(rows, empresa)} disabled={!rows.length} />
         </div>
       </form>
 

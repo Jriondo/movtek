@@ -3,6 +3,7 @@ import { listHistorial, listEmpresas } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
+import BotonExcel from '../components/BotonExcel'
 
 // Rango de fechas según el período elegido.
 function rango(periodo) {
@@ -80,7 +81,7 @@ export default function Historial() {
             </button>
           ))}
         </div>
-        <button className="btn-primary" onClick={exportar} disabled={!rows.length}>⭳ Descargar a Excel</button>
+        <BotonExcel onClick={exportar} disabled={!rows.length} className="btn-primary" />
       </div>
 
       {/* Tabla */}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
+import BotonExcel from '../components/BotonExcel'
 
 // Módulo 4.2 — Consulta de conductores (empleados).
 export default function Conductores() {
@@ -73,7 +74,7 @@ export default function Conductores() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Consultar</button>
           {!esPropietario && <button type="button" className="btn-accent" onClick={() => navigate('/conductores/nuevo')}>+ Nuevo</button>}
-          <button type="button" className="btn-ghost" onClick={() => exportConductoresCsv(rows, empresa)} disabled={!rows.length}>⭳ Descargar a Excel</button>
+          <BotonExcel onClick={() => exportConductoresCsv(rows, empresa)} disabled={!rows.length} />
         </div>
       </form>
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
 import Logo from './Logo'
@@ -41,6 +41,9 @@ export default function Layout() {
   const { user, logout, demo, rol, rolReal, verComo, setVerComo, nombreUsuario, usernameUsuario, actualizarPassword } = useAuth()
   const { empresa } = useEmpresa()
   const [modalPass, setModalPass] = useState(false)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const enInicio = pathname === '/' || pathname === ''
   const email = user?.email || 'socio@movtek.app'
   // Mostrar el nombre; si no hay, el nombre de usuario; si no, el correo.
   const mostrar = nombreUsuario || usernameUsuario || email
@@ -58,6 +61,12 @@ export default function Layout() {
     <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
       {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
       <header className="col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
+        {!enInicio && (
+          <button onClick={() => navigate(-1)} title="Atrás" aria-label="Atrás"
+            className="-ml-1 grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-ink-soft hover:text-ink">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+          </button>
+        )}
         <Logo />
         <SelectorEmpresaUsuario compact className="ml-2" />
         <div className="ml-auto flex items-center gap-2">

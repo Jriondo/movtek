@@ -4,6 +4,7 @@ import { listFuec, exportFuecCsv, itinerarioTexto, ocasionalTexto, getFuec, veri
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import FechaInput from '../components/FechaInput'
+import BotonExcel from '../components/BotonExcel'
 
 // Rango de fechas según el periodo elegido.
 function rango(periodo) {
@@ -89,7 +90,7 @@ export default function Fuec() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/fuec/nuevo')}>+ Nuevo</button>
-          <button type="button" className="btn-ghost" onClick={() => exportFuecCsv(rows)} disabled={!rows.length}>⭳ Descargar</button>
+          <BotonExcel onClick={() => exportFuecCsv(rows)} disabled={!rows.length}>Descargar</BotonExcel>
           {(f.desde || f.hasta) && (
             <button type="button" className="btn-ghost" onClick={() => { const n = { ...f, desde: '', hasta: '' }; setF(n); cargar(n) }}>Limpiar fechas</button>
           )}

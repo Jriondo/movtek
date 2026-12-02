@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { listPropietarios, exportPropietariosCsv, nombrePropietario, deletePropietario, registrarCambio } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
+import BotonExcel from '../components/BotonExcel'
 
 // Módulo 4.3 — Consulta de propietarios.
 export default function Propietarios() {
@@ -63,7 +64,7 @@ export default function Propietarios() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Consultar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/propietarios/nuevo')}>+ Nuevo</button>
-          <button type="button" className="btn-ghost" onClick={() => exportPropietariosCsv(rows, empresa)} disabled={!rows.length}>⭳ Descargar a Excel</button>
+          <BotonExcel onClick={() => exportPropietariosCsv(rows, empresa)} disabled={!rows.length} />
         </div>
       </form>
 
