@@ -5,6 +5,7 @@ import { useEmpresa } from '../context/EmpresaContext'
 import Logo from './Logo'
 import Icon from './Icon'
 import ModalCambiarPass from './ModalCambiarPass'
+import { esConfigurable, moduloHabilitado } from '../lib/modulos'
 import SelectorEmpresaUsuario from './SelectorEmpresaUsuario'
 import SelectorTema from './SelectorTema'
 import AvisoActualizacion from './AvisoActualizacion'
@@ -26,6 +27,7 @@ const nav = [
   { to: '/cobros', label: 'Cobros', icon: 'fuec', roles: ['admin', 'propietario'] },
   { to: '/empresas', label: 'Empresas', icon: 'empresa', roles: ['admin'] },
   { to: '/usuarios', label: 'Usuarios', icon: 'usuarios', roles: ['admin'] },
+  { to: '/permisos', label: 'Permisos por rol', icon: 'usuarios', roles: ['admin'] },
   { to: '/almacenamiento', label: 'Almacenamiento', icon: 'almacenamiento', roles: ['admin'] },
   { to: '/historial', label: 'Historial', icon: 'libro', roles: ['admin'] },
   { label: 'Reportes', icon: 'reportes', soon: true, roles: ['admin', 'operativo'] },
@@ -52,10 +54,13 @@ export default function Layout() {
   // El Administrador de empresa ve todo lo que ve el admin, salvo lo del sistema Movtek.
   const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/mantenimiento']
   const navVisible = nav.filter((item) => {
-    if (!item.roles) return true
-    if (item.roles.includes(rol)) return true
-    if (rol === 'admin_empresa' && item.roles.includes('admin') && !SISTEMA_SOLO.includes(item.to)) return true
-    return false
+    const def = !item.roles ? true
+      : item.roles.includes(rol) ? true
+        : (rol === 'admin_empresa' && item.roles.includes('admin') && !SISTEMA_SOLO.includes(item.to)) ? true
+          : false
+    // Permisos por empresa: SOLO para módulos configurables y roles distintos de superadmin.
+    if (rol !== 'admin' && esConfigurable(item.to)) return moduloHabilitado(empresa, rol, item.to)
+    return def
   })
 
   return (

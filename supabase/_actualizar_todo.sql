@@ -14,6 +14,10 @@ alter table usuarios add column if not exists telefono text;
 alter table clientes_maestros add column if not exists vehiculos_scope text default 'todos';
 alter table clientes_maestros add column if not exists vehiculos_ids jsonb default '[]'::jsonb;
 
+-- ---------- Permisos de módulos por rol, POR EMPRESA ----------
+-- { "propietario": ["/fuec","/vehiculos"], "operativo": [...], ... }
+alter table empresas add column if not exists modulos_rol jsonb default '{}'::jsonb;
+
 -- ---------- Clientes maestros: contrato con vigencia ----------
 -- 'si' => tiene fechas; sirve para avisar en el FUEC cuando falte un mes para vencer.
 alter table clientes_maestros add column if not exists tiene_contrato text default 'no';

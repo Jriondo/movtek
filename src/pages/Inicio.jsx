@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
 import { listCobros, listVehiculos, cobroVencido, propietarioTieneVehiculo, autoGenerarCobrosSiToca } from '../lib/db'
+import { esConfigurable, moduloHabilitado } from '../lib/modulos'
 import Icon from '../components/Icon'
 
 const MODULOS = [
@@ -44,9 +45,12 @@ export default function Inicio() {
   const totalVencido = useMemo(() => vencidos.reduce((s, c) => s + (Number(c.monto) || 0), 0), [vencidos])
   // El Administrador de empresa ve los módulos de nivel admin, salvo los del sistema (Movtek).
   const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/mantenimiento']
-  const modulos = MODULOS.filter((m) =>
-    m.roles.includes(rol) ||
-    (rol === 'admin_empresa' && m.roles.includes('admin') && !SISTEMA_SOLO.includes(m.to))
+  const modulos = MODULOS.filter((m) => {
+    const def = m.roles.includes(rol) ||
+      (rol === 'admin_empresa' && m.roles.includes('admin') && !SISTEMA_SOLO.includes(m.to))
+    if (rol !== 'admin' && esConfigurable(m.to)) return moduloHabilitado(empresa, rol, m.to)
+    return def
+  }
   )
   const nombreEmp = empresa?.nombre || 'Movtek'
 
