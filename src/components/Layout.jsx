@@ -5,6 +5,7 @@ import { useEmpresa } from '../context/EmpresaContext'
 import Logo from './Logo'
 import Icon from './Icon'
 import ModalCambiarPass from './ModalCambiarPass'
+import SelectorEmpresaUsuario from './SelectorEmpresaUsuario'
 import AvisoActualizacion from './AvisoActualizacion'
 import AlertaAlmacenamiento from './AlertaAlmacenamiento'
 
@@ -58,6 +59,7 @@ export default function Layout() {
       {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
       <header className="col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
         <Logo />
+        <SelectorEmpresaUsuario compact className="ml-2" />
         <div className="ml-auto flex items-center gap-2">
           <button onClick={() => setModalPass(true)} title="Cambiar contraseña" aria-label="Cambiar contraseña"
             className="grid h-9 w-9 place-items-center rounded-xl bg-cloud text-base text-ink-soft hover:text-ink">🔑</button>
@@ -77,6 +79,9 @@ export default function Layout() {
             <p className="truncate text-sm font-extrabold text-ink">{empresa.nombre}</p>
           </div>
         )}
+
+        {/* Selector para usuarios que pertenecen a varias empresas (cambiar sin cerrar sesión). */}
+        {rolReal !== 'admin' && <SelectorEmpresaUsuario className="mt-3" />}
 
         <nav className="mt-4 flex flex-col gap-1">
           {navVisible.map((item) =>

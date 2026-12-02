@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseAux, isSupabaseConfigured } from '../lib/supabase'
-import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado, getEmpresaPorSlug } from '../lib/db'
+import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado, getEmpresaPorSlug, empresasDeUsuario } from '../lib/db'
 import { SLUG_URL } from '../lib/baseUrl'
 
 // Para que el correo salga con la marca de la empresa DESDE DONDE se pidió (clave en multi-empresa).
@@ -18,6 +18,7 @@ export function AuthProvider({ children }) {
   const [rolReal, setRolReal] = useState('admin')       // rol según su usuario registrado
   const [propietarioId, setPropietarioId] = useState(null)
   const [empresaIdUsuario, setEmpresaIdUsuario] = useState(null) // empresa a la que pertenece el usuario
+  const [empresasUsuario, setEmpresasUsuario] = useState([]) // todas las empresas donde tiene ficha activa (multi-empresa)
   const [conductorId, setConductorId] = useState(null)   // ficha de conductor (para la app de preoperacional)
   const [sinAcceso, setSinAcceso] = useState(false)     // true si su cuenta no tiene ficha activa
   const [nombreUsuario, setNombreUsuario] = useState('') // nombre para mostrar
@@ -30,12 +31,14 @@ export function AuthProvider({ children }) {
   const ROL_DEFECTO = isSupabaseConfigured ? 'propietario' : 'admin'
 
   async function cargarRol(u) {
-    if (!u?.email) { setRolReal(ROL_DEFECTO); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null); setSinAcceso(false); setNombreUsuario(''); setUsernameUsuario(''); return }
+    if (!u?.email) { setRolReal(ROL_DEFECTO); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setNombreUsuario(''); setUsernameUsuario(''); return }
     try {
       // Si inició sesión en /e/<empresa>, preferimos su ficha de ESA empresa (clave en multi-empresa).
       let preferId = null
       if (SLUG_URL) { try { const e = await getEmpresaPorSlug(SLUG_URL); preferId = e?.id || null } catch {} }
       const reg = await getUsuarioPorEmail(u.email, preferId)
+      // Todas las empresas donde el correo tiene ficha activa (para el selector multi-empresa).
+      empresasDeUsuario(u.email).then(setEmpresasUsuario).catch(() => setEmpresasUsuario([]))
       if (reg && reg.estado !== 'inactivo') {
         let propId = reg.propietario_id || null
         // Autovinculación: si es propietario SIN ficha asignada, buscar su ficha por el correo
@@ -213,7 +216,7 @@ export function AuthProvider({ children }) {
     // Salimos de inmediato (limpiamos el estado local) y NO esperamos a la red:
     // así el botón "Salir" siempre funciona aunque la conexión esté lenta.
     try { localStorage.removeItem(DEMO_KEY) } catch {}
-    setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null); setSinAcceso(false); setNombreUsuario(''); setUsernameUsuario('')
+    setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setNombreUsuario(''); setUsernameUsuario('')
     if (isSupabaseConfigured) {
       try { await Promise.race([supabase.auth.signOut(), new Promise((r) => setTimeout(r, 4000))]) } catch {}
     }
@@ -235,7 +238,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       user, loading, login, logout, registrar, registrarConductor, recuperarPassword, actualizarPassword, crearAccesoUsuario, demo: !isSupabaseConfigured,
-      rol, rolReal, esAdmin, esOperativo, esPropietario, esConductor, esMantenimiento, propietarioId, conductorId, empresaIdUsuario, sinAcceso,
+      rol, rolReal, esAdmin, esOperativo, esPropietario, esConductor, esMantenimiento, propietarioId, conductorId, empresaIdUsuario, empresasUsuario, sinAcceso,
       nombreUsuario, usernameUsuario,
       verComo, setVerComo,
     }}>

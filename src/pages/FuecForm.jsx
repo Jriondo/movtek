@@ -119,13 +119,20 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   }
 
   // El propietario solo puede usar sus propios vehículos (como propietario o tenedor).
+  // Además, si el CONTRATANTE tiene vehículos asociados (scope 'seleccion'), solo esos.
   const vehiculosDisponibles = useMemo(() => {
     let lista = vehiculos.filter((v) => v.estado !== 'inactivo' || String(v.id) === String(form.vehiculo_id))
     if (esPropietario && propietarioId) {
       lista = lista.filter((v) => String(v.propietario_id) === String(propietarioId) || String(v.tenedor_id) === String(propietarioId))
     }
+    const cid = form.contratantes[0]?.id
+    const cli = cid ? clientes.find((x) => String(x.id) === String(cid)) : null
+    if (cli && cli.vehiculos_scope === 'seleccion' && Array.isArray(cli.vehiculos_ids) && cli.vehiculos_ids.length) {
+      const permit = new Set(cli.vehiculos_ids.map(String))
+      lista = lista.filter((v) => permit.has(String(v.id)) || String(v.id) === String(form.vehiculo_id))
+    }
     return lista
-  }, [vehiculos, esPropietario, propietarioId, form.vehiculo_id])
+  }, [vehiculos, esPropietario, propietarioId, form.vehiculo_id, form.contratantes, clientes])
 
   // Conductores disponibles. El PROPIETARIO solo puede usar los asignados a la placa elegida.
   // El admin / admin de empresa / operativo pueden elegir CUALQUIER conductor activo.
@@ -192,6 +199,12 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     }])
     if (!form.objeto_contrato && c.objeto_contrato) set('objeto_contrato', c.objeto_contrato)
     if (!form.num_maestro && c.contrato_maestro_nro) set('num_maestro', String(c.contrato_maestro_nro).replace(/\D/g, ''))
+    // Si este contratante restringe vehículos y el ya elegido no está, lo limpiamos.
+    if (c.vehiculos_scope === 'seleccion' && Array.isArray(c.vehiculos_ids) && c.vehiculos_ids.length
+        && form.vehiculo_id && !c.vehiculos_ids.map(String).includes(String(form.vehiculo_id))) {
+      set('vehiculo_id', '')
+      alert('El vehículo que habías elegido no está asociado a este contratante. Elige uno de los vehículos asociados a él.')
+    }
     setSelCont('')
   }
   function addItinerario() {
@@ -368,7 +381,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       {/* Conductores */}
       <ListaCard titulo="👤 Conductores"
         sel={<Picker value={selCond} onChange={setSelCond} onAdd={addConductor}
-          options={conductoresDisponibles.map((c) => ({ id: c.id, label: `${nombreConductor(c)} · ${c.documento || ''}` }))} placeholder={vehiculo ? 'Selecciona conductor…' : 'Elige primero el vehículo'} />}
+          options={conductoresDisponibles.map((c) => ({ id: c.id, label: `${nombreConductor(c)} · ${c.documento || ''}` }))} placeholder={(esPropietario && !vehiculo) ? 'Elige primero el vehículo' : 'Selecciona conductor…'} />}
         items={form.conductores} render={(c) => `${c.nombre} · ${c.documento || ''}`} onQuitar={(i) => quitar('conductores', i)} />
 
       {/* Contratante */}

@@ -1210,6 +1210,24 @@ export async function getUsuarioPorEmail(email, preferEmpresaId = null) {
   return elegir(lsAllU().filter((r) => String(r.email || '').trim().toLowerCase() === norm))
 }
 
+// Lista los IDs de empresa donde el correo tiene una ficha ACTIVA (para el selector multi-empresa).
+export async function empresasDeUsuario(email) {
+  if (!email) return []
+  const norm = String(email).trim().toLowerCase()
+  let rows = []
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('usuarios').select('empresa_id,estado,email').ilike('email', norm)
+    rows = data || []
+  } else {
+    seedUsuarios()
+    rows = lsAllU().filter((r) => String(r.email || '').trim().toLowerCase() === norm)
+  }
+  const ids = rows
+    .filter((u) => String(u.email || '').trim().toLowerCase() === norm && u.estado !== 'inactivo' && u.empresa_id)
+    .map((u) => String(u.empresa_id))
+  return [...new Set(ids)]
+}
+
 // Busca un usuario por su nombre de usuario (sin importar mayúsculas).
 export async function getUsuarioPorUsername(username) {
   const u = String(username || '').trim().toLowerCase()
