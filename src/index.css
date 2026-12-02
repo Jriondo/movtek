@@ -32,3 +32,67 @@ body {
   .label       { @apply block text-xs font-bold text-ink-soft mb-1.5; }
   .pill        { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold; }
 }
+
+/* =====================================================================
+   PIEL OSCURA (app / APK). Se activa con la clase .movtek-dark en <html>.
+   Solo aplica EN PANTALLA: la impresión (FUEC, reportes) sigue en blanco.
+   Tiñe con el color de la empresa (variables --brand-*).
+   ===================================================================== */
+@media screen {
+  html.movtek-dark { color-scheme: dark; }
+  html.movtek-dark body {
+    background:
+      radial-gradient(1200px 600px at 20% -10%, rgba(var(--brand-500), .22), transparent 60%),
+      #0e1512;
+    color: #e9f5ef;
+  }
+  /* Texto */
+  html.movtek-dark .text-ink       { color: #e9f5ef !important; }
+  html.movtek-dark .text-ink-soft  { color: #a9ccbb !important; }
+  html.movtek-dark .text-ink-faint { color: #80a593 !important; }
+  /* Superficies */
+  html.movtek-dark .bg-white       { background-color: #13201a !important; }
+  html.movtek-dark .bg-cloud       { background-color: #17241d !important; }
+  html.movtek-dark .bg-cloud-line  { background-color: #233f30 !important; }
+  /* Bordes */
+  html.movtek-dark .border-cloud-line { border-color: #233f30 !important; }
+  html.movtek-dark .divide-cloud-line > :not([hidden]) ~ :not([hidden]) { border-color: #233f30 !important; }
+  /* Componentes base */
+  html.movtek-dark .card    { background-color: #13201a !important; border-color: #233f30 !important; }
+  html.movtek-dark .input   { background-color: #0f1915 !important; border-color: #2a4b39 !important; color: #e9f5ef !important; }
+  html.movtek-dark .input::placeholder { color: #6f9684 !important; }
+  html.movtek-dark .input option { background: #13201a; color: #e9f5ef; }
+  html.movtek-dark .btn-ghost { background-color: #16261d !important; border-color: #2a4b39 !important; color: #dcefe4 !important; }
+  html.movtek-dark .btn-ghost:hover { background-color: #1d3327 !important; color: #fff !important; }
+  html.movtek-dark .label   { color: #a9ccbb !important; }
+  /* Tintes de marca (badges claros -> translúcidos en oscuro) */
+  html.movtek-dark .bg-brand-50  { background-color: rgba(var(--brand-400), .16) !important; }
+  html.movtek-dark .bg-brand-100 { background-color: rgba(var(--brand-400), .24) !important; }
+  html.movtek-dark .text-brand-600,
+  html.movtek-dark .text-brand-500 { color: rgb(var(--brand-300)) !important; }
+  /* Mensajes de éxito / error legibles sobre oscuro */
+  html.movtek-dark .text-mint-600  { color: #6ee7b7 !important; }
+  html.movtek-dark .text-coral-500 { color: #fda4af !important; }
+  /* Tablas */
+  html.movtek-dark thead { background-color: #16261d !important; }
+  html.movtek-dark tbody tr:hover { background-color: #15241c !important; }
+
+  /* Barra superior (móvil/APK) con degradado del color de la empresa, como la app del conductor. */
+  html.movtek-dark .app-topbar {
+    background: linear-gradient(135deg, rgb(var(--brand-500)) 0%, rgb(var(--brand-700)) 55%, #0e9488 100%) !important;
+    border-bottom-color: transparent !important;
+    border-radius: 0 0 20px 20px;
+    box-shadow: 0 10px 26px -16px rgba(0,0,0,.8);
+  }
+  html.movtek-dark .app-topbar .bg-cloud { background-color: rgba(255,255,255,.22) !important; }
+  html.movtek-dark .app-topbar .text-ink-soft { color: #fff !important; }
+
+  /* Escape: documentos imprimibles (FUEC, reportes) se ven en BLANCO aun en oscuro. */
+  html.movtek-dark .doc-light { background: #fff !important; color: #111827 !important; }
+  html.movtek-dark .doc-light .bg-white { background-color: #fff !important; }
+  html.movtek-dark .doc-light .bg-cloud { background-color: #f3f4f6 !important; }
+  html.movtek-dark .doc-light .text-ink { color: #111827 !important; }
+  html.movtek-dark .doc-light .text-ink-soft { color: #374151 !important; }
+  html.movtek-dark .doc-light .text-ink-faint { color: #6b7280 !important; }
+  html.movtek-dark .doc-light .border-cloud-line { border-color: #e5e7eb !important; }
+}

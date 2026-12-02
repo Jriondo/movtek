@@ -60,7 +60,7 @@ export default function Layout() {
   return (
     <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
       {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
-      <header className="col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
+      <header className="app-topbar col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
         {!enInicio && (
           <button onClick={() => navigate(-1)} title="Atrás" aria-label="Atrás"
             className="-ml-1 grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-ink-soft hover:text-ink">
