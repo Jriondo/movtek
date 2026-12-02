@@ -12,8 +12,11 @@ const baseDeEmpresa = (e) => esMaestraEmp(e) ? '' : (e?.slug || slugify(e?.nombr
 const EmpresaContext = createContext(null)
 export const useEmpresa = () => useContext(EmpresaContext)
 
-const LS_KEY = 'movtek_empresa'
-const SNAP_KEY = 'movtek_empresa_snap'
+// Almacenamiento AISLADO por empresa (por el slug de la URL). Así dos pestañas de empresas
+// distintas no se pisan la empresa activa ni su "foto" (marca).
+const NS = SLUG_ACTIVO || 'root'
+const LS_KEY = `movtek_empresa_${NS}`
+const SNAP_KEY = `movtek_empresa_snap_${NS}`
 
 // Guarda/lee una "foto" ligera de la empresa activa para pintar su marca
 // (logo, nombre y color) desde la PRIMERA renderización, sin esperar la red.
