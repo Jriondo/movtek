@@ -664,8 +664,6 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
 // Modal del conductor: terminar servicio (hora fin) o cancelar con motivo.
 function ModalAccionServicio({ accion, onClose, onSave }) {
   const esTerminar = accion.tipo === 'terminar'
-  const ahora = new Date().toTimeString().slice(0, 5)
-  const [horaFin, setHoraFin] = useState(esTerminar ? ahora : '')
   const [motivo, setMotivo] = useState('')
   const [huboNovedad, setHuboNovedad] = useState(null)   // null | true | false
   const [novedad, setNovedad] = useState('')
@@ -676,13 +674,14 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
   async function confirmar() {
     setErr('')
     if (esTerminar) {
-      if (!horaFin) { setErr('Indica la hora en que terminó.'); return }
       if (huboNovedad === null) { setErr('Indica si hubo alguna novedad.'); return }
       if (huboNovedad && !novedad.trim()) { setErr('Describe la novedad que tuviste.'); return }
     } else {
       if (!motivo.trim()) { setErr('El motivo es obligatorio para marcar "No pude".'); return }
     }
     setBusy(true)
+    // La hora final es AUTOMÁTICA: la del momento en que se da "Terminar".
+    const horaFin = esTerminar ? new Date().toTimeString().slice(0, 5) : ''
     await onSave({ hora_final: horaFin, motivo, novedad: huboNovedad ? novedad.trim() : '' })
     setBusy(false)
   }
@@ -694,10 +693,9 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
         <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicio ? ` · inició ${(s.hora_inicio || '').slice(0, 5)}` : (s.hora_inicial ? ` · asignada ${(s.hora_inicial || '').slice(0, 5)}` : '')}</p>
         {esTerminar ? (
           <>
-            <div className="mt-4">
-              <label className="label">¿A qué hora terminó?</label>
-              <input type="time" className="input mt-1" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} />
-            </div>
+            <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#132a1e', color: '#8ff0bd' }}>
+              🕒 La hora de finalización se registra automáticamente al terminar.
+            </p>
             <div className="mt-4">
               <label className="label">¿Hubo alguna novedad en el recorrido?</label>
               <div className="mt-1 flex gap-2">
