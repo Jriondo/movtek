@@ -22,7 +22,18 @@ const fmtFecha = (iso) => iso ? String(iso).split('-').reverse().join('/') : '�
 
 const CATS = ['Conductores', 'Vehículos', 'Contratos maestros', 'Mantenimientos']
 const FILTROS = [['todos', 'Todo'], ['vencido', 'Vencidos'], ['vence_mes', 'Vence este mes'], ['proximo', 'Próximos']]
-const PERIODOS = [['todos', 'Todas las fechas'], ['dia', 'Día'], ['mes', 'Mes'], ['anio', 'Año']]
+const PERIODOS = [['todos', 'Todas las fechas'], ['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]
+
+// [lunes, domingo] de la semana que contiene la fecha ISO.
+function rangoSemana(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number)
+  const base = new Date(y, m - 1, d)
+  const off = (base.getDay() + 6) % 7
+  const lun = new Date(base); lun.setDate(base.getDate() - off)
+  const dom = new Date(lun); dom.setDate(lun.getDate() + 6)
+  const f = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+  return [f(lun), f(dom)]
+}
 
 export default function Reportes() {
   const { empresa } = useEmpresa() || {}
@@ -32,6 +43,7 @@ export default function Reportes() {
   const [q, setQ] = useState('')
   const [periodo, setPeriodo] = useState('todos')
   const [fDia, setFDia] = useState(fechaLocalISO())
+  const [fSem, setFSem] = useState(fechaLocalISO())
   const [fMes, setFMes] = useState(fechaLocalISO().slice(0, 7))
   const [fAnio, setFAnio] = useState(fechaLocalISO().slice(0, 4))
 
@@ -81,11 +93,12 @@ export default function Reportes() {
       if (filtro !== 'todos' && f.estado !== filtro) return false
       if (t && !(`${f.item} ${f.cond} ${f.doc} ${f.cat}`.toLowerCase().includes(t))) return false
       if (periodo === 'dia' && f.fecha !== fDia) return false
+      if (periodo === 'semana') { const [a, b] = rangoSemana(fSem); if (!(f.fecha >= a && f.fecha <= b)) return false }
       if (periodo === 'mes' && !(f.fecha || '').startsWith(fMes)) return false
       if (periodo === 'anio' && !(f.fecha || '').startsWith(`${fAnio}-`)) return false
       return true
     })
-  }, [filas, filtro, q, periodo, fDia, fMes, fAnio])
+  }, [filas, filtro, q, periodo, fDia, fSem, fMes, fAnio])
 
   const conteo = useMemo(() => {
     const c = { vencido: 0, vence_mes: 0 }; const porCat = {}
@@ -139,6 +152,7 @@ export default function Reportes() {
           </select>
         </div>
         {periodo === 'dia' && <div><label className="label">Día</label><input type="date" className="input mt-1 w-auto" value={fDia} onChange={(e) => setFDia(e.target.value)} /></div>}
+        {periodo === 'semana' && <div><label className="label">Semana (elige un día)</label><input type="date" className="input mt-1 w-auto" value={fSem} onChange={(e) => setFSem(e.target.value)} /></div>}
         {periodo === 'mes' && <div><label className="label">Mes</label><input type="month" className="input mt-1 w-auto" value={fMes} onChange={(e) => setFMes(e.target.value)} /></div>}
         {periodo === 'anio' && <div><label className="label">Año</label><input type="number" min="2020" max="2100" className="input mt-1 w-24" value={fAnio} onChange={(e) => setFAnio(e.target.value)} /></div>}
       </div>
