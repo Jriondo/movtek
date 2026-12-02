@@ -86,7 +86,30 @@ export default function Vehiculos() {
             <p className="mt-1 text-sm text-ink-soft">Registra tu primer vehículo con el botón “Nuevo”.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* TARJETAS (celular) */}
+          <div className="flex flex-col gap-3 p-3 md:hidden">
+            {rows.map((v) => (
+              <div key={v.id} className="rounded-xl border border-cloud-line p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-bold text-ink">{v.placa || '—'}{v.numero_interno ? ` · Móvil ${v.numero_interno}` : ''}</h3>
+                    <p className="truncate text-xs text-ink-soft">{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}{v.modelo ? ` · ${v.modelo}` : ''}</p>
+                    <p className="text-xs text-ink-faint">{v.clase || '—'}{v.vehiculo_servicio ? ` · ${v.vehiculo_servicio}` : ''}</p>
+                  </div>
+                  {v.estado === 'inactivo'
+                    ? <span className="pill flex-none bg-coral-400/15 text-coral-500">Inactivo</span>
+                    : <span className="pill flex-none bg-mint-500/15 text-mint-600">Activo</span>}
+                </div>
+                <div className="mt-3">
+                  <button className="btn-ghost w-full !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* TABLA (computador) */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-cloud-line text-left text-xs uppercase tracking-wide text-ink-faint">
@@ -124,6 +147,7 @@ export default function Vehiculos() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
       )}

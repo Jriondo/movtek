@@ -76,7 +76,30 @@ export default function Transportadoras() {
               <p className="mt-1 text-sm text-ink-soft">Prueba con otros filtros o registra una con “Nuevo”.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* TARJETAS (celular) */}
+            <div className="flex flex-col gap-3 p-3 md:hidden">
+              {rows.map((t) => (
+                <div key={t.id} className="rounded-xl border border-cloud-line p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="truncate font-bold text-ink">{nombreTransportadora(t)}</h3>
+                      <p className="text-xs text-ink-soft">Doc: {t.documento || '—'}</p>
+                      <p className="truncate text-xs text-ink-faint">{t.nombre_responsable || '—'}{t.correo ? ` · ${t.correo}` : ''}</p>
+                    </div>
+                    {t.estado === 'inactivo'
+                      ? <span className="pill flex-none bg-coral-400/15 text-coral-500">Inactivo</span>
+                      : <span className="pill flex-none bg-mint-500/15 text-mint-600">Activo</span>}
+                  </div>
+                  <div className="mt-3">
+                    <button className="btn-ghost w-full !py-1.5 text-xs" onClick={() => navigate(`/transportadoras/${t.id}`)}>✎ Editar</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* TABLA (computador) */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-cloud-line text-left text-xs uppercase tracking-wide text-ink-faint">
@@ -108,6 +131,7 @@ export default function Transportadoras() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       )}

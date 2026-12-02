@@ -116,7 +116,31 @@ export default function Fuec() {
             <p className="mt-1 text-sm text-ink-soft">Genera tu primer FUEC con el botón “Nuevo”.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* TARJETAS (celular) */}
+          <div className="flex flex-col gap-3 p-3 md:hidden">
+            {rows.map((r) => (
+              <div key={r.id} className="rounded-xl border border-cloud-line p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-bold text-ink">{r.placa}{r.movil ? ` · Móvil ${r.movil}` : ''}</h3>
+                    <p className="truncate text-xs text-ink-soft">{r.contratante_nombre || ocasionalTexto(r) || '—'}</p>
+                    <p className="text-xs text-ink-faint">Maestro {r.no_maestro || '—'} · Hijo {r.contrato_hijo}</p>
+                    <p className="text-xs text-ink-faint tabular-nums">Vigencia: {r.vigencia_inicio} → {r.vigencia_fin}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button onClick={() => navigate(`/fuec/${r.id}/imprimir`)} className="btn-ghost flex-1 !py-1.5 text-xs">🖨️ Imprimir</button>
+                  <button onClick={() => navigate(`/fuec/${r.id}`)} className="btn-ghost flex-1 !py-1.5 text-xs">✏️ Editar</button>
+                  <button onClick={() => duplicar(r.id)} className="btn-ghost flex-1 !py-1.5 text-xs">📑 Duplicar</button>
+                  {esAdmin && <button onClick={() => eliminar(r)} className="btn-ghost flex-1 !py-1.5 text-xs text-coral-500">🗑️ Eliminar</button>}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* TABLA (computador) */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-cloud-line text-left text-xs uppercase tracking-wide text-ink-faint">
@@ -158,6 +182,7 @@ export default function Fuec() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
       )}
