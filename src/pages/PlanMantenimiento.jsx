@@ -163,7 +163,7 @@ export default function PlanMantenimiento() {
                     return (
                       <div className="mt-2 flex gap-2">
                         {editar && <button onClick={() => setModal(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-ink-soft hover:text-ink">✎ Editar</button>}
-                        {esAdmin && <button onClick={() => borrar(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>}
+                        {esAdmin && <button onClick={() => borrar(r)} title="Eliminar (solo superadministrador)" className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">🗑️</button>}
                       </div>
                     )
                   })()}

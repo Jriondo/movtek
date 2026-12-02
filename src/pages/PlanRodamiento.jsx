@@ -316,7 +316,7 @@ function TarjetaServicio({ s, puedeEditar, esAdmin, onEdit, onDelete }) {
         return (
           <div className="mt-3 flex gap-2">
             {editar && <button onClick={onEdit} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">✎ Editar</button>}
-            {esAdmin && <button onClick={onDelete} className="flex-1 rounded-xl border border-coral-400 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>}
+            {esAdmin && <button onClick={onDelete} title="Eliminar (solo superadministrador)" className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">🗑️</button>}
           </div>
         )
       })()}
