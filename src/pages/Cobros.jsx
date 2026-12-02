@@ -4,6 +4,9 @@ import {
   listVehiculos, listPropietarios, nombrePropietario, saveEmpresa, saveVehiculo,
   periodoActual, periodoLabel, cobroVencido, fechaLocalISO, propietarioTieneVehiculo,
 } from '../lib/db'
+import { descargarExcel } from '../lib/excel'
+import { descargarComprobanteCobro } from '../lib/comprobante'
+import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -105,8 +108,30 @@ export default function Cobros() {
     if (!confirm(`¿Eliminar el cobro de ${c.placa} (${periodoLabel(c.periodo)})?`)) return
     await deleteCobro(c.id); cargar()
   }
+
+  function exportarExcel() {
+    if (!filtrados.length) { alert('No hay cobros para exportar en este filtro.'); return }
+    const cols = [
+      { label: 'Mes', get: (c) => periodoLabel(c.periodo) },
+      { label: 'Placa', get: (c) => c.placa || '' },
+      { label: 'Propietario', get: (c) => nombreProp(c.propietario_id) },
+      { label: 'Concepto', get: (c) => c.concepto || 'Mensualidad' },
+      { label: 'Monto', get: (c) => Number(c.monto) || 0 },
+      { label: 'Estado', get: (c) => (c.estado || 'pendiente') === 'pagado' ? 'Pagado' : (cobroVencido(c) ? 'Vencido' : 'Pendiente'),
+        color: (c) => (c.estado || 'pendiente') === 'pagado' ? 'FF16A34A' : (cobroVencido(c) ? 'FFDC2626' : 'FFB45309') },
+      { label: 'Fecha de pago', get: (c) => c.estado === 'pagado' ? (c.fecha_pago || '') : '' },
+      { label: 'Método', get: (c) => c.estado === 'pagado' ? (c.metodo || '') : '' },
+      { label: 'Nota', get: (c) => c.nota || '' },
+    ]
+    const titulo = vista === 'anio' ? `COBROS · Año ${anio}` : `COBROS · ${periodoLabel(periodo)}`
+    descargarExcel(`Cobros_${vista === 'anio' ? anio : periodo}`, cols, filtrados, titulo, { empresa })
+  }
   async function guardar(data) {
     await saveCobro({ ...data, empresa_id: empresa?.id }).catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
+    // Al registrar un pago, emite el comprobante (factura) automáticamente.
+    if ((data.estado || '') === 'pagado') {
+      try { await descargarComprobanteCobro(empresa, data, nombreProp(data.propietario_id)) } catch {}
+    }
     setModal(null); cargar()
   }
 
@@ -125,12 +150,13 @@ export default function Cobros() {
             {puedeGestionar ? 'Los cobros del mes se generan automáticamente por vehículo. Registra pagos, elimina los que no apliquen y controla los pendientes.' : 'Tus cuotas mensuales: lo que has pagado y lo que está pendiente.'}
           </p>
         </div>
-        {puedeGestionar && (
-          <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
+          {puedeGestionar && <>
             <button onClick={() => setModal({ periodo })} className="btn-ghost">+ Nuevo cobro</button>
             <button onClick={generar} disabled={busy} className="btn-ghost" title="Crea los cobros que falten del mes (por si agregaste vehículos nuevos)">{busy ? 'Generando…' : `↻ Generar faltantes`}</button>
-          </div>
-        )}
+          </>}
+        </div>
       </div>
 
       {msg && <p className="rounded-xl bg-cloud px-4 py-2.5 text-sm font-semibold text-ink">{msg}</p>}
@@ -233,7 +259,9 @@ export default function Cobros() {
                 <td className="px-3 py-2.5">{c.concepto || 'Mensualidad'}</td>
                 <td className="px-3 py-2.5 tabular-nums font-semibold">{money(c.monto)}</td>
                 <td className="px-3 py-2.5">{estadoBadge(c)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-ink-soft">{c.estado === 'pagado' ? `${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}` : '—'}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-ink-soft">{c.estado === 'pagado'
+                  ? <span className="inline-flex items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, c, nombreProp(c.propietario_id))} title="Descargar comprobante" className="font-bold text-brand-600 hover:underline">🧾</button></span>
+                  : '—'}</td>
                 {puedeGestionar && (
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
                     {(c.estado || 'pendiente') === 'pagado'
