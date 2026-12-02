@@ -3,6 +3,7 @@ import {
   listMantPlan, saveMantPlan, deleteMantPlan, listVehiculos, fechaLocalISO,
   getMantPreguntas, saveMantPreguntas, MANT_PREGUNTAS_DEFAULT, propietarioTieneVehiculo,
 } from '../lib/db'
+import { subirEvidenciaMant } from '../lib/storage'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -37,6 +38,7 @@ export default function PlanMantenimiento() {
   const [q, setQ] = useState('')
   const [modal, setModal] = useState(null)       // mantenimiento a crear/editar
   const [modalPreg, setModalPreg] = useState(false)
+  const [accion, setAccion] = useState(null)     // { r, tipo:'realizado'|'no_realizado'|'aplazado' }
 
   async function cargarVeh() {
     let vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
@@ -113,10 +115,17 @@ export default function PlanMantenimiento() {
                   </div>
                   <span className={`pill flex-none ${info.cls}`}>{info.txt}</span>
                 </div>
+                {!cerrado && (
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <button onClick={() => setAccion({ r, tipo: 'realizado' })} className="rounded-xl py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>✓ Se realizó</button>
+                    <button onClick={() => setAccion({ r, tipo: 'no_realizado' })} className="rounded-xl border border-coral-400 py-2 text-xs font-extrabold text-coral-500 hover:bg-coral-400/10">✕ No se realizó</button>
+                    <button onClick={() => setAccion({ r, tipo: 'aplazado' })} className="rounded-xl border border-amber-400 py-2 text-xs font-extrabold text-amber-700 hover:bg-amber-400/10">⏳ Se aplazó</button>
+                  </div>
+                )}
                 {puedeGestionar && (
-                  <div className="mt-3 flex gap-2">
-                    <button onClick={() => setModal(r)} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">✎ Editar</button>
-                    <button onClick={() => borrar(r)} className="flex-1 rounded-xl border border-coral-400 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>
+                  <div className="mt-2 flex gap-2">
+                    <button onClick={() => setModal(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-ink-soft hover:text-ink">✎ Editar</button>
+                    <button onClick={() => borrar(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>
                   </div>
                 )}
               </div>
@@ -132,6 +141,7 @@ export default function PlanMantenimiento() {
 
       {modal && <ModalMant empresa={empresa} base={modal} vehiculos={vehiculos} onClose={() => setModal(null)} onSaved={() => { setModal(null); cargar() }} />}
       {modalPreg && <ModalPreguntas empresa={empresa} onClose={() => setModalPreg(false)} />}
+      {accion && <ModalResultado empresa={empresa} accion={accion} onClose={() => setAccion(null)} onSaved={() => { setAccion(null); cargar() }} />}
     </div>
   )
 }
@@ -266,6 +276,148 @@ function ModalPreguntas({ empresa, onClose }) {
         <div className="mt-4 flex gap-2">
           <button onClick={onClose} className="btn-ghost ml-auto">Cerrar</button>
           <button onClick={guardar} disabled={busy} className="btn-primary">{busy ? 'Guardando…' : '💾 Guardar preguntas'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------- Registrar el resultado del mantenimiento (desde la app del personal) ----------
+function ModalResultado({ empresa, accion, onClose, onSaved }) {
+  const { r, tipo } = accion
+  const esRealizado = tipo === 'realizado'
+  const titulo = esRealizado ? '✓ Se realizó' : tipo === 'aplazado' ? '⏳ Se aplazó' : '✕ No se realizó'
+  const [preg, setPreg] = useState([])
+  const [resp, setResp] = useState(r.respuestas && typeof r.respuestas === 'object' ? r.respuestas : {})
+  const [motivo, setMotivo] = useState(r.motivo || '')
+  const [reprog, setReprog] = useState(null)        // null | true | false
+  const [nuevaFecha, setNuevaFecha] = useState('')
+  const [evid, setEvid] = useState(Array.isArray(r.evidencias) ? r.evidencias : [])
+  const [subiendo, setSubiendo] = useState(false)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => { if (esRealizado) getMantPreguntas(empresa?.id).then(setPreg).catch(() => setPreg([...MANT_PREGUNTAS_DEFAULT])) }, [])
+
+  const visibles = preg.filter((q) => !q.when || (q.when === 'P' && r.tipo === 'Preventivo') || (q.when === 'C' && r.tipo === 'Correctivo'))
+  const setRe = (id, v) => setResp((o) => ({ ...o, [id]: v }))
+  const toggleMulti = (id, op) => setResp((o) => { const a = Array.isArray(o[id]) ? o[id] : []; return { ...o, [id]: a.includes(op) ? a.filter((x) => x !== op) : [...a, op] } })
+
+  async function onFiles(e) {
+    const files = [...(e.target.files || [])]
+    if (!files.length) return
+    setSubiendo(true); setErr('')
+    for (const file of files) {
+      try {
+        const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = async () => { try { res(await subirEvidenciaMant(fr.result, empresa?.id)) } catch (x) { rej(x) } }; fr.onerror = rej; fr.readAsDataURL(file) })
+        if (url) setEvid((o) => [...o, url])
+      } catch { setErr('No se pudo subir un archivo.') }
+    }
+    setSubiendo(false)
+    e.target.value = ''
+  }
+
+  async function guardarCaso(patch) {
+    setBusy(true)
+    try { await saveMantPlan({ ...r, ...patch, empresa_id: empresa?.id }); onSaved() }
+    catch (e) { setErr('No se pudo guardar. ' + (e?.message || '')); setBusy(false) }
+  }
+
+  async function confirmar() {
+    setErr('')
+    if (esRealizado) {
+      for (const q of visibles) {
+        if (q.opt) continue
+        const v = resp[q.id]
+        if (v == null || v === '' || (Array.isArray(v) && !v.length)) { setErr('Responde: ' + q.t); return }
+      }
+      return guardarCaso({ resultado: 'realizado', estado_caso: 'cerrado', fecha_ejecucion: fechaLocalISO(), respuestas: resp, evidencias: evid })
+    }
+    if (!motivo.trim()) { setErr('Escribe el motivo.'); return }
+    if (reprog === null) { setErr('Indica si desea realizarla otro día.'); return }
+    if (reprog && !nuevaFecha) { setErr('Elige la nueva fecha.'); return }
+    if (reprog) return guardarCaso({ resultado: 'aplazado', estado_caso: 'abierto', motivo: motivo.trim(), fecha_programada: nuevaFecha })
+    return guardarCaso({ resultado: tipo, estado_caso: 'cerrado', motivo: motivo.trim() })
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
+      <div className="card max-h-[90vh] w-full overflow-y-auto rounded-t-3xl p-5 sm:max-w-md sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold text-ink">{titulo}</h2>
+        <p className="mt-0.5 text-sm text-ink-soft">{r.placa} · {r.tipo}{r.descripcion ? ` · ${r.descripcion}` : ''}</p>
+
+        {esRealizado ? (
+          <div className="mt-4 flex flex-col gap-4">
+            {visibles.map((q) => (
+              <div key={q.id}>
+                <label className="label">{q.t}{q.opt ? ' (opcional)' : ''}</label>
+                {q.type === 'area' ? (
+                  <textarea className="input mt-1 h-20" value={resp[q.id] || ''} onChange={(e) => setRe(q.id, e.target.value)} placeholder={q.ph || ''} />
+                ) : q.type === 'date' ? (
+                  <input type="date" className="input mt-1" value={resp[q.id] || ''} onChange={(e) => setRe(q.id, e.target.value)} />
+                ) : q.type === 'choice' ? (
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {(q.opts || []).map((op) => (
+                      <button key={op} type="button" onClick={() => setRe(q.id, op)} className={`rounded-lg px-3 py-1.5 text-sm font-bold ${resp[q.id] === op ? 'bg-brand-500 text-white' : 'bg-cloud text-ink-soft'}`}>{op}</button>
+                    ))}
+                  </div>
+                ) : q.type === 'multi' ? (
+                  <div className="mt-1 flex flex-col gap-1.5">
+                    {(q.opts || []).map((op) => (
+                      <label key={op} className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={(resp[q.id] || []).includes(op)} onChange={() => toggleMulti(q.id, op)} /> {op}</label>
+                    ))}
+                  </div>
+                ) : (
+                  <input className="input mt-1" value={resp[q.id] || ''} onChange={(e) => setRe(q.id, e.target.value)} placeholder={q.ph || ''} />
+                )}
+              </div>
+            ))}
+
+            {/* Evidencia: foto o PDF */}
+            <div>
+              <label className="label">Evidencia (foto o PDF) — opcional</label>
+              <input type="file" accept="image/*,application/pdf" multiple capture="environment" onChange={onFiles} className="block w-full text-sm text-ink-soft file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500 file:px-3 file:py-1.5 file:text-sm file:font-bold file:text-white" />
+              {subiendo && <p className="mt-1 text-xs text-ink-faint">Subiendo…</p>}
+              {evid.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {evid.map((u, i) => (
+                    <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-cloud px-2 py-1 text-xs">
+                      <a href={u} target="_blank" rel="noreferrer" className="font-semibold text-brand-600">📎 {i + 1}</a>
+                      <button onClick={() => setEvid((o) => o.filter((_, j) => j !== i))} className="text-coral-500">✕</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-col gap-4">
+            <div>
+              <label className="label">Motivo <span className="text-coral-500">*</span></label>
+              <textarea className="input mt-1 h-20" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="¿Por qué no se realizó?" />
+            </div>
+            <div>
+              <label className="label">¿Desea realizarla otro día?</label>
+              <div className="mt-1 flex gap-2">
+                <button type="button" onClick={() => setReprog(true)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${reprog === true ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>Sí, reprogramar</button>
+                <button type="button" onClick={() => setReprog(false)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${reprog === false ? 'bg-coral-500 text-white' : 'bg-cloud text-ink-soft'}`}>No, cerrar caso</button>
+              </div>
+            </div>
+            {reprog === true && (
+              <div>
+                <label className="label">Nueva fecha</label>
+                <input type="date" className="input mt-1" value={nuevaFecha} min={fechaLocalISO()} onChange={(e) => setNuevaFecha(e.target.value)} />
+                <p className="mt-1 text-xs text-ink-faint">El caso quedará <b>abierto</b> para esa fecha.</p>
+              </div>
+            )}
+            {reprog === false && <p className="rounded-lg bg-coral-400/10 px-3 py-2 text-xs text-coral-600">El caso se <b>cerrará</b> sin realizarse.</p>}
+          </div>
+        )}
+
+        {err && <p className="mt-3 rounded-lg bg-coral-400/15 px-3 py-2 text-xs font-semibold text-coral-600">{err}</p>}
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="btn-ghost flex-1">Cancelar</button>
+          <button onClick={confirmar} disabled={busy || subiendo} className="btn-primary flex-1">{busy ? 'Guardando…' : 'Confirmar'}</button>
         </div>
       </div>
     </div>
