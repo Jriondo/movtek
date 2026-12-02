@@ -50,7 +50,12 @@ begin
   v_nombre := trim(coalesce(c.nombres,'') || ' ' || coalesce(c.apellidos,''));
 
   -- 3) Crear o ligar el usuario (rol conductor) con su ficha.
-  select id into uid from usuarios where lower(trim(email)) = lower(trim(p_email)) limit 1;
+  --    IMPORTANTE (multi-empresa): se busca el usuario por correo SOLO dentro de ESTA empresa.
+  --    Así, si la persona ya es conductor en otra empresa, se crea un acceso NUEVO aquí
+  --    en vez de moverlo. Cada empresa tiene su propio acceso para el mismo correo.
+  select id into uid from usuarios
+    where lower(trim(email)) = lower(trim(p_email)) and empresa_id = p_empresa_id
+    limit 1;
   if uid is null then
     insert into usuarios (empresa_id, nombre, email, rol, conductor_id, estado)
     values (p_empresa_id, v_nombre, p_email, 'conductor', c.id, 'activo')

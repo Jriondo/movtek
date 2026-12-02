@@ -44,4 +44,7 @@ drop policy if exists "public_fuec_select" on fuec;
 --    Si aparece alguno, elimina el usuario sobrante (o usa "Quitar duplicados"
 --    en la plataforma) y DESPUÉS ejecuta el índice de abajo.
 -- -----------------------------------------------------------
-create unique index if not exists uq_usuarios_email on usuarios (lower(email)) where email is not null and email <> '';
+-- Multi-empresa: el correo es único POR EMPRESA (no entre empresas), para que la misma
+-- persona (conductor/propietario) pueda tener acceso en varias empresas con el mismo correo.
+drop index if exists uq_usuarios_email;
+create unique index if not exists uq_usuarios_email_empresa on usuarios (empresa_id, lower(email)) where email is not null and email <> '';

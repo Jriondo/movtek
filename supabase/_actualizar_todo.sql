@@ -145,6 +145,11 @@ alter table rutas_maestras add column if not exists hora_final text;
 drop index if exists uq_usuarios_username;
 create index if not exists idx_usuarios_username on usuarios (lower(username)) where username is not null and username <> '';
 
+-- Multi-empresa: el correo es único POR EMPRESA (no entre empresas). Así la misma persona
+-- (conductor/propietario) puede tener acceso en varias empresas con el mismo correo.
+drop index if exists uq_usuarios_email;
+create unique index if not exists uq_usuarios_email_empresa on usuarios (empresa_id, lower(email)) where email is not null and email <> '';
+
 -- ---------- Registro de propietario: crea el usuario y SINCRONIZA su ficha ----------
 -- Si el propietario se registra/actualiza con nombre, teléfono, dirección o correo distintos,
 -- la ficha del sistema se actualiza también.
