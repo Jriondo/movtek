@@ -126,50 +126,97 @@ export default function PlanMantenimiento() {
       </div>
 
       {cargando ? <p className="text-ink-faint">Cargando…</p> : (
-        <div className="flex flex-col gap-3">
-          {filtrados.map((r) => {
-            const info = resultadoInfo(r)
-            const cerrado = (r.estado_caso || 'abierto') === 'cerrado'
-            return (
-              <div key={r.id} className="card p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-ink-soft">{fechaCorta(r.fecha_programada)} · {r.tipo || '—'}{cerrado ? ' · cerrado' : ''}</p>
-                    <h3 className="truncate font-display text-lg font-extrabold text-ink">{r.placa || 'Equipo'}</h3>
-                    {r.descripcion && <p className="text-sm text-ink-soft">{r.descripcion}</p>}
-                    {r.responsable && <p className="text-xs text-ink-faint">Responsable: {r.responsable}</p>}
-                    {r.resultado && r.resultado !== 'realizado' && r.motivo && <p className="mt-1 text-xs text-amber-700">Motivo: {r.motivo}</p>}
-                    {r.resultado === 'realizado' && r.fecha_ejecucion && <p className="mt-1 text-xs text-mint-600">Ejecutado el {r.fecha_ejecucion}</p>}
-                    {Array.isArray(r.evidencias) && r.evidencias.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                        {r.evidencias.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer" className="font-semibold text-brand-600 hover:underline">📎 Evidencia {i + 1}</a>)}
-                      </div>
-                    )}
+        <>
+          {/* TARJETAS (celular) — con las acciones del personal */}
+          <div className="flex flex-col gap-3 md:hidden">
+            {filtrados.map((r) => {
+              const info = resultadoInfo(r)
+              const cerrado = (r.estado_caso || 'abierto') === 'cerrado'
+              return (
+                <div key={r.id} className="card p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-ink-soft">{fechaCorta(r.fecha_programada)} · {r.tipo || '—'}{cerrado ? ' · cerrado' : ''}</p>
+                      <h3 className="truncate font-display text-lg font-extrabold text-ink">{r.placa || 'Equipo'}</h3>
+                      {r.descripcion && <p className="text-sm text-ink-soft">{r.descripcion}</p>}
+                      {r.responsable && <p className="text-xs text-ink-faint">Responsable: {r.responsable}</p>}
+                      {r.resultado && r.resultado !== 'realizado' && r.motivo && <p className="mt-1 text-xs text-amber-700">Motivo: {r.motivo}</p>}
+                      {r.resultado === 'realizado' && r.fecha_ejecucion && <p className="mt-1 text-xs text-mint-600">Ejecutado el {r.fecha_ejecucion}</p>}
+                      {Array.isArray(r.evidencias) && r.evidencias.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                          {r.evidencias.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer" className="font-semibold text-brand-600 hover:underline">📎 Evidencia {i + 1}</a>)}
+                        </div>
+                      )}
+                    </div>
+                    <span className={`pill flex-none ${info.cls}`}>{info.txt}</span>
                   </div>
-                  <span className={`pill flex-none ${info.cls}`}>{info.txt}</span>
+                  {!cerrado && (
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      <button onClick={() => setAccion({ r, tipo: 'realizado' })} className="rounded-xl py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>✓ Se realizó</button>
+                      <button onClick={() => setAccion({ r, tipo: 'no_realizado' })} className="rounded-xl border border-coral-400 py-2 text-xs font-extrabold text-coral-500 hover:bg-coral-400/10">✕ No se realizó</button>
+                      <button onClick={() => setAccion({ r, tipo: 'aplazado' })} className="rounded-xl border border-amber-400 py-2 text-xs font-extrabold text-amber-700 hover:bg-amber-400/10">⏳ Se aplazó</button>
+                    </div>
+                  )}
+                  {puedeGestionar && (
+                    <div className="mt-2 flex gap-2">
+                      <button onClick={() => setModal(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-ink-soft hover:text-ink">✎ Editar</button>
+                      <button onClick={() => borrar(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>
+                    </div>
+                  )}
                 </div>
-                {!cerrado && (
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <button onClick={() => setAccion({ r, tipo: 'realizado' })} className="rounded-xl py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>✓ Se realizó</button>
-                    <button onClick={() => setAccion({ r, tipo: 'no_realizado' })} className="rounded-xl border border-coral-400 py-2 text-xs font-extrabold text-coral-500 hover:bg-coral-400/10">✕ No se realizó</button>
-                    <button onClick={() => setAccion({ r, tipo: 'aplazado' })} className="rounded-xl border border-amber-400 py-2 text-xs font-extrabold text-amber-700 hover:bg-amber-400/10">⏳ Se aplazó</button>
-                  </div>
-                )}
-                {puedeGestionar && (
-                  <div className="mt-2 flex gap-2">
-                    <button onClick={() => setModal(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-ink-soft hover:text-ink">✎ Editar</button>
-                    <button onClick={() => borrar(r)} className="flex-1 rounded-xl bg-cloud py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ Eliminar</button>
-                  </div>
-                )}
+              )
+            })}
+            {filtrados.length === 0 && (
+              <div className="card p-8 text-center text-ink-soft">
+                {puedeGestionar ? 'Sin mantenimientos en este filtro. Usa "+ Mantenimiento" para programar uno.' : 'No hay mantenimientos en este filtro.'}
               </div>
-            )
-          })}
-          {filtrados.length === 0 && (
-            <div className="card p-8 text-center text-ink-soft">
-              {puedeGestionar ? 'Sin mantenimientos en este filtro. Usa "+ Mantenimiento" para programar uno.' : 'No hay mantenimientos en este filtro.'}
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+
+          {/* TABLA de seguimiento (computador) */}
+          <div className="hidden card overflow-x-auto p-0 md:block">
+            <table className="w-full min-w-[980px] text-sm">
+              <thead>
+                <tr className="bg-cloud text-left">
+                  {['Fecha prog.', 'Placa', 'Tipo', 'Descripción', 'Estado', 'Resultado', 'F. ejecución', 'Motivo', 'Responsable', 'Evidencias', puedeGestionar ? '' : null].filter((x) => x !== null).map((h, i) => (
+                    <th key={i} className="whitespace-nowrap px-3 py-2.5 font-bold text-ink">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtrados.map((r) => {
+                  const info = resultadoInfo(r)
+                  const cerrado = (r.estado_caso || 'abierto') === 'cerrado'
+                  return (
+                    <tr key={r.id} className="border-t border-cloud-line align-top hover:bg-cloud/50">
+                      <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{r.fecha_programada || '—'}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5 font-bold">{r.placa || '—'}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{r.tipo || '—'}</td>
+                      <td className="px-3 py-2.5 max-w-[220px]">{r.descripcion || '—'}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{cerrado ? 'Cerrado' : 'Abierto'}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5"><span className={`pill ${info.cls}`}>{info.txt}</span></td>
+                      <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{r.fecha_ejecucion || '—'}</td>
+                      <td className="px-3 py-2.5 max-w-[200px]">{(r.resultado && r.resultado !== 'realizado') ? (r.motivo || '—') : '—'}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{r.responsable || '—'}</td>
+                      <td className="px-3 py-2.5">
+                        {Array.isArray(r.evidencias) && r.evidencias.length
+                          ? r.evidencias.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-brand-600 hover:underline">📎{i + 1}</a>)
+                          : <span className="text-ink-faint">—</span>}
+                      </td>
+                      {puedeGestionar && (
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                          <button onClick={() => setModal(r)} className="mr-2 font-bold text-brand-600">Editar</button>
+                          <button onClick={() => borrar(r)} className="font-bold text-coral-500">✕</button>
+                        </td>
+                      )}
+                    </tr>
+                  )
+                })}
+                {filtrados.length === 0 && <tr><td colSpan={11} className="px-3 py-8 text-center text-ink-soft">No hay mantenimientos en este filtro.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {modal && <ModalMant empresa={empresa} base={modal} vehiculos={vehiculos} onClose={() => setModal(null)} onSaved={() => { setModal(null); cargar() }} />}
