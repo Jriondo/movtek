@@ -10,7 +10,7 @@ export const MODULOS_CONFIGURABLES = [
   { to: '/destinos', label: 'Matriz destinos' },
   { to: '/fuec', label: 'FUEC' },
   { to: '/preoperacionales', label: 'Preoperacionales' },
-  { to: '/rodamiento', label: 'Plan de rodamiento' },
+  { to: '/rodamiento', label: 'Ficha de mantenimiento' },
   { to: '/mantenimiento', label: 'Plan de mantenimiento' },
   { to: '/cobros', label: 'Cobros' },
   { to: '/reportes', label: 'Reportes' },

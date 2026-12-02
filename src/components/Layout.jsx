@@ -22,7 +22,7 @@ const nav = [
   { to: '/destinos', label: 'Matriz destinos', icon: 'mapa', roles: ['admin', 'operativo'] },
   { to: '/fuec', label: 'FUEC', icon: 'fuec', roles: ['admin', 'operativo', 'propietario'] },
   { to: '/preoperacionales', label: 'Preoperacionales', icon: 'checklist', roles: ['admin', 'operativo', 'propietario', 'mantenimiento'] },
-  { to: '/rodamiento', label: 'Plan de rodamiento', icon: 'rodamiento', roles: ['admin', 'operativo', 'propietario'] },
+  { to: '/rodamiento', label: 'Ficha de mantenimiento', icon: 'rodamiento', roles: ['admin', 'operativo', 'propietario'] },
   { to: '/mantenimiento', label: 'Plan de mantenimiento', icon: 'mantenimiento', roles: ['admin', 'admin_empresa', 'operativo', 'mantenimiento'] },
   { to: '/cobros', label: 'Cobros', icon: 'fuec', roles: ['admin', 'propietario'] },
   { to: '/empresas', label: 'Empresas', icon: 'empresa', roles: ['admin'] },
