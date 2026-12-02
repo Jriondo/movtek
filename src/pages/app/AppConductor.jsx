@@ -17,6 +17,7 @@ import PasswordInput from '../../components/PasswordInput'
 import PantallaAcceso from '../../components/PantallaAcceso'
 import ModalCambiarPass from '../../components/ModalCambiarPass'
 import PreoperacionalCaptura from './PreoperacionalCaptura'
+import DocumentosApp from './DocumentosApp'
 
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
@@ -397,6 +398,11 @@ function Home({ empresa, user, conductorId, onLogout }) {
     )
   }
 
+  // --- Pantalla: Documentos del vehículo ---
+  if (pantalla === 'documentos') {
+    return <DocumentosApp empresa={empresa} vehiculos={vehiculos} usuario={nombreCond} rol="conductor" primary={primary} onBack={() => setPantalla('home')} />
+  }
+
   // --- Pantalla: elegir vehículo antes de entrar ---
   if (vehiculos.length > 0 && !selId) {
     return (
@@ -461,6 +467,11 @@ function Home({ empresa, user, conductorId, onLogout }) {
                 <span className="text-3xl">🗓️</span>
                 <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Recorridos asignados</span></span>
                 {nuevas > 0 && <span className="absolute right-3 top-3 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nuevas}</span>}
+              </button>
+              <button onClick={() => setPantalla('documentos')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                <span className="text-3xl">📄</span>
+                <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
               </button>
             </div>
 
@@ -861,6 +872,9 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
   if (pantalla === 'rutas') {
     return <RegistroRutas empresa={empresa} vehiculos={vehiculos} primary={primary} onBack={() => setPantalla('home')} />
   }
+  if (pantalla === 'documentos') {
+    return <DocumentosApp empresa={empresa} vehiculos={vehiculos} usuario={nombreUsuario || 'Propietario'} rol="propietario" primary={primary} onBack={() => setPantalla('home')} />
+  }
 
   // Sección FUEC: generar uno nuevo y ver/repetir los anteriores.
   if (pantalla === 'fuec') {
@@ -937,6 +951,10 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
           <button onClick={() => setPantalla('rutas')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
             <span className="text-3xl">🗓️</span>
             <span><span className="block font-display text-lg font-extrabold">Rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Registro de recorridos</span></span>
+          </button>
+          <button onClick={() => setPantalla('documentos')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+            <span className="text-3xl">📄</span>
+            <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
           </button>
         </div>
       </div>
