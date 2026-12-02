@@ -72,10 +72,7 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
             <h2 className="font-display text-lg font-extrabold text-ink">🚗 Hoja de vida — {vehiculo.placa}</h2>
             <p className="text-xs text-ink-soft">{[vehiculo.marca, vehiculo.linea, vehiculo.modelo].filter(Boolean).join(' ')}</p>
           </div>
-          <div className="flex flex-none flex-col items-end gap-2">
-            {foto && <a href={foto.archivo_url} target="_blank" rel="noreferrer"><img src={foto.archivo_url} alt="Vehículo" className="h-16 w-24 rounded-lg object-cover" /></a>}
-            <button onClick={descargar} disabled={generando} className="btn-primary !px-3 !py-1.5 text-xs">{generando ? 'Generando…' : '📥 Descargar PDF'}</button>
-          </div>
+          <button onClick={descargar} disabled={generando} className="btn-primary flex-none !px-3 !py-1.5 text-xs">{generando ? 'Generando…' : '📥 Descargar PDF'}</button>
         </div>
 
         {/* Documentos vigentes */}
