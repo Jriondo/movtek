@@ -95,12 +95,17 @@ export default function Usuarios() {
     if (dupMisma) {
       setMsg(`Ya existe un usuario con el correo ${form.email.trim()} en esta empresa (${rolLabel(dupMisma.rol)}). Usa otro correo o edita el usuario existente.`); return
     }
-    // Nombre de usuario: alias de login. Puede repetirse en las fichas de la MISMA persona
-    // (mismo correo). Solo se bloquea si lo tiene OTRA persona (correo distinto).
+    // Nombre de usuario: alias de login. Es único POR EMPRESA (no entre empresas distintas).
+    // Puede repetirse en las fichas de la MISMA persona (mismo correo). Solo se bloquea si lo
+    // tiene OTRA persona (correo distinto) DENTRO DE LA MISMA empresa.
     if (form.username && form.username.trim()) {
-      const yaUser = await getUsuarioPorUsername(form.username.trim()).catch(() => null)
-      if (yaUser && String(yaUser.id) !== String(form.id) && (yaUser.email || '').trim().toLowerCase() !== emailN) {
-        setMsg(`El nombre de usuario "${form.username.trim()}" ya está en uso${yaUser.nombre ? ` (${yaUser.nombre})` : ''}. Elige otro.`); return
+      const un = form.username.trim().toLowerCase()
+      const yaUser = todos.find((u) => String(u.id) !== String(form.id)
+        && (u.username || '').trim().toLowerCase() === un
+        && (u.email || '').trim().toLowerCase() !== emailN
+        && String(u.empresa_id || '') === String(targetEmp || ''))
+      if (yaUser) {
+        setMsg(`El nombre de usuario "${form.username.trim()}" ya está en uso en esta empresa${yaUser.nombre ? ` (${yaUser.nombre})` : ''}. Elige otro.`); return
       }
     }
     // Teléfono ya usado por otro usuario de la empresa.
