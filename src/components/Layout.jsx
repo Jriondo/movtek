@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
 import Logo from './Logo'
 import Icon from './Icon'
+import ModalCambiarPass from './ModalCambiarPass'
 import AvisoActualizacion from './AvisoActualizacion'
 import AlertaAlmacenamiento from './AlertaAlmacenamiento'
 
@@ -35,8 +37,9 @@ const ROLES_UI = [
 ]
 
 export default function Layout() {
-  const { user, logout, demo, rol, rolReal, verComo, setVerComo, nombreUsuario, usernameUsuario } = useAuth()
+  const { user, logout, demo, rol, rolReal, verComo, setVerComo, nombreUsuario, usernameUsuario, actualizarPassword } = useAuth()
   const { empresa } = useEmpresa()
+  const [modalPass, setModalPass] = useState(false)
   const email = user?.email || 'socio@movtek.app'
   // Mostrar el nombre; si no hay, el nombre de usuario; si no, el correo.
   const mostrar = nombreUsuario || usernameUsuario || email
@@ -52,9 +55,15 @@ export default function Layout() {
 
   return (
     <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
-      {/* Barra superior (móvil) */}
+      {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
       <header className="col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
         <Logo />
+        <div className="ml-auto flex items-center gap-2">
+          <button onClick={() => setModalPass(true)} title="Cambiar contraseña" aria-label="Cambiar contraseña"
+            className="grid h-9 w-9 place-items-center rounded-xl bg-cloud text-base text-ink-soft hover:text-ink">🔑</button>
+          <button onClick={logout} title="Cerrar sesión"
+            className="rounded-xl bg-cloud px-3.5 py-2 text-sm font-bold text-ink-soft hover:text-coral-500">Salir</button>
+        </div>
       </header>
 
       {/* Menú lateral */}
@@ -122,6 +131,8 @@ export default function Layout() {
           <Outlet />
         </div>
       </main>
+
+      {modalPass && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModalPass(false)} />}
     </div>
   )
 }
