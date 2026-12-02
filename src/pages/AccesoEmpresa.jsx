@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { getEmpresaPorSlug } from '../lib/db'
-import { SLUG_URL } from '../lib/baseUrl'
+import { SLUG_EMPRESA } from '../lib/baseUrl'
 import { applyTheme } from '../lib/theme'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -9,7 +9,7 @@ import Login from './Login'
 
 // Página de acceso con la marca de cada empresa: movtek.app/e/<slug>
 export default function AccesoEmpresa() {
-  const slug = SLUG_URL
+  const slug = SLUG_EMPRESA
   const { user } = useAuth()
   const { entrarAEmpresa } = useEmpresa() || {}
   const [empresa, setEmpresa] = useState(undefined)

@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseAux, isSupabaseConfigured } from '../lib/supabase'
 import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado, getEmpresaPorSlug, empresasDeUsuario } from '../lib/db'
-import { SLUG_URL } from '../lib/baseUrl'
+import { SLUG_EMPRESA } from '../lib/baseUrl'
 
 // Para que el correo salga con la marca de la empresa DESDE DONDE se pidió (clave en multi-empresa).
-const EMP_Q = SLUG_URL ? `?emp=${SLUG_URL}` : ''
+const EMP_Q = SLUG_EMPRESA ? `?emp=${SLUG_EMPRESA}` : ''
 
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -35,7 +35,7 @@ export function AuthProvider({ children }) {
     try {
       // Si inició sesión en /e/<empresa>, preferimos su ficha de ESA empresa (clave en multi-empresa).
       let preferId = null
-      if (SLUG_URL) { try { const e = await getEmpresaPorSlug(SLUG_URL); preferId = e?.id || null } catch {} }
+      if (SLUG_EMPRESA) { try { const e = await getEmpresaPorSlug(SLUG_EMPRESA); preferId = e?.id || null } catch {} }
       const reg = await getUsuarioPorEmail(u.email, preferId)
       // Todas las empresas donde el correo tiene ficha activa (para el selector multi-empresa).
       empresasDeUsuario(u.email).then(setEmpresasUsuario).catch(() => setEmpresasUsuario([]))
@@ -114,7 +114,7 @@ export function AuthProvider({ children }) {
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { emailRedirectTo: `${window.location.origin}/login${EMP_Q}`, data: { empresa_slug: SLUG_URL } },
+        options: { emailRedirectTo: `${window.location.origin}/login${EMP_Q}`, data: { empresa_slug: SLUG_EMPRESA } },
       })
       if (error) throw error
       // Si hay sesión, entra; si no, es porque Supabase pide confirmar el correo.
@@ -132,7 +132,7 @@ export function AuthProvider({ children }) {
     const tempPassword = 'Mv' + Math.random().toString(36).slice(2) + '!A9'
     const { data, error } = await supabaseAux.auth.signUp({
       email, password: tempPassword,
-      options: { emailRedirectTo: `${window.location.origin}/nueva-password${EMP_Q}`, data: { empresa_slug: SLUG_URL } },
+      options: { emailRedirectTo: `${window.location.origin}/nueva-password${EMP_Q}`, data: { empresa_slug: SLUG_EMPRESA } },
     })
     // Cierra la sesión auxiliar por si el proyecto no exige confirmación.
     try { await supabaseAux.auth.signOut() } catch {}
@@ -173,7 +173,7 @@ export function AuthProvider({ children }) {
       // Crea la cuenta de acceso (contraseña del conductor).
       const { data: s, error: e2 } = await supabase.auth.signUp({
         email: correo, password,
-        options: { emailRedirectTo: `${window.location.origin}/login${EMP_Q}`, data: { empresa_slug: SLUG_URL } },
+        options: { emailRedirectTo: `${window.location.origin}/login${EMP_Q}`, data: { empresa_slug: SLUG_EMPRESA } },
       })
       if (e2 && !(e2.message || '').toLowerCase().includes('already')) {
         return { ok: false, motivo: 'auth', error: e2.message }

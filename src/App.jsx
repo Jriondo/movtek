@@ -3,7 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { useEmpresa } from './context/EmpresaContext'
 import { slugify } from './lib/db'
-import { SLUG_URL } from './lib/baseUrl'
+import { SLUG_URL, SLUG_EMPRESA } from './lib/baseUrl'
 import Layout from './components/Layout'
 
 // Si una página (trozo de código) no carga —por un despliegue nuevo o caché vieja en el
@@ -74,12 +74,12 @@ function Protected({ children }) {
   const { empresa } = useEmpresa() || {}
   if (loading) return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
   // El conductor solo usa la app de preoperacional (no la plataforma administrativa).
-  if (user && esConductor && (empresa || SLUG_URL)) {
+  if (user && esConductor && (empresa || SLUG_EMPRESA)) {
     return <Navigate to="/app" replace />
   }
   if (!user) {
-    // Dentro de una empresa (/e/slug) mostramos su login con marca; en Movtek, el login general.
-    if (SLUG_URL) return <AccesoEmpresa />
+    // Dentro de una empresa (subdominio o /e/slug) mostramos su login con marca; en Movtek, el login general.
+    if (SLUG_EMPRESA) return <AccesoEmpresa />
     return <Navigate to="/login" replace />
   }
   if (sinAcceso) return (
