@@ -4,6 +4,8 @@ import {
   getMantPreguntas, saveMantPreguntas, MANT_PREGUNTAS_DEFAULT, propietarioTieneVehiculo,
 } from '../lib/db'
 import { subirEvidenciaMant } from '../lib/storage'
+import { descargarExcel } from '../lib/excel'
+import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -29,10 +31,11 @@ export default function PlanMantenimiento() {
   const { empresa } = useEmpresa() || {}
   const { esAdmin, esPropietario, esMantenimiento, propietarioId, rol } = useAuth()
   const puedeGestionar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
-  const puedeRegistrar = puedeGestionar || esMantenimiento  // quién puede registrar uno ya hecho
+  const puedeRegistrar = true  // cualquiera que vea el módulo puede registrar uno ya hecho
   const puedeEditarPreguntas = esAdmin || rol === 'admin_empresa'
 
   const [vehiculos, setVehiculos] = useState([])
+  const [preguntas, setPreguntas] = useState([])
   const [rows, setRows] = useState([])
   const [cargando, setCargando] = useState(true)
   const [estadoF, setEstadoF] = useState('abierto')
@@ -53,6 +56,33 @@ export default function PlanMantenimiento() {
   }
   useEffect(() => { cargarVeh() }, [empresa?.id])
   useEffect(() => { cargar() }, [empresa?.id])
+  useEffect(() => { getMantPreguntas(empresa?.id).then(setPreguntas).catch(() => setPreguntas([])) }, [empresa?.id])
+
+  // Exporta a Excel los mantenimientos filtrados (con el detalle de las respuestas).
+  function exportarExcel() {
+    if (!filtrados.length) { alert('No hay mantenimientos para exportar en este filtro.'); return }
+    const detalle = (r) => {
+      const resp = (r.respuestas && typeof r.respuestas === 'object') ? r.respuestas : {}
+      return preguntas.filter((qp) => { const v = resp[qp.id]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) })
+        .map((qp) => { let v = resp[qp.id]; if (Array.isArray(v)) v = v.join(', '); return `${qp.t}: ${v}` }).join(' | ')
+    }
+    const resTxt = (r) => r.resultado === 'realizado' ? 'Realizado' : r.resultado === 'no_realizado' ? 'No se realizó' : r.resultado === 'aplazado' ? 'Aplazado' : 'Pendiente'
+    const cols = [
+      { label: 'Fecha programada', get: (r) => r.fecha_programada || '' },
+      { label: 'Placa', get: (r) => r.placa || '' },
+      { label: 'Tipo', get: (r) => r.tipo || '' },
+      { label: 'Descripción', get: (r) => r.descripcion || '' },
+      { label: 'Estado', get: (r) => (r.estado_caso || 'abierto') === 'cerrado' ? 'Cerrado' : 'Abierto' },
+      { label: 'Resultado', get: (r) => resTxt(r),
+        color: (r) => r.resultado === 'no_realizado' ? 'FFDC2626' : (r.resultado === 'realizado' ? 'FF16A34A' : (r.resultado === 'aplazado' ? 'FFB45309' : null)) },
+      { label: 'Fecha ejecución', get: (r) => r.fecha_ejecucion || '' },
+      { label: 'Motivo', get: (r) => (r.resultado && r.resultado !== 'realizado') ? (r.motivo || '') : '' },
+      { label: 'Responsable', get: (r) => r.responsable || '' },
+      { label: 'Detalle', get: (r) => detalle(r) },
+      { label: 'Evidencias', get: (r) => Array.isArray(r.evidencias) ? r.evidencias.join('  ') : '' },
+    ]
+    descargarExcel(`Mantenimientos_${fechaLocalISO()}`, cols, filtrados, `PLAN DE MANTENIMIENTO · ${empresa?.nombre || ''}`, { empresa })
+  }
 
   const filtrados = useMemo(() => {
     let base = rows
@@ -77,6 +107,7 @@ export default function PlanMantenimiento() {
         <h1 className="font-display text-2xl font-extrabold text-ink">🔧 Plan de mantenimiento</h1>
         <div className="flex flex-wrap gap-2">
           {puedeEditarPreguntas && <button onClick={() => setModalPreg(true)} className="btn-ghost">📝 Preguntas</button>}
+          <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
           {puedeRegistrar && <button onClick={() => setAccion({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })} className="btn-accent">✓ Registrar hecho</button>}
           {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary">+ Mantenimiento</button>}
         </div>
