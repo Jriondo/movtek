@@ -117,17 +117,17 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
   if (!chequeando && yaHoy) {
     const etiqueta = yaHoy.tipo === TIPO.TALLER ? '🔧 En taller' : yaHoy.tipo === TIPO.DESCANSO ? '🛌 En descanso' : '📋 Preoperacional'
     return (
-      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
         <div className="mx-auto max-w-xl px-4 pb-10 pt-4">
-          <button onClick={onCancel} className="text-sm font-semibold" style={{ color: '#4ade80' }}>← Volver</button>
-          <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>Ya registraste este vehículo hoy</h1>
-          <p className="text-sm" style={{ color: '#8fb6a3' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
-          <div className="mt-5 rounded-2xl px-5 py-5 text-center" style={{ background: '#132a1e', border: '1px solid #1e5a34' }}>
-            <p className="text-sm" style={{ color: '#8fb6a3' }}>Registro de hoy ({fechaLocalISO()})</p>
+          <button onClick={onCancel} className="text-sm font-semibold" style={{ color: 'rgb(var(--brand-300))' }}>← Volver</button>
+          <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>Ya registraste este vehículo hoy</h1>
+          <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
+          <div className="mt-5 rounded-2xl px-5 py-5 text-center" style={{ background: 'var(--app-surface-2)', border: '1px solid #1e5a34' }}>
+            <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Registro de hoy ({fechaLocalISO()})</p>
             <p className="mt-1 font-display text-lg font-extrabold" style={{ color: '#9ff0c2' }}>{etiqueta}{yaHoy.hora ? ` · ${yaHoy.hora}` : ''}</p>
-            <p className="mt-2 text-xs" style={{ color: '#8fb6a3' }}>No puedes hacer otro registro para este vehículo el mismo día.</p>
+            <p className="mt-2 text-xs" style={{ color: 'var(--app-text-soft)' }}>No puedes hacer otro registro para este vehículo el mismo día.</p>
           </div>
-          <button onClick={onCancel} className="mt-5 w-full rounded-2xl px-5 py-3.5 text-center font-extrabold" style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>Entendido</button>
+          <button onClick={onCancel} className="mt-5 w-full rounded-2xl px-5 py-3.5 text-center font-extrabold" style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012' }}>Entendido</button>
         </div>
       </div>
     )
@@ -136,16 +136,16 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
   // ---------- PASO 1: elegir estado del día ----------
   if (!estado) {
     return (
-      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
         <div className="mx-auto max-w-xl px-4 pb-10 pt-4">
-          <button onClick={onCancel} className="text-sm font-semibold" style={{ color: '#4ade80' }}>← Volver</button>
-          <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>¿Cómo está el vehículo hoy?</h1>
-          <p className="text-sm" style={{ color: '#8fb6a3' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
+          <button onClick={onCancel} className="text-sm font-semibold" style={{ color: 'rgb(var(--brand-300))' }}>← Volver</button>
+          <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>¿Cómo está el vehículo hoy?</h1>
+          <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
 
           <div className="mt-5 flex flex-col gap-3">
             <button onClick={() => setEstado('operaciones')}
               className="rounded-2xl px-5 py-4 text-left"
-              style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012', boxShadow: '0 12px 26px -10px #17d36f' }}>
+              style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012', boxShadow: '0 12px 26px -10px rgb(var(--brand-400))' }}>
               <span className="block font-display text-lg font-extrabold">🚍 En operaciones</span>
               <span className="block text-sm" style={{ color: '#063' }}>Hacer la revisión preoperacional y firmar</span>
             </button>
@@ -171,11 +171,11 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
   if (estado === 'taller' || estado === 'descanso') {
     const esTaller = estado === 'taller'
     return (
-      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
         <div className="mx-auto max-w-xl px-4 pb-10 pt-4">
-          <button onClick={() => { setEstado(''); setError('') }} className="text-sm font-semibold" style={{ color: '#4ade80' }}>← Cambiar estado</button>
-          <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>{esTaller ? '🔧 Vehículo en taller' : '🛌 Vehículo en descanso'}</h1>
-          <p className="text-sm" style={{ color: '#8fb6a3' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
+          <button onClick={() => { setEstado(''); setError('') }} className="text-sm font-semibold" style={{ color: 'rgb(var(--brand-300))' }}>← Cambiar estado</button>
+          <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>{esTaller ? '🔧 Vehículo en taller' : '🛌 Vehículo en descanso'}</h1>
+          <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
 
           {error && <p className="mt-3 rounded-xl bg-coral-400/15 px-4 py-2.5 text-sm font-semibold text-coral-500">{error}</p>}
 
@@ -197,11 +197,11 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
 
   // ---------- PASO 2b: OPERACIONES (preoperacional completa) ----------
   return (
-    <div className="min-h-screen" style={{ background: '#0e1512' }}>
+    <div className="min-h-screen" style={{ background: 'var(--app-bg)' }}>
     <div className="mx-auto max-w-xl px-4 pb-28 pt-4">
-      <button onClick={() => { setEstado(''); setError('') }} className="text-sm font-semibold" style={{ color: '#4ade80' }}>← Cambiar estado</button>
-      <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>Revisión preoperacional</h1>
-      <p className="text-sm" style={{ color: '#8fb6a3' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
+      <button onClick={() => { setEstado(''); setError('') }} className="text-sm font-semibold" style={{ color: 'rgb(var(--brand-300))' }}>← Cambiar estado</button>
+      <h1 className="mt-1 font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>Revisión preoperacional</h1>
+      <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
 
       {error && <p className="mt-3 rounded-xl bg-coral-400/15 px-4 py-2.5 text-sm font-semibold text-coral-500">{error}</p>}
 

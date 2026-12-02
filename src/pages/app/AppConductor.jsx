@@ -59,10 +59,10 @@ export default function AppConductor() {
   if (empresa === undefined) return (
     <Pantalla>
       <div className="text-center">
-        <p style={{ color: '#8fb6a3' }}>Cargando…</p>
+        <p style={{ color: 'var(--app-text-soft)' }}>Cargando…</p>
         {tardando && (
           <div className="mt-4">
-            <p className="text-sm" style={{ color: '#8fb6a3' }}>Está tardando más de lo normal.</p>
+            <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Está tardando más de lo normal.</p>
             <button onClick={recargarLimpio} className="btn-primary mt-3">↻ Reintentar</button>
           </div>
         )}
@@ -73,15 +73,15 @@ export default function AppConductor() {
     <Pantalla>
       <div className="text-center">
         <div className="text-4xl">🔎</div>
-        <h1 className="mt-3 font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>Empresa no encontrada</h1>
-        <p className="mt-1 text-sm" style={{ color: '#8fb6a3' }}>Verifica el enlace con tu empresa.</p>
+        <h1 className="mt-3 font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>Empresa no encontrada</h1>
+        <p className="mt-1 text-sm" style={{ color: 'var(--app-text-soft)' }}>Verifica el enlace con tu empresa.</p>
       </div>
     </Pantalla>
   )
 
   // Mientras se restaura la sesión guardada, no mostramos el login (evita que al
   // refrescar parezca que te sacó). Solo si ya terminó de cargar y no hay sesión.
-  if (authLoading) return <Pantalla><p style={{ color: '#8fb6a3' }}>Cargando…</p></Pantalla>
+  if (authLoading) return <Pantalla><p style={{ color: 'var(--app-text-soft)' }}>Cargando…</p></Pantalla>
   if (!user) return <LoginConductor empresa={empresa} onLogin={login} />
   // Administrativos (superadmin, admin de empresa, operativo y mantenimiento) → plataforma completa,
   // con los MISMOS módulos que en la web (ya es responsive y está organizada).
@@ -97,8 +97,8 @@ export default function AppConductor() {
       <Pantalla>
         <div className="text-center">
           <div className="text-4xl">🔒</div>
-          <h1 className="mt-3 font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>Sin acceso</h1>
-          <p className="mt-1 text-sm" style={{ color: '#8fb6a3' }}>Tu usuario no está habilitado en {empresa?.nombre}. Habla con tu empresa.</p>
+          <h1 className="mt-3 font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>Sin acceso</h1>
+          <p className="mt-1 text-sm" style={{ color: 'var(--app-text-soft)' }}>Tu usuario no está habilitado en {empresa?.nombre}. Habla con tu empresa.</p>
           <button onClick={logout} className="btn-ghost mt-4">Salir</button>
         </div>
       </Pantalla>
@@ -109,7 +109,7 @@ export default function AppConductor() {
 
 function Pantalla({ children }) {
   // Mismo fondo oscuro que la app, para que no haya parpadeo claro→oscuro al cargar.
-  return <div className="grid min-h-screen place-items-center p-6" style={{ background: '#0e1512', color: '#cfeede' }}>{children}</div>
+  return <div className="grid min-h-screen place-items-center p-6" style={{ background: 'var(--app-bg)', color: 'var(--app-text-soft)' }}>{children}</div>
 }
 
 // ---------- LOGIN / REGISTRO del conductor (marca de la empresa) ----------
@@ -357,7 +357,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
 
   useRecordatorio({ pendiente: !hoy && !!vehiculo, empresa })
 
-  if (cargando) return <Pantalla><p style={{ color: '#8fb6a3' }}>Cargando tu información…</p></Pantalla>
+  if (cargando) return <Pantalla><p style={{ color: 'var(--app-text-soft)' }}>Cargando tu información…</p></Pantalla>
 
   if (pantalla === 'captura' && vehiculo && conductor) {
     return <PreoperacionalCaptura empresa={empresa} vehiculo={vehiculo} conductor={conductor}
@@ -373,7 +373,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
 
   const Header = () => (
     <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
-      style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, #0e9488 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px #0e9488' }}>
+      style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, rgb(var(--brand-600)) 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px rgb(var(--brand-600))' }}>
       {empresa?.logo_url
         ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
         : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
@@ -385,11 +385,11 @@ function Home({ empresa, user, conductorId, onLogout }) {
   // --- Pantalla: Mis rutas (programación del conductor) ---
   if (pantalla === 'rutas') {
     return (
-      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
         <Header />
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
-          <button onClick={() => setPantalla('home')} className="mb-3 text-sm font-semibold" style={{ color: '#8fb6a3' }}>← Volver</button>
-          <h1 className="mb-3 font-display text-2xl font-extrabold" style={{ color: '#eafff3' }}>🗓️ Mis rutas</h1>
+          <button onClick={() => setPantalla('home')} className="mb-3 text-sm font-semibold" style={{ color: 'var(--app-text-soft)' }}>← Volver</button>
+          <h1 className="mb-3 font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>🗓️ Mis rutas</h1>
           <MiProgramacion empresa={empresa} conductor={conductor} vehiculos={vehiculos} primary={primary} />
         </div>
         {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
@@ -400,18 +400,18 @@ function Home({ empresa, user, conductorId, onLogout }) {
   // --- Pantalla: elegir vehículo antes de entrar ---
   if (vehiculos.length > 0 && !selId) {
     return (
-      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
         <Header />
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
-          <p className="text-sm" style={{ color: '#8fb6a3' }}>Hola, {nombreCond}</p>
-          <h1 className="mb-1 font-display text-2xl font-extrabold" style={{ color: '#eafff3' }}>Elige tu vehículo</h1>
-          <p className="mb-4 text-sm" style={{ color: '#8fb6a3' }}>Selecciona con cuál vas a trabajar hoy.</p>
+          <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola, {nombreCond}</p>
+          <h1 className="mb-1 font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>Elige tu vehículo</h1>
+          <p className="mb-4 text-sm" style={{ color: 'var(--app-text-soft)' }}>Selecciona con cuál vas a trabajar hoy.</p>
           <div className="flex flex-col gap-3">
             {vehiculos.map((v) => (
               <button key={v.id} onClick={() => elegirVehiculo(v.id)} className="rounded-2xl border px-5 py-4 text-left"
-                style={{ borderColor: '#203a2d', background: '#13201a' }}>
-                <span className="block font-display text-xl font-extrabold" style={{ color: '#eafff3' }}>{v.placa}</span>
-                <span className="block text-sm" style={{ color: '#8fb6a3' }}>{v.marca} {v.modelo} · Móvil {v.numero_interno || '—'}</span>
+                style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                <span className="block font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>{v.placa}</span>
+                <span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>{v.marca} {v.modelo} · Móvil {v.numero_interno || '—'}</span>
               </button>
             ))}
           </div>
@@ -423,11 +423,11 @@ function Home({ empresa, user, conductorId, onLogout }) {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+    <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
       <Header />
       <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
-        <p className="text-sm" style={{ color: '#8fb6a3' }}>Hola,</p>
-        <h1 className="font-display text-2xl font-extrabold" style={{ color: '#eafff3' }}>{nombreCond}</h1>
+        <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola,</p>
+        <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>{nombreCond}</h1>
 
         {!conductor && (
           <p className="mt-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: '#2a2410', color: '#f5d98a' }}>
@@ -441,10 +441,10 @@ function Home({ empresa, user, conductorId, onLogout }) {
           <>
             {/* Vehículo activo + cambiar */}
             {vehiculo && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl px-4 py-2.5" style={{ background: '#132a1e', border: '1px solid #22e07a' }}>
-                <span className="font-display text-base font-extrabold" style={{ color: '#eafff3' }}>🚍 {vehiculo.placa}</span>
-                <span className="text-xs" style={{ color: '#8fb6a3' }}>Móvil {vehiculo.numero_interno || '—'}</span>
-                {vehiculos.length > 1 && <button onClick={() => elegirVehiculo('')} className="ml-auto rounded-lg px-2.5 py-1 text-xs font-bold" style={{ background: '#0e9488', color: '#042012' }}>Cambiar</button>}
+              <div className="mt-3 flex items-center gap-2 rounded-xl px-4 py-2.5" style={{ background: 'var(--app-surface-2)', border: '1px solid rgb(var(--brand-400))' }}>
+                <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>🚍 {vehiculo.placa}</span>
+                <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {vehiculo.numero_interno || '—'}</span>
+                {vehiculos.length > 1 && <button onClick={() => elegirVehiculo('')} className="ml-auto rounded-lg px-2.5 py-1 text-xs font-bold" style={{ background: 'rgb(var(--brand-600))', color: '#042012' }}>Cambiar</button>}
               </div>
             )}
 
@@ -452,14 +452,14 @@ function Home({ empresa, user, conductorId, onLogout }) {
             <div className="mt-5 flex flex-col gap-3">
               <button onClick={() => setPantalla('captura')} disabled={!vehiculo || !conductor}
                 className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left disabled:opacity-50"
-                style={{ background: `linear-gradient(135deg, ${primary}, #0fb98f)`, color: '#042012', boxShadow: `0 12px 26px -12px ${primary}` }}>
+                style={{ background: `linear-gradient(135deg, ${primary}, rgb(var(--brand-400)))`, color: '#042012', boxShadow: `0 12px 26px -12px ${primary}` }}>
                 <span className="text-3xl">📋</span>
                 <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: '#063' }}>Registrar el día (operaciones, taller o descanso)</span></span>
               </button>
               <button onClick={verRutas} className="relative flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
-                style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+                style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
                 <span className="text-3xl">🗓️</span>
-                <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: '#8fb6a3' }}>Recorridos asignados</span></span>
+                <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Recorridos asignados</span></span>
                 {nuevas > 0 && <span className="absolute right-3 top-3 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nuevas}</span>}
               </button>
             </div>
@@ -467,7 +467,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
             {/* Estado del día */}
             {hoy ? (
               <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold"
-                style={hoy.tipo === TIPO.PREOP ? { background: '#132a1e', color: '#8ff0bd' } : { background: '#17221d', color: '#9fc3b2' }}>
+                style={hoy.tipo === TIPO.PREOP ? { background: 'var(--app-surface-2)', color: '#8ff0bd' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
                 {hoy.tipo === TIPO.PREOP && `✅ Ya hiciste la preoperacional hoy (${hoy.hora || ''}).`}
                 {hoy.tipo === TIPO.TALLER && '🔧 Reportaste este vehículo EN TALLER hoy.'}
                 {hoy.tipo === TIPO.DESCANSO && '🛌 Reportaste este vehículo EN DESCANSO hoy.'}
@@ -583,18 +583,18 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       <div className="mb-2 flex flex-wrap gap-1.5">
         {[['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(([v, l]) => (
           <button key={v} onClick={() => setVista(v)} className="rounded-lg px-3 py-1.5 text-xs font-bold"
-            style={vista === v ? { background: primary, color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>{l}</button>
+            style={vista === v ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>{l}</button>
         ))}
       </div>
       <div className="mb-2 flex flex-wrap gap-1.5">
         {[['todos', 'Todas'], ['pendiente', 'Pendientes'], ['realizado', 'Realizadas'], ['cancelado', 'Canceladas']].map(([v, l]) => (
           <button key={v} onClick={() => setEstadoF(v)} className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
-            style={estadoF === v ? { background: '#0e9488', color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>{l}</button>
+            style={estadoF === v ? { background: 'rgb(var(--brand-600))', color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>{l}</button>
         ))}
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: '#13201a', color: '#8fb6a3' }}>
+        <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
           No hay rutas {estadoF !== 'todos' ? ({ pendiente: 'pendientes', realizado: 'realizadas', cancelado: 'canceladas' }[estadoF]) + ' ' : ''}{vista === 'hoy' ? 'para hoy' : vista === 'semana' ? 'esta semana' : vista === 'mes' ? 'este mes' : 'este año'}.
         </div>
       ) : (
@@ -608,18 +608,18 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
             const iniciado = !!horaI && !completado && !cancelado
             const pendiente = !completado && !cancelado
             return (
-              <div key={r.id} className="rounded-xl px-3 py-2.5" style={{ background: cancelado ? '#241515' : '#13201a', border: `1px solid ${cancelado ? '#4a2a2a' : iniciado ? '#2a5a3a' : '#203a2d'}` }}>
+              <div key={r.id} className="rounded-xl px-3 py-2.5" style={{ background: cancelado ? '#241515' : 'var(--app-surface)', border: `1px solid ${cancelado ? '#4a2a2a' : iniciado ? '#2a5a3a' : 'var(--app-line)'}` }}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold capitalize" style={{ color: '#8fb6a3' }}>{fechaCorta(r.fecha)}{r.descripcion ? ` · ${r.descripcion}` : ''}</span>
+                  <span className="text-xs font-bold capitalize" style={{ color: 'var(--app-text-soft)' }}>{fechaCorta(r.fecha)}{r.descripcion ? ` · ${r.descripcion}` : ''}</span>
                   {hora && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums" style={{ background: '#172a12', color: '#b6f08a' }}>Asignada {hora}</span>}
                 </div>
-                <p className="font-display text-base font-extrabold" style={{ color: '#eafff3' }}>{r.ruta || 'Sin ruta'}</p>
-                {(r.origen || r.destino) && <p className="text-xs" style={{ color: '#8fb6a3' }}>{r.origen || '—'} → {r.destino || '—'}</p>}
+                <p className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.ruta || 'Sin ruta'}</p>
+                {(r.origen || r.destino) && <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.origen || '—'} → {r.destino || '—'}</p>}
                 <p className="text-[11px]" style={{ color: '#5f8a74' }}>{[r.placa, r.empresa_cliente].filter(Boolean).join(' · ')}</p>
 
                 {/* Tiempos reales */}
                 {(horaI || horaF) && (
-                  <p className="mt-1 text-[11px] tabular-nums" style={{ color: '#8fb6a3' }}>
+                  <p className="mt-1 text-[11px] tabular-nums" style={{ color: 'var(--app-text-soft)' }}>
                     {horaI && <>▶ Inició <b style={{ color: '#b6f08a' }}>{horaI}</b></>}
                     {horaF && <> · ⏹ Terminó <b style={{ color: '#7dffb9' }}>{horaF}</b></>}
                   </p>
@@ -635,7 +635,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                       <div className="mt-2 flex gap-2">
                         <button onClick={() => puedeIniciar && iniciarServicio(r)} disabled={!puedeIniciar}
                           className="flex-1 rounded-lg py-2 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
-                          style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>▶ Iniciar</button>
+                          style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012' }}>▶ Iniciar</button>
                         <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
                       </div>
                       {!puedeIniciar && hora && <p className="mt-1 text-[10px] font-semibold" style={{ color: '#f5d98a' }}>⏳ Podrás iniciar a partir de las {hora}{r.fecha > hoyISO ? ` del ${fechaCorta(r.fecha)}` : ''}.</p>}
@@ -646,7 +646,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                 {iniciado && (
                   <div className="mt-2 flex gap-2">
                     <button onClick={() => setAccion({ tipo: 'terminar', servicio: r })}
-                      className="flex-1 rounded-lg py-2 text-xs font-extrabold" style={{ background: 'linear-gradient(135deg,#17d36f,#0fb98f)', color: '#042012' }}>✓ Terminé</button>
+                      className="flex-1 rounded-lg py-2 text-xs font-extrabold" style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012' }}>✓ Terminé</button>
                     <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
                   </div>
                 )}
@@ -693,7 +693,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
         <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicio ? ` · inició ${(s.hora_inicio || '').slice(0, 5)}` : (s.hora_inicial ? ` · asignada ${(s.hora_inicial || '').slice(0, 5)}` : '')}</p>
         {esTerminar ? (
           <>
-            <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#132a1e', color: '#8ff0bd' }}>
+            <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: 'var(--app-surface-2)', color: '#8ff0bd' }}>
               🕒 La hora de finalización se registra automáticamente al terminar.
             </p>
             <div className="mt-4">
@@ -865,7 +865,7 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
   // Sección FUEC: generar uno nuevo y ver/repetir los anteriores.
   if (pantalla === 'fuec') {
     return (
-      <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
         <header className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: primary }}>
           <button onClick={() => setPantalla('home')} className="text-sm font-semibold">← Volver</button>
           <span className="font-display text-base font-extrabold">📄 FUEC</span>
@@ -878,22 +878,22 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
           </button>
 
           <div className="mt-6">
-            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#8fb6a3' }}>Tus FUEC</p>
+            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--app-text-soft)' }}>Tus FUEC</p>
             {cargando ? (
               <p className="text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
             ) : fuecs.length === 0 ? (
-              <p className="rounded-xl px-4 py-3 text-sm" style={{ background: '#13201a', color: '#8fb6a3' }}>Aún no hay FUEC. Genera el primero con el botón de arriba.</p>
+              <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Aún no hay FUEC. Genera el primero con el botón de arriba.</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {fuecs.map((f) => (
-                  <div key={f.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: '#203a2d', background: '#13201a' }}>
+                  <div key={f.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold" style={{ color: '#eafff3' }}>{f.placa || '—'} · FUEC {f.contrato_hijo || f.numero_fuec || ''}</p>
-                      <p className="truncate text-xs" style={{ color: '#8fb6a3' }}>Vigencia: {f.vigencia_inicio || '—'} a {f.vigencia_fin || '—'}</p>
+                      <p className="truncate text-sm font-bold" style={{ color: 'var(--app-text)' }}>{f.placa || '—'} · FUEC {f.contrato_hijo || f.numero_fuec || ''}</p>
+                      <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>Vigencia: {f.vigencia_inicio || '—'} a {f.vigencia_fin || '—'}</p>
                     </div>
                     <div className="flex flex-none gap-1.5">
                       <button onClick={() => repetir(f.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: primary, color: '#042012' }}>Repetir</button>
-                      <button onClick={() => verGenerado(f.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: '#1c2f26', color: '#cfeede' }}>Ver</button>
+                      <button onClick={() => verGenerado(f.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text-soft)' }}>Ver</button>
                     </div>
                   </div>
                 ))}
@@ -908,9 +908,9 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
 
   // HOME de la app de FUEC (mismo diseño oscuro que el conductor).
   return (
-    <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+    <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
       <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
-        style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, #0e9488 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px #0e9488' }}>
+        style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, rgb(var(--brand-600)) 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px rgb(var(--brand-600))' }}>
         {empresa?.logo_url
           ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
           : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
@@ -919,24 +919,24 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
       </header>
 
       <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
-        <p className="text-sm" style={{ color: '#8fb6a3' }}>Hola,</p>
-        <h1 className="font-display text-2xl font-extrabold" style={{ color: '#eafff3', wordBreak: 'break-word' }}>
+        <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola,</p>
+        <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)', wordBreak: 'break-word' }}>
           {nombreUsuario || (condProp && `${condProp.nombres || ''} ${condProp.apellidos || ''}`.trim()) || 'Propietario'}
         </h1>
 
         {/* Tres secciones */}
         <div className="mt-5 flex flex-col gap-3">
-          <button onClick={() => setPantalla('preopPick')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+          <button onClick={() => setPantalla('preopPick')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
             <span className="text-3xl">📋</span>
-            <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: '#8fb6a3' }}>Revisar un vehículo</span></span>
+            <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Revisar un vehículo</span></span>
           </button>
           <button onClick={() => setPantalla('fuec')} className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left text-white shadow-glow" style={{ background: primary }}>
             <span className="text-3xl">📄</span>
             <span><span className="block font-display text-lg font-extrabold">FUEC</span><span className="block text-sm text-white/85">Generar y ver tus FUEC</span></span>
           </button>
-          <button onClick={() => setPantalla('rutas')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: '#203a2d', background: '#13201a', color: '#eafff3' }}>
+          <button onClick={() => setPantalla('rutas')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
             <span className="text-3xl">🗓️</span>
-            <span><span className="block font-display text-lg font-extrabold">Rutas</span><span className="block text-sm" style={{ color: '#8fb6a3' }}>Registro de recorridos</span></span>
+            <span><span className="block font-display text-lg font-extrabold">Rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Registro de recorridos</span></span>
           </button>
         </div>
       </div>
@@ -992,7 +992,7 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
   const EST = {
     vencido: { label: '🔴 Vencido', bg: '#3a1510', color: '#ffb4a2' },
     proximo: { label: '🟠 Próximo', bg: '#33280d', color: '#ffd98a' },
-    ok: { label: '🟢 Al día', bg: '#12271b', color: '#9ff0c2' },
+    ok: { label: '🟢 Al día', bg: 'var(--app-surface-2)', color: '#9ff0c2' },
   }
 
   const pendientes = useMemo(() => {
@@ -1019,9 +1019,9 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
   const nombreTipoPreop = (t) => t === TIPO.TALLER ? '🔧 En taller' : t === TIPO.DESCANSO ? '🛌 En descanso' : '📋 Preoperacional'
 
   return (
-    <div className="min-h-screen" style={{ background: '#0e1512', color: '#e6f2ec' }}>
+    <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
       <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
-        style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, #0e9488 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px #0e9488' }}>
+        style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, rgb(var(--brand-600)) 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px rgb(var(--brand-600))' }}>
         {empresa?.logo_url
           ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
           : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
@@ -1030,8 +1030,8 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
       </header>
 
       <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
-        <p className="text-sm" style={{ color: '#8fb6a3' }}>Hola,</p>
-        <h1 className="font-display text-2xl font-extrabold" style={{ color: '#eafff3', wordBreak: 'break-word' }}>{nombreUsuario || 'Mantenimiento'}</h1>
+        <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola,</p>
+        <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)', wordBreak: 'break-word' }}>{nombreUsuario || 'Mantenimiento'}</h1>
 
         <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: vehiculos[0]?.id || '' })}
           className="mt-4 w-full rounded-2xl px-5 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
@@ -1042,11 +1042,11 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
         {/* Pestañas */}
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button onClick={() => setSeccion('mant')} className="rounded-xl py-2.5 text-sm font-extrabold"
-            style={seccion === 'mant' ? { background: primary, color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>
+            style={seccion === 'mant' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
             🔧 Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
           </button>
           <button onClick={() => setSeccion('preop')} className="rounded-xl py-2.5 text-sm font-extrabold"
-            style={seccion === 'preop' ? { background: primary, color: '#042012' } : { background: '#13201a', color: '#8fb6a3' }}>
+            style={seccion === 'preop' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
             📋 Preop. de hoy
           </button>
         </div>
@@ -1056,18 +1056,18 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
         ) : seccion === 'mant' ? (
           <div className="mt-4 flex flex-col gap-2">
             {pendientes.length === 0 ? (
-              <p className="rounded-xl px-4 py-3 text-sm" style={{ background: '#12271b', color: '#9ff0c2' }}>✅ No hay mantenimientos pendientes. Todo al día.</p>
+              <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ No hay mantenimientos pendientes. Todo al día.</p>
             ) : pendientes.map(({ plan, veh, est, km }) => (
-              <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: '#203a2d', background: '#13201a' }}>
+              <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                 <div className="flex items-center gap-2">
-                  <span className="font-display text-base font-extrabold" style={{ color: '#eafff3' }}>{veh?.placa || plan.placa || '—'}</span>
-                  <span className="text-xs" style={{ color: '#8fb6a3' }}>Móvil {veh?.numero_interno || '—'}</span>
+                  <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{veh?.placa || plan.placa || '—'}</span>
+                  <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {veh?.numero_interno || '—'}</span>
                   <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: EST[est].bg, color: EST[est].color }}>{EST[est].label}</span>
                 </div>
-                <p className="mt-1 text-sm font-bold" style={{ color: '#cfeede' }}>{plan.tipo}</p>
-                <p className="text-xs" style={{ color: '#8fb6a3' }}>
-                  Próximo: {plan.proxima_fecha ? <b style={{ color: '#eafff3' }}>{plan.proxima_fecha}</b> : '—'}
-                  {plan.proximo_km ? <> · <b style={{ color: '#eafff3' }}>{Number(plan.proximo_km).toLocaleString()} km</b></> : ''}
+                <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>{plan.tipo}</p>
+                <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>
+                  Próximo: {plan.proxima_fecha ? <b style={{ color: 'var(--app-text)' }}>{plan.proxima_fecha}</b> : '—'}
+                  {plan.proximo_km ? <> · <b style={{ color: 'var(--app-text)' }}>{Number(plan.proximo_km).toLocaleString()} km</b></> : ''}
                   {km !== '' ? <> · actual {Number(km).toLocaleString()} km</> : ''}
                 </p>
                 <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: plan.vehiculo_id, plan_id: plan.id, tipo: plan.tipo, km })}
@@ -1080,14 +1080,14 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
             <div>
               <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#9ff0c2' }}>✅ Ya hicieron la del día ({preopsHoy.length})</p>
               {preopsHoy.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: '#13201a', color: '#8fb6a3' }}>Nadie ha registrado el día todavía.</p>
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Nadie ha registrado el día todavía.</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {preopsHoy.map((r) => (
-                    <div key={r.id} className="flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: '#203a2d', background: '#13201a' }}>
+                    <div key={r.id} className="flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold" style={{ color: '#eafff3' }}>{r.placa || '—'} · {r.conductor_nombre || '—'}</p>
-                        <p className="truncate text-xs" style={{ color: '#8fb6a3' }}>{nombreTipoPreop(r.tipo)} · {r.hora || ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
+                        <p className="truncate text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'} · {r.conductor_nombre || '—'}</p>
+                        <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{nombreTipoPreop(r.tipo)} · {r.hora || ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
                       </div>
                       {(!r.tipo || r.tipo === TIPO.PREOP) && r.estado_general === 'novedad' && (
                         <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#3a1510', color: '#ffb4a2' }}>⚠️ Novedad</span>
@@ -1100,11 +1100,11 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
             <div>
               <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#ffd98a' }}>⏳ Falta la del día ({sinPreop.length})</p>
               {sinPreop.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: '#12271b', color: '#9ff0c2' }}>Todos los vehículos registraron el día. 👏</p>
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>Todos los vehículos registraron el día. 👏</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {sinPreop.map((v) => (
-                    <span key={v.id} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: '#13201a', color: '#cfeede', border: '1px solid #203a2d' }}>{v.placa}</span>
+                    <span key={v.id} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)', border: '1px solid var(--app-line)' }}>{v.placa}</span>
                   ))}
                 </div>
               )}
@@ -1115,12 +1115,12 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
         {/* Últimos mantenimientos registrados */}
         {seccion === 'mant' && !cargando && registros.length > 0 && (
           <div className="mt-6">
-            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#8fb6a3' }}>Últimos registrados</p>
+            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--app-text-soft)' }}>Últimos registrados</p>
             <div className="flex flex-col gap-2">
               {registros.slice(0, 10).map((r) => (
-                <div key={r.id} className="rounded-xl border px-3 py-2.5" style={{ borderColor: '#203a2d', background: '#13201a' }}>
-                  <p className="text-sm font-bold" style={{ color: '#eafff3' }}>{r.placa || '—'} · {r.tipo || '—'}</p>
-                  <p className="truncate text-xs" style={{ color: '#8fb6a3' }}>{r.fecha}{r.km ? ` · ${Number(r.km).toLocaleString()} km` : ''}{r.taller ? ` · ${r.taller}` : ''}{r.descripcion ? ` · ${r.descripcion}` : ''}</p>
+                <div key={r.id} className="rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                  <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'} · {r.tipo || '—'}</p>
+                  <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.fecha}{r.km ? ` · ${Number(r.km).toLocaleString()} km` : ''}{r.taller ? ` · ${r.taller}` : ''}{r.descripcion ? ` · ${r.descripcion}` : ''}</p>
                 </div>
               ))}
             </div>
@@ -1142,15 +1142,15 @@ function ModalMantApp({ base, vehiculos, tipos, onClose, onSave }) {
     descripcion: base.descripcion || '', taller: base.taller || '', costo: base.costo || '',
   })
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
-  const inputDark = { background: '#0e1512', borderColor: '#203a2d', color: '#eafff3' }
+  const inputDark = { background: 'var(--app-bg)', borderColor: 'var(--app-line)', color: 'var(--app-text)' }
   const puede = f.vehiculo_id && f.fecha && f.tipo
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" style={{ background: 'rgba(0,0,0,.6)' }} onClick={onClose}>
-      <div className="w-full max-w-sm rounded-2xl p-5" style={{ background: '#13201a', border: '1px solid #203a2d', color: '#e6f2ec' }} onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-extrabold" style={{ color: '#eafff3' }}>{base.id ? 'Editar mantenimiento' : 'Registrar mantenimiento'}</h2>
+      <div className="w-full max-w-sm rounded-2xl p-5" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)', color: 'var(--app-text)' }} onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold" style={{ color: 'var(--app-text)' }}>{base.id ? 'Editar mantenimiento' : 'Registrar mantenimiento'}</h2>
         <div className="mt-3 flex flex-col gap-3">
           <div>
-            <label className="text-xs font-bold" style={{ color: '#8fb6a3' }}>Vehículo</label>
+            <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Vehículo</label>
             <select className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.vehiculo_id} onChange={(e) => set('vehiculo_id', e.target.value)}>
               <option value="">Elige…</option>
               {vehiculos.map((v) => <option key={v.id} value={v.id}>{v.placa} · Móvil {v.numero_interno || '—'}</option>)}
@@ -1158,39 +1158,39 @@ function ModalMantApp({ base, vehiculos, tipos, onClose, onSave }) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold" style={{ color: '#8fb6a3' }}>Fecha</label>
+              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Fecha</label>
               <input type="date" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.fecha} onChange={(e) => set('fecha', e.target.value)} />
             </div>
             <div>
-              <label className="text-xs font-bold" style={{ color: '#8fb6a3' }}>Kilometraje</label>
+              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Kilometraje</label>
               <input inputMode="numeric" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.km} onChange={(e) => set('km', e.target.value)} />
             </div>
           </div>
           <div>
-            <label className="text-xs font-bold" style={{ color: '#8fb6a3' }}>Tipo</label>
+            <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Tipo</label>
             <select className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.tipo} onChange={(e) => set('tipo', e.target.value)}>
               {tipos.map((t) => <option key={t}>{t}</option>)}
               {f.tipo && !tipos.includes(f.tipo) && <option>{f.tipo}</option>}
             </select>
           </div>
           <div>
-            <label className="text-xs font-bold" style={{ color: '#8fb6a3' }}>Descripción</label>
+            <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Descripción</label>
             <textarea className="mt-1 h-16 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)} placeholder="Qué se hizo…" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold" style={{ color: '#8fb6a3' }}>Taller</label>
+              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Taller</label>
               <input className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.taller} onChange={(e) => set('taller', e.target.value)} />
             </div>
             <div>
-              <label className="text-xs font-bold" style={{ color: '#8fb6a3' }}>Costo</label>
+              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Costo</label>
               <input inputMode="numeric" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.costo} onChange={(e) => set('costo', e.target.value)} />
             </div>
           </div>
         </div>
         <div className="mt-4 flex gap-2">
-          <button onClick={onClose} className="ml-auto rounded-xl px-4 py-2 text-sm font-bold" style={{ background: '#1c2f26', color: '#cfeede' }}>Cancelar</button>
-          <button onClick={() => puede && onSave(f)} disabled={!puede} className="rounded-xl px-4 py-2 text-sm font-extrabold" style={{ background: puede ? '#16a34a' : '#20352a', color: puede ? '#042012' : '#5f7d6e' }}>Guardar</button>
+          <button onClick={onClose} className="ml-auto rounded-xl px-4 py-2 text-sm font-bold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text-soft)' }}>Cancelar</button>
+          <button onClick={() => puede && onSave(f)} disabled={!puede} className="rounded-xl px-4 py-2 text-sm font-extrabold" style={{ background: puede ? '#16a34a' : 'var(--app-line)', color: puede ? '#042012' : '#5f7d6e' }}>Guardar</button>
         </div>
       </div>
     </div>
