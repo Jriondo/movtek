@@ -11,6 +11,8 @@ const VACIO = {
   contrato_maestro_nro: '', contrato_hijo_nro: '', asignar_objeto: false, objeto_contrato: '',
   doc_responsable: '', nombre_responsable: '', telefono_responsable: '',
   tipo_direccion: 'catastral', direccion: '',
+  // Contrato con fechas: 'si' despliega fecha inicial y final (sirve de recordatorio en el FUEC).
+  tiene_contrato: 'no', contrato_fecha_inicio: '', contrato_fecha_fin: '',
   // Vehículos asociados: 'todos' (todo el parque) o 'seleccion' (solo los marcados).
   vehiculos_scope: 'todos', vehiculos_ids: [],
   // Campos auxiliares para construir la dirección (no se guardan):
@@ -42,7 +44,7 @@ export default function ClienteForm() {
   useEffect(() => {
     if (!id) return
     getCliente(id).then((c) => {
-      if (c) setForm({ ...VACIO, ...c, vehiculos_ids: Array.isArray(c.vehiculos_ids) ? c.vehiculos_ids : [], vehiculos_scope: c.vehiculos_scope || 'todos' })
+      if (c) setForm({ ...VACIO, ...c, vehiculos_ids: Array.isArray(c.vehiculos_ids) ? c.vehiculos_ids : [], vehiculos_scope: c.vehiculos_scope || 'todos', tiene_contrato: c.tiene_contrato === 'si' ? 'si' : 'no' })
     })
     contarFuecCliente(id).then(setFuecCount).catch(() => setFuecCount(0))
   }, [id])
@@ -84,6 +86,8 @@ export default function ClienteForm() {
       // Vehículos asociados: si es "todo el parque", no se guarda lista individual.
       if (payload.vehiculos_scope === 'todos') payload.vehiculos_ids = []
       else payload.vehiculos_ids = Array.isArray(payload.vehiculos_ids) ? payload.vehiculos_ids : []
+      // Contrato: si no tiene, se limpian las fechas.
+      if (payload.tiene_contrato !== 'si') { payload.contrato_fecha_inicio = ''; payload.contrato_fecha_fin = '' }
       if (payload.tipo_direccion === 'catastral' &&
           (payload.via_num || payload.placa1 || payload.placa2 || payload.complemento)) {
         payload.direccion = componerDireccion(payload)
@@ -184,6 +188,26 @@ export default function ClienteForm() {
               <label className="label">Objeto del contrato</label>
               <textarea className="input mt-1 h-28" value={form.objeto_contrato} onChange={(e) => set('objeto_contrato', e.target.value)} placeholder="Se completa solo al elegir el tipo de contrato; puedes modificarlo." />
               <p className="mt-1 text-xs text-ink-soft">Se completa automáticamente al elegir el tipo de contrato. Puedes editarlo libremente.</p>
+            </div>
+
+            {/* ---------- CONTRATO CON VIGENCIA ---------- */}
+            <div className="sm:col-span-2 border-t border-cloud-line pt-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="label !mb-0">¿Tiene contrato?</span>
+                <Radio label="Sí" checked={form.tiene_contrato === 'si'} onChange={() => set('tiene_contrato', 'si')} />
+                <Radio label="No" checked={form.tiene_contrato !== 'si'} onChange={() => set('tiene_contrato', 'no')} />
+              </div>
+              {form.tiene_contrato === 'si' && (
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <Field label="Fecha inicial del contrato">
+                    <input type="date" className="input" value={form.contrato_fecha_inicio || ''} onChange={(e) => set('contrato_fecha_inicio', e.target.value)} />
+                  </Field>
+                  <Field label="Fecha final del contrato">
+                    <input type="date" className="input" value={form.contrato_fecha_fin || ''} onChange={(e) => set('contrato_fecha_fin', e.target.value)} />
+                  </Field>
+                  <p className="sm:col-span-2 text-xs text-ink-soft">Al generar un FUEC para este cliente, se avisará cuando falte un mes o menos para que venza el contrato.</p>
+                </div>
+              )}
             </div>
 
             {/* ---------- VEHÍCULOS ASOCIADOS ---------- */}

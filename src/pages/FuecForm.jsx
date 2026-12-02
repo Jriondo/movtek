@@ -146,6 +146,21 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     return activos
   }, [conductores, vehiculo, esPropietario])
 
+  // Aviso de vigencia del contrato del contratante (recordatorio: a un mes o menos de vencer).
+  const avisoContrato = useMemo(() => {
+    const cid = form.contratantes[0]?.id
+    const cli = cid ? clientes.find((x) => String(x.id) === String(cid)) : null
+    if (!cli || cli.tiene_contrato !== 'si' || !cli.contrato_fecha_fin) return ''
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
+    const fin = new Date(`${cli.contrato_fecha_fin}T00:00:00`)
+    if (isNaN(fin.getTime())) return ''
+    const dias = Math.round((fin - hoy) / 86400000)
+    const fmt = String(cli.contrato_fecha_fin).split('-').reverse().join('/')
+    if (dias < 0) return `⚠️ El contrato de este contratante venció el ${fmt}.`
+    if (dias <= 30) return `⏳ El contrato de este contratante vence el ${fmt} (falta${dias === 1 ? '' : 'n'} ${dias} día${dias === 1 ? '' : 's'}).`
+    return ''
+  }, [form.contratantes, clientes])
+
   // Validación de documentos (vencidos / por vencer / convenio).
   const validacion = useMemo(
     () => validarFuec({ vehiculo, conductores: form.conductores, vigenciaFin: form.vigencia_fin }),
@@ -396,6 +411,10 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
           <textarea className="input h-20" value={form.objeto_contrato} onChange={(e) => set('objeto_contrato', e.target.value)} />
         </div>
       </ListaCard>
+
+      {avisoContrato && (
+        <p className="rounded-xl bg-amber-400/15 px-4 py-2.5 text-sm font-semibold text-amber-600">{avisoContrato}</p>
+      )}
 
       {/* Sub-formulario del contratante "grupo específico" (se habilita solo con ese contrato) */}
       {grupo && (

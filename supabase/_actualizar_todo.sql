@@ -14,6 +14,12 @@ alter table usuarios add column if not exists telefono text;
 alter table clientes_maestros add column if not exists vehiculos_scope text default 'todos';
 alter table clientes_maestros add column if not exists vehiculos_ids jsonb default '[]'::jsonb;
 
+-- ---------- Clientes maestros: contrato con vigencia ----------
+-- 'si' => tiene fechas; sirve para avisar en el FUEC cuando falte un mes para vencer.
+alter table clientes_maestros add column if not exists tiene_contrato text default 'no';
+alter table clientes_maestros add column if not exists contrato_fecha_inicio date;
+alter table clientes_maestros add column if not exists contrato_fecha_fin date;
+
 create or replace function email_por_identificador(p_identificador text)
 returns text language plpgsql security definer set search_path = public as $$
 declare v_id text := trim(p_identificador); v_email text;
