@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { TIPOS_DOC_VEHICULO, docTipoLabel, listDocsVehiculo, listDocsPendientes, crearDocVehiculo, aprobarDocVehiculo, rechazarDocVehiculo, fechaLocalISO } from '../lib/db'
+import { TIPOS_DOC_VEHICULO, docTipoLabel, listDocsVehiculo, listDocsPendientes, crearDocVehiculo, aprobarDocVehiculo, rechazarDocVehiculo, deleteDocVehiculo, fechaLocalISO } from '../lib/db'
 import { subirDocumentoVehiculo } from '../lib/storage'
 import { descargarHojaVidaPdf } from '../lib/hojaVidaPdf'
 
@@ -9,7 +9,7 @@ const estadoPill = (e) => e === 'aprobado' ? 'bg-mint-500/15 text-mint-600' : e 
 const estadoTxt = (e) => e === 'aprobado' ? '✓ Aprobado' : e === 'rechazado' ? '✕ Rechazado' : '• Pendiente'
 
 // Hoja de vida de un vehículo: documentos vigentes, subir (admin), e historial (bitácora).
-export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, revisor, onClose }) {
+export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, esAdmin, revisor, onClose }) {
   const [docs, setDocs] = useState([])
   const [cargando, setCargando] = useState(true)
   const [tipo, setTipo] = useState('soat')
@@ -19,6 +19,12 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, re
   const [msg, setMsg] = useState('')
 
   const def = TIPOS_DOC_VEHICULO.find((t) => t.tipo === tipo) || {}
+
+  async function borrarDoc(d) {
+    if (!confirm(`¿Eliminar este documento (${docTipoLabel(d.tipo)})? No se puede deshacer.`)) return
+    await deleteDocVehiculo(d.id).catch(() => {})
+    cargar()
+  }
 
   async function descargar() {
     setGenerando(true); setMsg('')
@@ -134,6 +140,7 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, re
                         {d.vigente && d.estado === 'aprobado' && <span className="pill bg-brand-50 text-brand-600">Vigente</span>}
                         {d.vence && <span className="text-xs text-ink-soft">Vence {fmt(d.vence)}</span>}
                         <a href={d.archivo_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-brand-600">{d.formato === 'img' ? '🖼️ Ver' : '📄 Ver'}</a>
+                        {esAdmin && <button onClick={() => borrarDoc(d)} title="Eliminar documento (solo superadministrador)" className="text-xs font-bold text-coral-500">🗑️</button>}
                         <span className="ml-auto text-xs text-ink-faint">{d.subido_por || '—'} · {fmt(d.created_at)}</span>
                         {d.estado === 'rechazado' && d.motivo_rechazo && <p className="w-full text-xs text-coral-500">Motivo: {d.motivo_rechazo}</p>}
                       </div>

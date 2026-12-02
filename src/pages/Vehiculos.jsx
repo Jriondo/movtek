@@ -162,7 +162,7 @@ export default function Vehiculos() {
       )}
 
       {hojaVida && (
-        <HojaVidaVehiculo empresa={empresa} vehiculo={hojaVida} puedeGestionar={puedeGestionar} revisor={revisor} onClose={() => setHojaVida(null)} />
+        <HojaVidaVehiculo empresa={empresa} vehiculo={hojaVida} puedeGestionar={puedeGestionar} esAdmin={esAdmin} revisor={revisor} onClose={() => setHojaVida(null)} />
       )}
     </div>
   )
