@@ -8,6 +8,7 @@ import ModalCambiarPass from './ModalCambiarPass'
 import { esConfigurable, moduloHabilitado } from '../lib/modulos'
 import SelectorEmpresaUsuario from './SelectorEmpresaUsuario'
 import SelectorTema from './SelectorTema'
+import MenuTema from './MenuTema'
 import AvisoActualizacion from './AvisoActualizacion'
 import AlertaAlmacenamiento from './AlertaAlmacenamiento'
 
@@ -76,6 +77,7 @@ export default function Layout() {
         <Logo />
         <SelectorEmpresaUsuario compact className="ml-2" />
         <div className="ml-auto flex items-center gap-2">
+          <MenuTema />
           <button onClick={() => setModalPass(true)} title="Cambiar contraseña" aria-label="Cambiar contraseña"
             className="grid h-9 w-9 place-items-center rounded-xl bg-cloud text-base text-ink-soft hover:text-ink">🔑</button>
           <button onClick={logout} title="Cerrar sesión"
