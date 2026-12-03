@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { listPreoperacionales, listVehiculos, fechaLocalISO, slugify, getPropietario, nombrePropietario, propietarioTieneVehiculo, deletePreoperacional } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
+import { linkAppEmpresa } from '../lib/baseUrl'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import { normalizarPreguntas, LEYENDA, TIPO, SALUD, saludEnRiesgo } from '../lib/preoperacional'
@@ -226,9 +227,8 @@ export default function Preoperacionales() {
   }
 
   const mesActual = (fIni || fFin || '').slice(0, 7)
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const slug = empresa?.slug || slugify(empresa?.nombre || '')
-  const linkApp = `${origin}/e/${slug}/app`
+  const linkApp = linkAppEmpresa(slug)
   const copiarLink = async () => {
     try { await navigator.clipboard.writeText(linkApp); setCopiado(true); setTimeout(() => setCopiado(false), 1800) } catch {}
   }

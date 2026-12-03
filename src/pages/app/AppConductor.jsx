@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { SLUG_EMPRESA } from '../../lib/baseUrl'
+import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
 import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listMantRegistro, saveMantRegistro, getMantTipos, MANT_TIPOS_DEFAULT, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
@@ -276,7 +276,7 @@ function Home({ empresa, user, conductorId, onLogout }) {
   }
   const [enlaceCopiado, setEnlaceCopiado] = useState(false)
   async function copiarEnlaceApp() {
-    const url = `${window.location.origin}/e/${empresa?.slug || ''}/app`
+    const url = linkAppEmpresa(empresa?.slug || '')
     try { await navigator.clipboard.writeText(url); setEnlaceCopiado(true); setTimeout(() => setEnlaceCopiado(false), 5000) }
     catch { window.prompt('Copia este enlace y ábrelo en Chrome:', url) }
   }

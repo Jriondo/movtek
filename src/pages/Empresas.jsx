@@ -4,6 +4,7 @@ import { listEmpresas, saveEmpresa, deleteEmpresa, slugify, getLogosSistema, sav
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
 import { DIRECCIONES_TERRITORIALES } from '../lib/fuecNumero'
+import { linkEmpresa, DOMINIO_RAIZ } from '../lib/baseUrl'
 import { extraerColoresDeImagen } from '../lib/imagenColores'
 import isoSello from '../assets/iso9001.png'
 import mintransporteImg from '../assets/mintransporte.webp'
@@ -146,8 +147,8 @@ export default function Empresas() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nombre de la empresa"><input className="input" value={form.nombre} onChange={(e) => set('nombre', e.target.value)} /></Field>
           <Field label="Link de acceso (editable)">
-            <input className="input" value={`${origin}/e/${slugActual}`} onChange={(e) => set('slug', slugify(e.target.value.split('/e/').pop()))} placeholder={`${origin}/e/mi-empresa`} />
-            <p className="mt-1 text-xs text-ink-soft">Este es el link para que la empresa entre a su plataforma. Puedes editar la parte final.</p>
+            <input className="input" value={linkEmpresa(slugActual)} onChange={(e) => { const raw = e.target.value.replace(/^https?:\/\//, '').trim(); const etiqueta = raw.split('/')[0].split('.')[0]; set('slug', slugify(etiqueta)) }} placeholder={`https://mi-empresa.${DOMINIO_RAIZ}`} />
+            <p className="mt-1 text-xs text-ink-soft">Cada empresa tiene su propio dominio: <b>{slugActual || 'mi-empresa'}.{DOMINIO_RAIZ}</b>. Puedes editar la parte del inicio (antes del punto).</p>
           </Field>
           <Field label="Razón social"><input className="input" value={form.razon_social} onChange={(e) => set('razon_social', e.target.value)} /></Field>
           <Field label="NIT"><input className="input" value={form.nit} onChange={(e) => set('nit', e.target.value)} /></Field>
@@ -208,7 +209,7 @@ export default function Empresas() {
           {empresasTransporte.map((e) => {
             const color = e.color_primario || '#1d4ed8'
             const slug = e.slug || slugify(e.nombre)
-            const link = `${origin}/e/${slug}`
+            const link = linkEmpresa(slug)
             return (
               <div key={e.id} className="flex flex-col overflow-hidden rounded-2xl border border-cloud-line bg-white shadow-sm transition hover:shadow-md">
                 <div className="h-1.5 w-full" style={{ backgroundColor: color }} />

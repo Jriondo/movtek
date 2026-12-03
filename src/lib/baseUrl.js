@@ -26,3 +26,11 @@ export const SUBDOMAIN_SLUG = subdominioSlug()
 
 // Empresa activa de la URL: por subdominio o por la ruta /e/<slug>.
 export const SLUG_EMPRESA = SUBDOMAIN_SLUG || SLUG_URL
+
+// Dominio raíz de producción. Cada empresa tiene su propio subdominio: <slug>.movtek.co
+export const DOMINIO_RAIZ = 'movtek.co'
+// Link PÚBLICO de la plataforma de una empresa (para compartir): https://<slug>.movtek.co
+// (la empresa principal / Movtek va sin subdominio: https://movtek.co)
+export const linkEmpresa = (slug) => slug ? `https://${slug}.${DOMINIO_RAIZ}` : `https://${DOMINIO_RAIZ}`
+// Link de la app del conductor/propietario: https://<slug>.movtek.co/app
+export const linkAppEmpresa = (slug) => `${linkEmpresa(slug)}/app`
