@@ -1147,6 +1147,8 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
             </div>
           </div>
         )}
+
+        <div className="mt-6"><SelectorTema /></div>
       </div>
 
       {modalReg && <ModalMantApp base={modalReg} vehiculos={vehiculos} tipos={tipos} onClose={() => setModalReg(null)} onSave={guardarRegistro} />}

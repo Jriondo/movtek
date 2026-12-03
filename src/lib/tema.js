@@ -1,7 +1,5 @@
-import { esStandalone } from './pwa'
-
 // Preferencia de tema del usuario: 'auto' (según el sistema), 'light' u 'dark'.
-// En la app instalada / APK siempre es oscuro (el diseño de la app es oscuro).
+// Funciona igual en la web y en la app instalada / APK.
 const KEY = 'movtek_theme'
 
 export function getTema() {
@@ -11,8 +9,8 @@ export function getTema() {
 export function aplicarTema() {
   const pref = getTema()
   const sysDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches
-  // 'light' => claro; 'dark' => oscuro; 'auto' => según el teléfono (y oscuro por defecto en la app instalada).
-  const dark = pref === 'dark' ? true : pref === 'light' ? false : (sysDark || esStandalone())
+  // 'light' => siempre claro; 'dark' => siempre oscuro; 'auto' => según el sistema (teléfono o PC).
+  const dark = pref === 'dark' ? true : pref === 'light' ? false : !!sysDark
   try { document.documentElement.classList.toggle('movtek-dark', !!dark) } catch {}
 }
 
