@@ -299,7 +299,8 @@ drop policy if exists "dev_empresas_all" on empresas;
 create policy "dev_empresas_all" on empresas for all to authenticated using (true) with check (true);
 
 drop policy if exists "dev_clientes_all" on clientes_maestros;
-create policy "dev_clientes_all" on clientes_maestros for all to authenticated using (true) with check (true);
+drop policy if exists "dev_clientes_maestros_all" on clientes_maestros;
+create policy "dev_clientes_maestros_all" on clientes_maestros for all to authenticated using (true) with check (true);
 
 alter table conductores enable row level security;
 drop policy if exists "dev_conductores_all" on conductores;
@@ -311,7 +312,8 @@ create policy "dev_propietarios_all" on propietarios for all to authenticated us
 
 alter table empresas_transportadoras enable row level security;
 drop policy if exists "dev_transportadoras_all" on empresas_transportadoras;
-create policy "dev_transportadoras_all" on empresas_transportadoras for all to authenticated using (true) with check (true);
+drop policy if exists "dev_empresas_transportadoras_all" on empresas_transportadoras;
+create policy "dev_empresas_transportadoras_all" on empresas_transportadoras for all to authenticated using (true) with check (true);
 
 alter table vehiculos enable row level security;
 drop policy if exists "dev_vehiculos_all" on vehiculos;
@@ -427,7 +429,9 @@ create index if not exists idx_preop_conductor on preoperacionales (conductor_id
 
 alter table preoperacionales enable row level security;
 drop policy if exists dev_preop_all on preoperacionales;
-create policy dev_preop_all on preoperacionales for all using (true) with check (true);
+drop policy if exists "dev_preoperacionales_all" on preoperacionales;
+-- OJO: 'to authenticated' (NO abierto a 'anon'): sin login no se leen preoperacionales.
+create policy "dev_preoperacionales_all" on preoperacionales for all to authenticated using (true) with check (true);
 
 alter table empresas add column if not exists eslogan text;
 
