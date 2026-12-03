@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/app", "has": [{ "type": "host", "value": "(?<sub>[^.]+)\\.movtek\\.co" }], "destination": "/api/og?slug=:sub&app=1" },
+    { "source": "/", "has": [{ "type": "host", "value": "(?<sub>[^.]+)\\.movtek\\.co" }], "destination": "/api/og?slug=:sub" },
     { "source": "/e/:slug/app", "destination": "/api/og?slug=:slug&app=1" },
     { "source": "/e/:slug", "destination": "/api/og?slug=:slug" },
     { "source": "/(.*)", "destination": "/index.html" }
