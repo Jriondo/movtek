@@ -1,9 +1,9 @@
 // Imagen de vista previa (Open Graph 1200x630) por empresa, DISTINTA para la app y la plataforma.
-//  - Plataforma: logo + banda con el color de la empresa y "PLATAFORMA".
-//  - App:        logo + banda oscura y "APP · CONDUCTORES".
-// Los textos se convierten a TRAZOS vectoriales con opentype.js: así las letras
+//  - Plataforma: degradado con el color de la empresa + etiqueta "PLATAFORMA".
+//  - App:        degradado oscuro + etiqueta naranja "APP · CONDUCTORES".
+// Los textos se dibujan como TRAZOS vectoriales con opentype.js: así las letras
 // son geometría pura y no dependen de ninguna fuente del entorno (el librsvg que
-// trae sharp en Vercel no respeta @font-face, y el texto salía como cuadritos).
+// trae sharp en Vercel no respeta @font-face y el texto salía como cuadritos).
 import sharp from 'sharp'
 import opentype from 'opentype.js'
 import { SANS_BOLD_B64 } from './_fontdata.js'
@@ -15,17 +15,29 @@ try {
   FONT = opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
 } catch {}
 
-// Devuelve un <path> con el texto ya dibujado (se encoge si no cabe en maxW).
-function textoPath(texto, x, y, size, fill, opacity, maxW) {
-  if (!FONT || !texto) return ''
+const anchoTexto = (t, size) => (FONT ? FONT.getAdvanceWidth(t, size) : 0)
+
+// Dibuja texto como <path>. align: 'left' | 'center'. Se encoge si no cabe en maxW.
+function texto(t, x, y, size, fill, { op, align = 'left', maxW } = {}) {
+  if (!FONT || !t) return ''
   let s = size
   if (maxW) {
-    const w = FONT.getAdvanceWidth(texto, size)
-    if (w > maxW) s = Math.max(14, Math.floor(size * (maxW / w)))
+    const w = anchoTexto(t, size)
+    if (w > maxW) s = Math.max(12, Math.floor(size * (maxW / w)))
   }
-  const d = FONT.getPath(texto, x, y, s).toPathData(1)
-  const op = opacity != null ? ` fill-opacity="${opacity}"` : ''
-  return `<path d="${d}" fill="${fill}"${op}/>`
+  let px = x
+  if (align === 'center') px = x - anchoTexto(t, s) / 2
+  const d = FONT.getPath(t, px, y, s).toPathData(1)
+  const o = op != null ? ` fill-opacity="${op}"` : ''
+  return `<path d="${d}" fill="${fill}"${o}/>`
+}
+
+// Oscurece un color hex (f=0.7 => 70% del brillo).
+function oscurecer(hex, f) {
+  let h = String(hex).replace('#', '')
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('')
+  const n = (i) => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * f)))
+  return '#' + [n(0), n(2), n(4)].map((v) => v.toString(16).padStart(2, '0')).join('')
 }
 
 async function bufferDeLogo(logo) {
@@ -44,7 +56,7 @@ async function bufferDeLogo(logo) {
 export default async function handler(req, res) {
   const slug = (req.query.slug || '').toString().trim()
   const esApp = String(req.query.app || '') === '1'
-  const W = 1200, H = 630, BAND = 180
+  const W = 1200, H = 630
 
   try {
     const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
@@ -59,27 +71,49 @@ export default async function handler(req, res) {
       if (buf) {
         const nombre = (e.nombre || e.razon_social || '').toUpperCase()
         const colorEmp = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(e.color_primario || '') ? e.color_primario : '#16a34a'
-        // La app se ve distinta: banda oscura + etiqueta propia. La plataforma usa el color de la empresa.
-        const bandColor = esApp ? '#0f172a' : colorEmp
-        const etiqueta = esApp ? 'APP · CONDUCTORES' : 'PLATAFORMA'
-        const acento = esApp ? '#f97316' : '#ffffff'
+        const dominio = slug ? `${slug}.movtek.co` : 'movtek.co'
 
-        // Logo centrado en la parte de arriba (sobre blanco).
+        // Paleta según sea app o plataforma.
+        const gTop = esApp ? '#0b1220' : colorEmp
+        const gBot = esApp ? '#1e293b' : oscurecer(colorEmp, 0.62)
+        const etiqueta = esApp ? 'APP · CONDUCTORES' : 'PLATAFORMA'
+        const pillFill = esApp ? '#f97316' : '#ffffff'
+        const pillText = esApp ? '#0b1220' : oscurecer(colorEmp, 0.78)
+
+        // Tarjeta blanca con el logo.
+        const cardW = 720, cardH = 300, cardX = (W - cardW) / 2, cardY = 66
+        const pad = 40
         const logoPng = await sharp(buf)
-          .resize(980, 300, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
+          .resize(cardW - pad * 2, cardH - pad * 2, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
           .png().toBuffer()
 
+        // Pastilla de la etiqueta (centrada).
+        const pillTxtSize = 30
+        const pillW = anchoTexto(etiqueta, pillTxtSize) + 72
+        const pillH = 56, pillX = (W - pillW) / 2, pillY = 398
+
         const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
-          <rect x="0" y="${H - BAND}" width="${W}" height="${BAND}" fill="${bandColor}"/>
-          <rect x="0" y="${H - BAND}" width="14" height="${BAND}" fill="${acento}"/>
-          ${textoPath(etiqueta, 64, H - BAND + 78, 56, '#ffffff', null, W - 128)}
-          ${textoPath(nombre, 64, H - BAND + 134, 34, '#ffffff', 0.85, W - 128)}
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="${W}" y2="${H}" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="${gTop}"/>
+              <stop offset="1" stop-color="${gBot}"/>
+            </linearGradient>
+          </defs>
+          <rect width="${W}" height="${H}" fill="url(#g)"/>
+          <circle cx="1060" cy="120" r="300" fill="#ffffff" fill-opacity="0.05"/>
+          <circle cx="120" cy="560" r="230" fill="#ffffff" fill-opacity="0.05"/>
+          <rect x="${cardX + 8}" y="${cardY + 14}" width="${cardW}" height="${cardH}" rx="34" fill="#000000" fill-opacity="0.14"/>
+          <rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="34" fill="#ffffff"/>
+          <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" fill="${pillFill}"/>
+          ${texto(etiqueta, W / 2, pillY + 38, pillTxtSize, pillText, { align: 'center' })}
+          ${texto(nombre, W / 2, 512, 46, '#ffffff', { align: 'center', maxW: W - 140 })}
+          ${texto(dominio, W / 2, 566, 27, '#ffffff', { align: 'center', op: 0.8, maxW: W - 200 })}
         </svg>`
 
         const out = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
           .composite([
-            { input: logoPng, top: 70, left: Math.round((W - 980) / 2) },
             { input: Buffer.from(svg), top: 0, left: 0 },
+            { input: logoPng, top: cardY + pad, left: Math.round(cardX + pad) },
           ])
           .png().toBuffer()
 
