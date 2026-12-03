@@ -1,5 +1,5 @@
 // Service worker: instala la app (PWA/TWA) y acelera la carga con caché inteligente.
-const CACHE = 'movtek-app-v10'
+const CACHE = 'movtek-app-v9'
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -72,8 +72,7 @@ self.addEventListener('push', (e) => {
     body: data.body || 'Recuerda hacer la preoperacional de hoy.',
     icon: data.icon || '/icon-192.png',
     badge: '/icon-192.png',
-    // Cada tipo de aviso usa su propia etiqueta; si no, un aviso reemplazaría al otro.
-    tag: data.tag || 'movtek-aviso',
+    tag: 'preop-recordatorio',
     renotify: true,
     data: { url: data.url || '/' },
   }

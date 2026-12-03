@@ -65,10 +65,3 @@ export async function activarPushConductor({ empresa, conductor, email }) {
     return { ok: false, motivo: e?.message || 'error' }
   }
 }
-
-// Suscribe a un USUARIO de la plataforma (administrador / operativo) a las notificaciones push,
-// para avisarle al celular cuando llega un documento por revisar. Reutiliza la misma lógica
-// que la del conductor, pero sin conductor_id (la suscripción queda a nombre de su correo).
-export async function activarPushPlataforma({ empresa, email }) {
-  return activarPushConductor({ empresa, conductor: null, email })
-}
