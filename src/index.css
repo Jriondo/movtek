@@ -31,12 +31,16 @@ html.movtek-dark {
 }
 
 html, body, #root { height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
   font-family: '"Plus Jakarta Sans"', system-ui, sans-serif;
   background: #f6f6fc;
   color: #1a1830;
   -webkit-font-smoothing: antialiased;
+  /* Red de seguridad: nada debe provocar arrastre horizontal en el móvil.
+     'clip' recorta sin crear contenedor de scroll (no rompe el sticky de la barra lateral). */
+  overflow-x: clip;
 }
 
 @layer components {

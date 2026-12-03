@@ -121,7 +121,7 @@ export default function PlanMantenimiento() {
               className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition ${estadoF === v ? 'bg-brand-500 text-white shadow-glow' : 'bg-cloud text-ink-soft hover:text-ink'}`}>{l}</button>
           ))}
         </div>
-        <input className="input ml-auto w-auto flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar placa, descripción, responsable…" />
+        <input className="input w-full min-w-0 md:ml-auto md:w-auto md:flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar placa, descripción, responsable…" />
         <span className="text-sm text-ink-soft">{filtrados.length}</span>
       </div>
 
