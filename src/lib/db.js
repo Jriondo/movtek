@@ -1628,6 +1628,17 @@ export async function probarNotificacion({ conductorId, empresaId }) {
   } catch (e) { return { ok: false, error: String(e?.message || e) } }
 }
 
+// Avisa por push al celular del administrador/operativo de la empresa que un propietario o
+// conductor subió un documento que está PENDIENTE de aprobación. No falla si algo sale mal.
+export async function notificarDocumentoNuevo({ empresaId, placa = '', tipoLabel = '', subidoPor = '' }) {
+  if (!isSupabaseConfigured || !empresaId) return
+  try {
+    await supabase.functions.invoke('notificar-documento', {
+      body: { empresa_id: empresaId, placa, tipo_label: tipoLabel, subido_por: subidoPor },
+    })
+  } catch {}
+}
+
 // ================= MÓDULO: PLAN DE MANTENIMIENTO =================
 // (A) Plan preventivo por vehículo (tareas con próximo por fecha/km).
 // (B) Bitácora de mantenimientos realizados.
@@ -1878,6 +1889,10 @@ export async function crearDocVehiculo(data) {
     const { data: d, error } = await supabase.from('vehiculo_documentos').insert(nulls(payload)).select().single()
     if (error) throw error
     if (d.estado === 'aprobado') await aprobarDocVehiculo(d, d.revisado_por || d.subido_por || '')
+    // Si queda PENDIENTE de aprobación, avísale al celular del administrador/operativo.
+    else if (d.estado === 'pendiente') {
+      notificarDocumentoNuevo({ empresaId: d.empresa_id, placa: d.placa, tipoLabel: docTipoLabel(d.tipo), subidoPor: d.subido_por }).catch(() => {})
+    }
     return d
   }
   const rows = lsDocs(); payload.id = newId(); payload.created_at = new Date().toISOString(); rows.unshift(payload); lsSaveDocs(rows)
