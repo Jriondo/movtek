@@ -4,20 +4,16 @@
 // La fuente se EMPOTRA en el SVG (data URI) porque el entorno serverless de
 // Vercel no trae tipografías: sin esto, los textos salían como cuadritos.
 import sharp from 'sharp'
-import { readFileSync } from 'fs'
+import { SANS_BOLD_B64 } from './_fontdata.js'
 
 const esc = (s) => String(s || '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-// Se lee una sola vez por arranque en frío de la función.
-let FONT_B64 = ''
-try {
-  FONT_B64 = readFileSync(new URL('./_fonts/Sans-Bold.ttf', import.meta.url)).toString('base64')
-} catch {}
-const FONT_CSS = FONT_B64
-  ? `<defs><style>@font-face{font-family:'MV';src:url(data:font/ttf;base64,${FONT_B64}) format('truetype');}</style></defs>`
+// La fuente viaja como módulo JS (base64) para que Vercel siempre la empaquete.
+const FONT_CSS = SANS_BOLD_B64
+  ? `<defs><style>@font-face{font-family:'MV';src:url(data:font/ttf;base64,${SANS_BOLD_B64}) format('truetype');}</style></defs>`
   : ''
-const FF = FONT_B64 ? 'MV' : 'sans-serif'
+const FF = SANS_BOLD_B64 ? 'MV' : 'sans-serif'
 
 async function bufferDeLogo(logo) {
   if (typeof logo !== 'string') return null
