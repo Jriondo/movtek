@@ -81,10 +81,12 @@ export function AuthProvider({ children }) {
     if (isSupabaseConfigured) {
       // Tope de seguridad: si la sesión tarda, no dejamos la app colgada en "Cargando".
       const safety = setTimeout(() => setLoading(false), 6000)
-      supabase.auth.getSession().then(({ data }) => {
-        clearTimeout(safety)
+      supabase.auth.getSession().then(async ({ data }) => {
         const u = data.session?.user ?? null
-        setUser(u); cargarRol(u); setLoading(false)
+        setUser(u)
+        // Esperamos a que el rol quede resuelto ANTES de quitar "Cargando". Así no se ve
+        // un parpadeo con la vista por defecto (admin) mientras carga el rol real.
+        try { await cargarRol(u) } finally { clearTimeout(safety); setLoading(false) }
       }).catch(() => { clearTimeout(safety); setLoading(false) })
       const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
         const u = session?.user ?? null
