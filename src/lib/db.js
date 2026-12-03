@@ -1800,8 +1800,7 @@ export const saveMantTipos = (empresaId, lista) => saveListaEmpresa(empresaId, '
 export const MANT_PREGUNTAS_DEFAULT = [
   { id: 'km', s: 'Equipo', t: '¿Kilometraje u horas de uso actuales?', type: 'text', ph: 'Ej. 85.400 km', opt: 1 },
   { id: 'check', s: 'Preventivo', t: '¿Qué actividades se realizaron?', type: 'multi', when: 'P',
-    opts: ['Cambio de aceite', 'Cambio de filtros', 'Revisión de frenos', 'Revisión de llantas', 'Niveles de líquidos', 'Batería y sistema eléctrico', 'Suspensión y dirección', 'Luces y señales', 'Limpieza y lubricación'] },
-  { id: 'otras', s: 'Preventivo', t: '¿Otras actividades no listadas?', type: 'text', ph: 'Escríbalas o deje vacío', opt: 1, when: 'P' },
+    opts: ['Cambio de aceite', 'Cambio de filtros', 'Revisión de frenos', 'Revisión de llantas', 'Niveles de líquidos', 'Batería y sistema eléctrico', 'Suspensión y dirección', 'Luces y señales', 'Limpieza y lubricación', 'Otro'] },
   { id: 'rep', s: 'Preventivo', t: '¿Qué repuestos o insumos se usaron?', type: 'area', ph: 'Ej. 5 L aceite 15W40, filtro…', opt: 1, when: 'P' },
   { id: 'prox', s: 'Preventivo', t: '¿Cuándo toca el próximo mantenimiento?', type: 'text', ph: 'Fecha o kilometraje', opt: 1, when: 'P' },
   { id: 'falla', s: 'Correctivo', t: 'Describa la falla o novedad', type: 'area', ph: '¿Qué pasó? ¿Qué síntomas tenía?', when: 'C' },
@@ -1811,6 +1810,8 @@ export const MANT_PREGUNTAS_DEFAULT = [
   { id: 'parada', s: 'Correctivo', t: '¿Cuánto tiempo estuvo parado el equipo?', type: 'text', ph: 'Ej. 2 días o 5 horas', opt: 1, when: 'C' },
   { id: 'cmo', s: 'Costos', t: '¿Costo de mano de obra?', type: 'text', ph: 'Ej. $150.000', opt: 1 },
   { id: 'crp', s: 'Costos', t: '¿Costo de repuestos e insumos?', type: 'text', ph: 'Ej. $320.000', opt: 1 },
+  { id: 'iva', s: 'Costos', t: '¿Tiene IVA?', type: 'choice', opts: ['No', 'Sí'] },
+  { id: 'ivav', s: 'Costos', t: '¿Valor del IVA?', type: 'text', ph: 'Ej. $89.300', opt: 1, soloSi: { id: 'iva', val: 'Sí' } },
   { id: 'ctot', s: 'Costos', t: '¿Costo total?', type: 'text', ph: 'Ej. $470.000', opt: 1 },
   { id: 'obs', s: 'Cierre', t: '¿Observaciones?', type: 'area', ph: 'Opcional', opt: 1 },
   { id: 'estado', s: 'Cierre', t: '¿En qué estado queda el equipo?', type: 'choice', opts: ['Operativo', 'En observación', 'Fuera de servicio'] },

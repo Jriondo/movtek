@@ -64,7 +64,7 @@ export default function PlanMantenimiento() {
     const detalle = (r) => {
       const resp = (r.respuestas && typeof r.respuestas === 'object') ? r.respuestas : {}
       return preguntas.filter((qp) => { const v = resp[qp.id]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) })
-        .map((qp) => { let v = resp[qp.id]; if (Array.isArray(v)) v = v.join(', '); return `${qp.t}: ${v}` }).join(' | ')
+        .map((qp) => { let v = resp[qp.id]; if (Array.isArray(v)) v = v.map((x) => x === 'Otro' && resp[qp.id + '__otro'] ? `Otro: ${resp[qp.id + '__otro']}` : x).join(', '); return `${qp.t}: ${v}` }).join(' | ')
     }
     const resTxt = (r) => r.resultado === 'realizado' ? 'Realizado' : r.resultado === 'no_realizado' ? 'No se realizó' : r.resultado === 'aplazado' ? 'Aplazado' : 'Pendiente'
     const cols = [
@@ -391,7 +391,9 @@ function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
 
   useEffect(() => { if (esRealizado) getMantPreguntas(empresa?.id).then(setPreg).catch(() => setPreg([...MANT_PREGUNTAS_DEFAULT])) }, [])
 
-  const visibles = preg.filter((q) => !q.when || (q.when === 'P' && tipoActual === 'Preventivo') || (q.when === 'C' && tipoActual === 'Correctivo'))
+  const visibles = preg.filter((q) =>
+    (!q.when || (q.when === 'P' && tipoActual === 'Preventivo') || (q.when === 'C' && tipoActual === 'Correctivo'))
+    && (!q.soloSi || resp[q.soloSi.id] === q.soloSi.val))
   const setRe = (id, v) => setResp((o) => ({ ...o, [id]: v }))
   const toggleMulti = (id, op) => setResp((o) => { const a = Array.isArray(o[id]) ? o[id] : []; return { ...o, [id]: a.includes(op) ? a.filter((x) => x !== op) : [...a, op] } })
 
@@ -476,6 +478,9 @@ function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
                     {(q.opts || []).map((op) => (
                       <label key={op} className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={(resp[q.id] || []).includes(op)} onChange={() => toggleMulti(q.id, op)} /> {op}</label>
                     ))}
+                    {(resp[q.id] || []).includes('Otro') && (
+                      <input className="input mt-1" value={resp[q.id + '__otro'] || ''} onChange={(e) => setRe(q.id + '__otro', e.target.value)} placeholder="¿Cuál? Escribe la actividad" />
+                    )}
                   </div>
                 ) : (
                   <input className="input mt-1" value={resp[q.id] || ''} onChange={(e) => setRe(q.id, e.target.value)} placeholder={q.ph || ''} />
