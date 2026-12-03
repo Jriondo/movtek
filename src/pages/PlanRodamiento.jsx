@@ -133,13 +133,13 @@ export default function PlanRodamiento() {
       { label: 'Motivo / Novedad', get: (r) => r.estado === 'cancelado' ? (r.motivo_cancelacion || 'Sin especificar') : (r.novedad || ''),
         color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : null },
     ]
-    descargarExcel(`Ficha_mantenimiento_${desde}_a_${hasta}`, cols, filtrados, `FICHA DE MANTENIMIENTO · ${desde} a ${hasta}`, { empresa })
+    descargarExcel(`Plan_rodamiento_${desde}_a_${hasta}`, cols, filtrados, `PLAN DE RODAMIENTO · ${desde} a ${hasta}`, { empresa })
   }
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-2xl font-extrabold text-ink">🗓️ Ficha de mantenimiento</h1>
+        <h1 className="font-display text-2xl font-extrabold text-ink">🗓️ Plan de rodamiento</h1>
         <div className="flex flex-wrap gap-2">
           {puedeEditar && (
             <button onClick={() => setTab(tab === 'crono' ? 'rutas' : 'crono')} className="btn-ghost">

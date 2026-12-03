@@ -81,7 +81,7 @@ export default function PlanMantenimiento() {
       { label: 'Detalle', get: (r) => detalle(r) },
       { label: 'Evidencias', get: (r) => Array.isArray(r.evidencias) ? r.evidencias.join('  ') : '' },
     ]
-    descargarExcel(`Mantenimientos_${fechaLocalISO()}`, cols, filtrados, `PLAN DE MANTENIMIENTO · ${empresa?.nombre || ''}`, { empresa })
+    descargarExcel(`Ficha_mantenimiento_${fechaLocalISO()}`, cols, filtrados, `FICHA DE MANTENIMIENTO · ${empresa?.nombre || ''}`, { empresa })
   }
 
   const filtrados = useMemo(() => {
@@ -104,7 +104,7 @@ export default function PlanMantenimiento() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-2xl font-extrabold text-ink">🔧 Plan de mantenimiento</h1>
+        <h1 className="font-display text-2xl font-extrabold text-ink">🔧 Ficha de mantenimiento</h1>
         <div className="flex flex-wrap gap-2">
           {puedeEditarPreguntas && <button onClick={() => setModalPreg(true)} className="btn-ghost">📝 Preguntas</button>}
           <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>

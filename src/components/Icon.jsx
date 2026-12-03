@@ -22,6 +22,8 @@ const ICONS = {
   mantenimiento: <><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18v3h3l6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.1-.4-.4-2.1z" /></>,
   // Discos de base de datos (almacenamiento).
   almacenamiento: <><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v6c0 1.66 4 3 9 3s9-1.34 9-3V5" /><path d="M3 11v6c0 1.66 4 3 9 3s9-1.34 9-3v-6" /></>,
+  // Candado (permisos por rol).
+  permisos: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /><circle cx="12" cy="16" r="1" /></>,
 }
 
 export default function Icon({ name, className = 'h-5 w-5' }) {
