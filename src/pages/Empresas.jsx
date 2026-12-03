@@ -33,6 +33,8 @@ export default function Empresas() {
   const { esAdmin } = useAuth()
   const { recargarEmpresas, cambiarEmpresa, irAMovtek, empresa: empresaActiva } = useEmpresa()
   const [copiado, setCopiado] = useState('')
+  // Recordatorio de pasos para activar el dominio de una empresa (al crearla o a pedido).
+  const [activarDominio, setActivarDominio] = useState(null)
 
   // Ingresar a la plataforma de una empresa (cambia la empresa activa y va al inicio).
   function ingresar(e) { cambiarEmpresa?.(e.id); navigate('/') }
@@ -98,10 +100,15 @@ export default function Empresas() {
     setMsg('')
     if (!form.nombre.trim()) { setMsg('Escribe el nombre de la empresa.'); return }
     setBusy(true)
+    const eraNueva = !editando
+    const slugCreado = slugify(slugActual)
+    const nombreCreado = form.nombre.trim()
     try {
-      await saveEmpresa({ ...form, slug: slugify(slugActual) })
+      await saveEmpresa({ ...form, slug: slugCreado })
       await cargar(); recargarEmpresas?.()
       nuevo()
+      // Si es una empresa NUEVA, recuerda los pasos manuales para activar su dominio.
+      if (eraNueva && slugCreado) setActivarDominio({ slug: slugCreado, nombre: nombreCreado })
     } catch (err) { setMsg('No se pudo guardar. ' + (err?.message || '')) } finally { setBusy(false) }
   }
 
@@ -252,6 +259,7 @@ export default function Empresas() {
                       {empresaActiva?.id === e.id ? '✓ Estás aquí' : '➜ Ingresar'}
                     </button>
                     <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => editar(e)}>✎ Editar</button>
+                    <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => setActivarDominio({ slug, nombre: e.nombre })}>🌐 Dominio</button>
                     <button className="btn-ghost !px-2.5 !py-1.5 text-xs text-coral-500" onClick={() => eliminar(e)}>🗑️</button>
                   </div>
                 </div>
@@ -261,11 +269,68 @@ export default function Empresas() {
           {!empresasTransporte.length && <p className="text-sm text-ink-soft">Aún no has creado ninguna empresa. Usa “Nueva empresa” arriba.</p>}
         </div>
       </div>
+
+      {activarDominio && <ModalActivarDominio slug={activarDominio.slug} nombre={activarDominio.nombre} onClose={() => setActivarDominio(null)} />}
     </div>
   )
 }
 
 function Field({ label, children }) { return <div><span className="label">{label}</span>{children}</div> }
+
+// Una fila con un valor y un botón para copiarlo (usada en los pasos del dominio).
+function FilaCopiar({ etiqueta, valor }) {
+  const [ok, setOk] = useState(false)
+  const copiar = async () => { try { await navigator.clipboard.writeText(valor); setOk(true); setTimeout(() => setOk(false), 1500) } catch {} }
+  return (
+    <div className="flex items-center gap-2 rounded-lg bg-cloud px-2.5 py-1.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-ink-faint">{etiqueta}</p>
+        <p className="truncate font-mono text-xs text-ink">{valor}</p>
+      </div>
+      <button onClick={copiar} className="flex-none rounded-md bg-white px-2 py-1 text-[11px] font-bold text-brand-600 shadow-sm hover:bg-brand-50">{ok ? '✓ Copiado' : '📋 Copiar'}</button>
+    </div>
+  )
+}
+
+// Recordatorio de los pasos manuales para activar el dominio propio de una empresa.
+function ModalActivarDominio({ slug, nombre, onClose }) {
+  const dominio = `${slug}.${DOMINIO_RAIZ}`
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6" onClick={(e) => e.stopPropagation()}>
+        <h3 className="font-display text-lg font-extrabold text-ink">🌐 Activar el dominio de {nombre}</h3>
+        <p className="mt-1 text-sm text-ink-soft">Esta empresa usará <b className="text-ink">{dominio}</b>. Faltan 2 pasos manuales (se hacen <b>una sola vez</b>):</p>
+
+        <div className="mt-4 space-y-3">
+          <div className="rounded-xl border border-cloud-line p-3">
+            <p className="mb-2 text-sm font-bold text-ink">1️⃣ En Cloudflare → <span className="text-ink-soft">DNS → Records → Add record</span></p>
+            <div className="space-y-2">
+              <FilaCopiar etiqueta="Type" valor="CNAME" />
+              <FilaCopiar etiqueta="Name" valor={slug} />
+              <FilaCopiar etiqueta="Target" valor="cname.vercel-dns.com" />
+            </div>
+            <p className="mt-2 text-xs text-ink-soft">Proxy status: <b>DNS only</b> (nube gris 🔘, no naranja). → <b>Save</b>.</p>
+          </div>
+
+          <div className="rounded-xl border border-cloud-line p-3">
+            <p className="mb-2 text-sm font-bold text-ink">2️⃣ En Vercel → <span className="text-ink-soft">proyecto movtek → Domains → Add Existing</span></p>
+            <FilaCopiar etiqueta="Dominio" valor={dominio} />
+            <p className="mt-2 text-xs text-ink-soft">Elige <b>Production</b>, sin redirect → <b>Add Domain</b>. Espera a que quede <b>✅ Valid</b>. Si pide "DNS Change Recommended", copia el valor que te dé y reemplázalo en el Target del CNAME en Cloudflare.</p>
+          </div>
+
+          <div className="rounded-xl border border-amber-300/60 bg-amber-50 p-3">
+            <p className="text-sm font-bold text-ink">3️⃣ App (APK) — opcional</p>
+            <p className="mt-1 text-xs text-ink-soft">Si esta empresa necesita app instalable para los conductores, hay que generar su APK con el slug <b className="font-mono">{slug}</b> (lo hace el desarrollador). La plataforma web ya funciona desde el paso 2.</p>
+          </div>
+        </div>
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button className="btn-primary" onClick={onClose}>Entendido</button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function LogoSistema({ label, def, val, onFile, onQuitar }) {
   return (
