@@ -11,6 +11,7 @@ import SelectorTema from './SelectorTema'
 import MenuTema from './MenuTema'
 import AvisoActualizacion from './AvisoActualizacion'
 import AlertaAlmacenamiento from './AlertaAlmacenamiento'
+import AvisoDocsPendientes from './AvisoDocsPendientes'
 
 // Menú lateral. Cada item define qué roles lo ven (roles: admin, operativo, propietario).
 const nav = [
@@ -156,6 +157,7 @@ export default function Layout() {
         <div className="mx-auto max-w-5xl">
           {rolReal === 'admin' && <AvisoActualizacion />}
           {rolReal === 'admin' && <AlertaAlmacenamiento />}
+          <AvisoDocsPendientes />
           <Outlet />
         </div>
       </main>
