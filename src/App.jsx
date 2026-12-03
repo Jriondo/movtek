@@ -71,7 +71,7 @@ function Cargando() {
 
 // Protege las rutas internas: si no hay sesión, manda al login.
 function Protected({ children }) {
-  const { user, loading, sinAcceso, logout, esConductor } = useAuth()
+  const { user, loading, sinAcceso, empresaAjena, logout, esConductor } = useAuth()
   const { empresa } = useEmpresa() || {}
   if (loading) return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
   // El conductor solo usa la app de preoperacional (no la plataforma administrativa).
@@ -83,6 +83,18 @@ function Protected({ children }) {
     if (SLUG_EMPRESA) return <AccesoEmpresa />
     return <Navigate to="/login" replace />
   }
+  // AISLAMIENTO: el usuario pertenece a OTRA empresa → no puede usar esta plataforma.
+  if (empresaAjena) return (
+    <div className="grid min-h-full place-items-center p-6">
+      <div className="card max-w-md p-8 text-center">
+        <div className="text-4xl">🔒</div>
+        <h1 className="mt-3 font-display text-xl font-extrabold text-ink">No perteneces a esta empresa</h1>
+        <p className="mt-2 text-sm text-ink-soft">Tu correo <b className="break-all text-ink">{user?.email}</b> no está registrado en esta empresa.</p>
+        <p className="mt-2 text-sm text-ink-soft">Ingresa desde el enlace de la empresa donde sí tienes tu usuario.</p>
+        <button className="btn-primary mt-5" onClick={logout}>Cerrar sesión</button>
+      </div>
+    </div>
+  )
   if (sinAcceso) return (
     <div className="grid min-h-full place-items-center p-6">
       <div className="card max-w-md p-8 text-center">

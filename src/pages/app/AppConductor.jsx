@@ -23,7 +23,7 @@ import SelectorTema from '../../components/SelectorTema'
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
   const slug = SLUG_EMPRESA
-  const { user, loading: authLoading, rol, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso } = useAuth()
+  const { user, loading: authLoading, rol, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso, empresaAjena } = useAuth()
   const { entrarAEmpresa } = useEmpresa() || {}
   // Copia local de la empresa por slug: abre al instante aunque la red esté lenta.
   const cacheKey = `movtek_emp_slug_${slug}`
@@ -85,6 +85,20 @@ export default function AppConductor() {
   // refrescar parezca que te sacó). Solo si ya terminó de cargar y no hay sesión.
   if (authLoading) return <Pantalla><p style={{ color: 'var(--app-text-soft)' }}>Cargando…</p></Pantalla>
   if (!user) return <LoginConductor empresa={empresa} onLogin={login} />
+  // AISLAMIENTO: si el usuario pertenece a OTRA empresa, no entra a esta (ni como
+  // propietario ni como conductor). El superadmin Movtek queda exento (empresaAjena=false).
+  if (empresaAjena) {
+    return (
+      <Pantalla>
+        <div className="text-center">
+          <div className="text-4xl">🔒</div>
+          <h1 className="mt-3 font-display text-xl font-extrabold" style={{ color: 'var(--app-text)' }}>No perteneces a esta empresa</h1>
+          <p className="mt-1 text-sm" style={{ color: 'var(--app-text-soft)' }}>Tu usuario no está registrado en {empresa?.nombre || 'esta empresa'}. Ingresa desde el enlace de la empresa donde sí tienes acceso.</p>
+          <button onClick={logout} className="btn-ghost mt-4">Salir</button>
+        </div>
+      </Pantalla>
+    )
+  }
   // Administrativos (superadmin, admin de empresa, operativo y mantenimiento) → plataforma completa,
   // con los MISMOS módulos que en la web (ya es responsive y está organizada).
   if (esAdmin || rol === 'admin_empresa' || esOperativo || esMantenimiento) {

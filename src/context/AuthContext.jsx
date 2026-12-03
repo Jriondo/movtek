@@ -21,6 +21,7 @@ export function AuthProvider({ children }) {
   const [empresasUsuario, setEmpresasUsuario] = useState([]) // todas las empresas donde tiene ficha activa (multi-empresa)
   const [conductorId, setConductorId] = useState(null)   // ficha de conductor (para la app de preoperacional)
   const [sinAcceso, setSinAcceso] = useState(false)     // true si su cuenta no tiene ficha activa
+  const [empresaAjena, setEmpresaAjena] = useState(false) // true si su ficha es de OTRA empresa (aislamiento)
   const [nombreUsuario, setNombreUsuario] = useState('') // nombre para mostrar
   const [usernameUsuario, setUsernameUsuario] = useState('')
   const [verComo, setVerComoState] = useState(() => { try { return localStorage.getItem(VERCOMO_KEY) || '' } catch { return '' } })
@@ -31,7 +32,7 @@ export function AuthProvider({ children }) {
   const ROL_DEFECTO = isSupabaseConfigured ? 'propietario' : 'admin'
 
   async function cargarRol(u) {
-    if (!u?.email) { setRolReal(ROL_DEFECTO); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setNombreUsuario(''); setUsernameUsuario(''); return }
+    if (!u?.email) { setRolReal(ROL_DEFECTO); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setEmpresaAjena(false); setNombreUsuario(''); setUsernameUsuario(''); return }
     try {
       // Si inició sesión en /e/<empresa>, preferimos su ficha de ESA empresa (clave en multi-empresa).
       let preferId = null
@@ -40,6 +41,18 @@ export function AuthProvider({ children }) {
       // Todas las empresas donde el correo tiene ficha activa (para el selector multi-empresa).
       empresasDeUsuario(u.email).then(setEmpresasUsuario).catch(() => setEmpresasUsuario([]))
       if (reg && reg.estado !== 'inactivo') {
+        // Aislamiento multi-empresa: dentro del subdominio/APK de una empresa, el usuario
+        // SOLO entra si su ficha pertenece a ESA empresa. El superadmin Movtek (rol 'admin')
+        // está exento porque administra todas las empresas.
+        const ajena = !!SLUG_EMPRESA && !!preferId && (reg.rol || 'propietario') !== 'admin' && String(reg.empresa_id || '') !== String(preferId)
+        if (ajena) {
+          setEmpresaAjena(true); setSinAcceso(false)
+          setRolReal(reg.rol || 'propietario'); setPropietarioId(null); setConductorId(null)
+          setEmpresaIdUsuario(reg.empresa_id || null)
+          setNombreUsuario(reg.nombre || ''); setUsernameUsuario(reg.username || '')
+          return
+        }
+        setEmpresaAjena(false)
         let propId = reg.propietario_id || null
         // Autovinculación: si es propietario SIN ficha asignada, buscar su ficha por el correo
         // de acceso y vincularla. Así solo ve SUS vehículos aunque el usuario quedara sin vincular.
@@ -54,13 +67,13 @@ export function AuthProvider({ children }) {
         setNombreUsuario(reg.nombre || ''); setUsernameUsuario(reg.username || '')
       } else if (isSupabaseConfigured) {
         // Con Supabase, sin ficha activa => sin acceso (p. ej. usuario eliminado o inactivado).
-        setSinAcceso(true); setRolReal('propietario'); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null)
+        setSinAcceso(true); setEmpresaAjena(false); setRolReal('propietario'); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null)
       } else {
-        setSinAcceso(false); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null) // demo
+        setSinAcceso(false); setEmpresaAjena(false); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null) // demo
       }
     } catch {
       // Error de consulta (red/RLS): no bloquear por un fallo temporal.
-      setSinAcceso(false); setRolReal(ROL_DEFECTO); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null)
+      setSinAcceso(false); setEmpresaAjena(false); setRolReal(ROL_DEFECTO); setPropietarioId(null); setEmpresaIdUsuario(null); setConductorId(null)
     }
   }
 
@@ -238,7 +251,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       user, loading, login, logout, registrar, registrarConductor, recuperarPassword, actualizarPassword, crearAccesoUsuario, demo: !isSupabaseConfigured,
-      rol, rolReal, esAdmin, esOperativo, esPropietario, esConductor, esMantenimiento, propietarioId, conductorId, empresaIdUsuario, empresasUsuario, sinAcceso,
+      rol, rolReal, esAdmin, esOperativo, esPropietario, esConductor, esMantenimiento, propietarioId, conductorId, empresaIdUsuario, empresasUsuario, sinAcceso, empresaAjena,
       nombreUsuario, usernameUsuario,
       verComo, setVerComo,
     }}>
