@@ -31,6 +31,7 @@ function lazyR(factory) {
 
 // Carga diferida: cada página se descarga solo cuando se entra a ella.
 // Así la app abre rápido (no baja las 20 pantallas de una).
+const Landing = lazyR(() => import('./pages/Landing'))
 const Login = lazyR(() => import('./pages/Login'))
 const Inicio = lazyR(() => import('./pages/Inicio'))
 const Clientes = lazyR(() => import('./pages/Clientes'))
@@ -110,9 +111,11 @@ export default function App() {
       <Route
         path="/"
         element={
-          <Protected>
-            <Layout />
-          </Protected>
+          // En movtek.co (sin subdominio) y sin sesión mostramos la web pública.
+          // En un subdominio, o con sesión, va la plataforma normal.
+          !SLUG_EMPRESA && !user
+            ? <Landing />
+            : <Protected><Layout /></Protected>
         }
       >
         <Route index element={<Inicio />} />
