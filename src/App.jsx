@@ -86,8 +86,14 @@ function Protected({ children }) {
     if (SLUG_EMPRESA) return <AccesoEmpresa />
     return <Navigate to="/login" replace />
   }
-  // AISLAMIENTO: el usuario pertenece a OTRA empresa → no puede usar esta plataforma.
-  if (empresaAjena) return (
+  // AISLAMIENTO (doble candado): dentro del subdominio/ruta de una empresa, el usuario solo
+  // entra si su ficha es de ESA empresa. Señal 1: empresaAjena (al cargar el rol). Señal 2
+  // (a prueba de fallos): empresa del subdominio ya resuelta vs ficha del usuario. Admin exento.
+  const noPerteneceEmpresa = empresaAjena || (
+    !!SLUG_EMPRESA && rolReal !== 'admin' && !!empresa?.id && !!empresaIdUsuario &&
+    String(empresaIdUsuario) !== String(empresa.id)
+  )
+  if (noPerteneceEmpresa) return (
     <div className="grid min-h-full place-items-center p-6">
       <div className="card max-w-md p-8 text-center">
         <div className="text-4xl">🔒</div>

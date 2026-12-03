@@ -98,7 +98,11 @@ export function EmpresaProvider({ children }) {
   }, [])
 
   // Si el usuario está fijado a una empresa, forzamos esa empresa activa.
+  // OJO: SOLO en el dominio raíz (movtek.co). En el subdominio/ruta de una empresa
+  // (SLUG_ACTIVO) MANDA la URL: la empresa NUNCA se cambia por la ficha del usuario.
+  // Así el APK de una empresa jamás se "transforma" en otra al entrar un usuario ajeno.
   useEffect(() => {
+    if (SLUG_ACTIVO) return
     if (!bloqueado || !empresas.length) return
     const mia = empresas.find((e) => e.id === empresaIdUsuario)
     if (mia && mia.id !== empresa?.id) setEmpresa(mia)

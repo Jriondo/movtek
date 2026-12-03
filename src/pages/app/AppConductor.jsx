@@ -23,7 +23,7 @@ import SelectorTema from '../../components/SelectorTema'
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
   const slug = SLUG_EMPRESA
-  const { user, loading: authLoading, rol, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso, empresaAjena } = useAuth()
+  const { user, loading: authLoading, rol, rolReal, login, logout, empresaIdUsuario, conductorId, esConductor, esPropietario, esAdmin, esOperativo, esMantenimiento, propietarioId, sinAcceso, empresaAjena } = useAuth()
   const { entrarAEmpresa } = useEmpresa() || {}
   // Copia local de la empresa por slug: abre al instante aunque la red esté lenta.
   const cacheKey = `movtek_emp_slug_${slug}`
@@ -85,9 +85,15 @@ export default function AppConductor() {
   // refrescar parezca que te sacó). Solo si ya terminó de cargar y no hay sesión.
   if (authLoading) return <Pantalla><p style={{ color: 'var(--app-text-soft)' }}>Cargando…</p></Pantalla>
   if (!user) return <LoginConductor empresa={empresa} onLogin={login} />
-  // AISLAMIENTO: si el usuario pertenece a OTRA empresa, no entra a esta (ni como
-  // propietario ni como conductor). El superadmin Movtek queda exento (empresaAjena=false).
-  if (empresaAjena) {
+  // AISLAMIENTO (doble candado): el usuario solo entra si su ficha pertenece a la empresa
+  // de ESTE subdominio. Señal 1: empresaAjena (calculada al cargar el rol). Señal 2 (a prueba
+  // de fallos): la empresa del subdominio ya resuelta (empresa.id) vs la ficha del usuario
+  // (empresaIdUsuario). El superadmin Movtek (rolReal 'admin') queda exento.
+  const noPerteneceEmpresa = empresaAjena || (
+    !!slug && rolReal !== 'admin' && !!empresa?.id && !!empresaIdUsuario &&
+    String(empresaIdUsuario) !== String(empresa.id)
+  )
+  if (noPerteneceEmpresa) {
     return (
       <Pantalla>
         <div className="text-center">
