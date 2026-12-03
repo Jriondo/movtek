@@ -1,19 +1,32 @@
 // Imagen de vista previa (Open Graph 1200x630) por empresa, DISTINTA para la app y la plataforma.
 //  - Plataforma: logo + banda con el color de la empresa y "PLATAFORMA".
 //  - App:        logo + banda oscura y "APP · CONDUCTORES".
-// La fuente se EMPOTRA en el SVG (data URI) porque el entorno serverless de
-// Vercel no trae tipografías: sin esto, los textos salían como cuadritos.
+// Los textos se convierten a TRAZOS vectoriales con opentype.js: así las letras
+// son geometría pura y no dependen de ninguna fuente del entorno (el librsvg que
+// trae sharp en Vercel no respeta @font-face, y el texto salía como cuadritos).
 import sharp from 'sharp'
+import opentype from 'opentype.js'
 import { SANS_BOLD_B64 } from './_fontdata.js'
 
-const esc = (s) => String(s || '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// La fuente se parsea una sola vez por arranque en frío.
+let FONT = null
+try {
+  const b = Buffer.from(SANS_BOLD_B64, 'base64')
+  FONT = opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
+} catch {}
 
-// La fuente viaja como módulo JS (base64) para que Vercel siempre la empaquete.
-const FONT_CSS = SANS_BOLD_B64
-  ? `<defs><style>@font-face{font-family:'MV';src:url(data:font/ttf;base64,${SANS_BOLD_B64}) format('truetype');}</style></defs>`
-  : ''
-const FF = SANS_BOLD_B64 ? 'MV' : 'sans-serif'
+// Devuelve un <path> con el texto ya dibujado (se encoge si no cabe en maxW).
+function textoPath(texto, x, y, size, fill, opacity, maxW) {
+  if (!FONT || !texto) return ''
+  let s = size
+  if (maxW) {
+    const w = FONT.getAdvanceWidth(texto, size)
+    if (w > maxW) s = Math.max(14, Math.floor(size * (maxW / w)))
+  }
+  const d = FONT.getPath(texto, x, y, s).toPathData(1)
+  const op = opacity != null ? ` fill-opacity="${opacity}"` : ''
+  return `<path d="${d}" fill="${fill}"${op}/>`
+}
 
 async function bufferDeLogo(logo) {
   if (typeof logo !== 'string') return null
@@ -57,11 +70,10 @@ export default async function handler(req, res) {
           .png().toBuffer()
 
         const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
-          ${FONT_CSS}
           <rect x="0" y="${H - BAND}" width="${W}" height="${BAND}" fill="${bandColor}"/>
           <rect x="0" y="${H - BAND}" width="14" height="${BAND}" fill="${acento}"/>
-          <text x="64" y="${H - BAND + 78}" font-family="${FF}" font-size="56" font-weight="700" fill="#ffffff" letter-spacing="1">${esc(etiqueta)}</text>
-          <text x="64" y="${H - BAND + 134}" font-family="${FF}" font-size="34" font-weight="400" fill="#ffffffcc">${esc(nombre)}</text>
+          ${textoPath(etiqueta, 64, H - BAND + 78, 56, '#ffffff', null, W - 128)}
+          ${textoPath(nombre, 64, H - BAND + 134, 34, '#ffffff', 0.85, W - 128)}
         </svg>`
 
         const out = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
