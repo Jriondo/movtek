@@ -1,10 +1,23 @@
 // Imagen de vista previa (Open Graph 1200x630) por empresa, DISTINTA para la app y la plataforma.
 //  - Plataforma: logo + banda con el color de la empresa y "PLATAFORMA".
 //  - App:        logo + banda oscura y "APP · CONDUCTORES".
+// La fuente se EMPOTRA en el SVG (data URI) porque el entorno serverless de
+// Vercel no trae tipografías: sin esto, los textos salían como cuadritos.
 import sharp from 'sharp'
+import { readFileSync } from 'fs'
 
 const esc = (s) => String(s || '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+// Se lee una sola vez por arranque en frío de la función.
+let FONT_B64 = ''
+try {
+  FONT_B64 = readFileSync(new URL('./_fonts/Sans-Bold.ttf', import.meta.url)).toString('base64')
+} catch {}
+const FONT_CSS = FONT_B64
+  ? `<defs><style>@font-face{font-family:'MV';src:url(data:font/ttf;base64,${FONT_B64}) format('truetype');}</style></defs>`
+  : ''
+const FF = FONT_B64 ? 'MV' : 'sans-serif'
 
 async function bufferDeLogo(logo) {
   if (typeof logo !== 'string') return null
@@ -48,10 +61,11 @@ export default async function handler(req, res) {
           .png().toBuffer()
 
         const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
+          ${FONT_CSS}
           <rect x="0" y="${H - BAND}" width="${W}" height="${BAND}" fill="${bandColor}"/>
           <rect x="0" y="${H - BAND}" width="14" height="${BAND}" fill="${acento}"/>
-          <text x="64" y="${H - BAND + 78}" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="700" fill="#ffffff" letter-spacing="1">${esc(etiqueta)}</text>
-          <text x="64" y="${H - BAND + 134}" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="500" fill="#ffffffcc">${esc(nombre)}</text>
+          <text x="64" y="${H - BAND + 78}" font-family="${FF}" font-size="56" font-weight="700" fill="#ffffff" letter-spacing="1">${esc(etiqueta)}</text>
+          <text x="64" y="${H - BAND + 134}" font-family="${FF}" font-size="34" font-weight="400" fill="#ffffffcc">${esc(nombre)}</text>
         </svg>`
 
         const out = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
