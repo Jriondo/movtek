@@ -76,7 +76,7 @@ export default async function handler(req, res) {
         // Paleta según sea app o plataforma.
         const gTop = esApp ? '#0b1220' : colorEmp
         const gBot = esApp ? '#1e293b' : oscurecer(colorEmp, 0.62)
-        const etiqueta = esApp ? 'APP · CONDUCTORES' : 'PLATAFORMA'
+        const etiqueta = esApp ? 'APP' : 'PLATAFORMA'
         const pillFill = esApp ? '#f97316' : '#ffffff'
         const pillText = esApp ? '#0b1220' : oscurecer(colorEmp, 0.78)
 

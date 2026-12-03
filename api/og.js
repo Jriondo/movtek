@@ -43,10 +43,10 @@ export default async function handler(req, res) {
   } catch {}
 
   const titulo = esApp
-    ? (nombre ? `App conductores · ${nombre}` : 'App de preoperacional')
+    ? (nombre ? `App · ${nombre}` : 'App Movtek')
     : (nombre ? `Plataforma · ${nombre}` : 'Plataforma Movtek')
   const desc = esApp
-    ? (nombre ? `Preoperacional y rutas de conductores · ${nombre}` : 'App de preoperacional para conductores')
+    ? (nombre ? `Tu plataforma de transporte especial desde el móvil · ${nombre}` : 'Plataforma de transporte especial en el móvil.')
     : (nombre ? `Gestión de transporte especial: FUEC, preoperacionales y flota · ${nombre}` : 'Plataforma de transporte especial: FUEC, preoperacionales y gestión de flota.')
   // URL canónica: en subdominio es el propio dominio; en el dominio general, /e/<slug>.
   const urlCanon = esSubdominio
