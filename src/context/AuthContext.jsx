@@ -231,7 +231,10 @@ export function AuthProvider({ children }) {
     // Salimos de inmediato (limpiamos el estado local) y NO esperamos a la red:
     // así el botón "Salir" siempre funciona aunque la conexión esté lenta.
     try { localStorage.removeItem(DEMO_KEY) } catch {}
-    setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setNombreUsuario(''); setUsernameUsuario('')
+    // Limpia la "foto" de empresa del dominio raíz (movtek.co) para que el próximo
+    // inicio de sesión no herede la marca de otra empresa (no ver otra empresa un instante).
+    try { localStorage.removeItem('movtek_empresa_root'); localStorage.removeItem('movtek_empresa_snap_root') } catch {}
+    setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setEmpresaAjena(false); setNombreUsuario(''); setUsernameUsuario('')
     if (isSupabaseConfigured) {
       try { await Promise.race([supabase.auth.signOut(), new Promise((r) => setTimeout(r, 4000))]) } catch {}
     }

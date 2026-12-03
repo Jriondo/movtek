@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { useEmpresa } from './context/EmpresaContext'
@@ -71,8 +71,11 @@ function Cargando() {
 
 // Protege las rutas internas: si no hay sesión, manda al login.
 function Protected({ children }) {
-  const { user, loading, sinAcceso, empresaAjena, logout, esConductor } = useAuth()
+  const { user, loading, sinAcceso, empresaAjena, logout, esConductor, rolReal, empresaIdUsuario } = useAuth()
   const { empresa } = useEmpresa() || {}
+  // Tope de seguridad: aunque la empresa correcta tarde, renderizamos tras 2 s (no colgar).
+  const [topeEmpresa, setTopeEmpresa] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setTopeEmpresa(true), 2000); return () => clearTimeout(t) }, [])
   if (loading) return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
   // El conductor solo usa la app de preoperacional (no la plataforma administrativa).
   if (user && esConductor && (empresa || SLUG_EMPRESA)) {
@@ -106,6 +109,13 @@ function Protected({ children }) {
       </div>
     </div>
   )
+  // ANTIPARPADEO DE EMPRESA: un usuario fijado a su empresa (no superadmin) no debe ver
+  // otra empresa cacheada un instante. Esperamos a que la empresa activa sea la suya
+  // (o al tope de 2 s) antes de pintar la plataforma.
+  const fijado = !!user && rolReal !== 'admin' && !!empresaIdUsuario
+  if (fijado && empresa && empresa.id !== empresaIdUsuario && !topeEmpresa) {
+    return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
+  }
   return children
 }
 
