@@ -2130,3 +2130,21 @@ export async function migrarImagenesAStorage(onProgress) {
     return { ok: false, motivo: 'error', error: e?.message, firmas, logos }
   }
 }
+
+// Crea el subdominio de la empresa (Cloudflare + Vercel) de forma automática.
+// Llama al endpoint /api/crear-subdominio con la sesión del superadministrador.
+// Devuelve { ok, dominio, avisos } o { ok:false, error }.
+export async function crearSubdominioEmpresa(slug) {
+  if (!isSupabaseConfigured || !slug) return { ok: false, error: 'sin-config' }
+  try {
+    const { data } = await supabase.auth.getSession()
+    const token = data?.session?.access_token
+    if (!token) return { ok: false, error: 'sin-sesion' }
+    const r = await fetch('/api/crear-subdominio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ slug }),
+    })
+    return await r.json()
+  } catch (e) { return { ok: false, error: e?.message || 'red' } }
+}

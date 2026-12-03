@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listEmpresas, saveEmpresa, deleteEmpresa, slugify, getLogosSistema, saveLogosSistema, registrarCambio } from '../lib/db'
+import { listEmpresas, saveEmpresa, deleteEmpresa, slugify, getLogosSistema, saveLogosSistema, registrarCambio, crearSubdominioEmpresa } from '../lib/db'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
 import { DIRECCIONES_TERRITORIALES } from '../lib/fuecNumero'
@@ -107,8 +107,8 @@ export default function Empresas() {
       await saveEmpresa({ ...form, slug: slugCreado })
       await cargar(); recargarEmpresas?.()
       nuevo()
-      // Si es una empresa NUEVA, recuerda los pasos manuales para activar su dominio.
-      if (eraNueva && slugCreado) setActivarDominio({ slug: slugCreado, nombre: nombreCreado })
+      // Si es una empresa NUEVA, abre el asistente del dominio (lo crea automáticamente).
+      if (eraNueva && slugCreado) setActivarDominio({ slug: slugCreado, nombre: nombreCreado, auto: true })
     } catch (err) { setMsg('No se pudo guardar. ' + (err?.message || '')) } finally { setBusy(false) }
   }
 
@@ -270,7 +270,7 @@ export default function Empresas() {
         </div>
       </div>
 
-      {activarDominio && <ModalActivarDominio slug={activarDominio.slug} nombre={activarDominio.nombre} onClose={() => setActivarDominio(null)} />}
+      {activarDominio && <ModalActivarDominio slug={activarDominio.slug} nombre={activarDominio.nombre} auto={activarDominio.auto} onClose={() => setActivarDominio(null)} />}
     </div>
   )
 }
@@ -292,41 +292,104 @@ function FilaCopiar({ etiqueta, valor }) {
   )
 }
 
-// Recordatorio de los pasos manuales para activar el dominio propio de una empresa.
-function ModalActivarDominio({ slug, nombre, onClose }) {
+// Traduce los códigos de error del endpoint a un mensaje claro.
+function textoErrorDominio(code) {
+  const m = {
+    'falta-config': 'Faltan las llaves de acceso de Cloudflare/Vercel en el servidor. Hay que configurarlas una sola vez (ver abajo los pasos manuales mientras tanto).',
+    'solo-admin': 'Solo el superadministrador puede crear dominios.',
+    'sin-sesion': 'No hay sesión válida. Vuelve a iniciar sesión e intenta otra vez.',
+    'no-auth': 'No se pudo validar tu sesión.',
+    'auth-fallo': 'No se pudo validar tu sesión.',
+    'slug-invalido': 'El nombre corto (slug) de la empresa no es válido.',
+    'sin-config': 'La app no está conectada a Supabase.',
+  }
+  return m[code] || (code ? ('Detalle: ' + code) : 'No se pudo crear automáticamente.')
+}
+
+// Asistente del dominio de una empresa: lo crea AUTOMÁTICO (Cloudflare + Vercel) y,
+// si algo falla o faltan las llaves, muestra los pasos manuales como respaldo.
+function ModalActivarDominio({ slug, nombre, auto, onClose }) {
   const dominio = `${slug}.${DOMINIO_RAIZ}`
+  const [estado, setEstado] = useState('idle') // idle | creando | ok | error
+  const [avisos, setAvisos] = useState([])
+  const [verManual, setVerManual] = useState(false)
+
+  const crear = async () => {
+    setEstado('creando'); setAvisos([])
+    const r = await crearSubdominioEmpresa(slug)
+    if (r?.ok) { setEstado('ok'); setAvisos(r.avisos || []) }
+    else { setEstado('error'); setAvisos([...(r?.avisos || []), textoErrorDominio(r?.error)]); setVerManual(true) }
+  }
+  // Al crear una empresa nueva, intenta crear el dominio automáticamente de una vez.
+  useEffect(() => { if (auto) crear() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-display text-lg font-extrabold text-ink">🌐 Activar el dominio de {nombre}</h3>
-        <p className="mt-1 text-sm text-ink-soft">Esta empresa usará <b className="text-ink">{dominio}</b>. Faltan 2 pasos manuales (se hacen <b>una sola vez</b>):</p>
+        <h3 className="font-display text-lg font-extrabold text-ink">🌐 Dominio de {nombre}</h3>
+        <p className="mt-1 text-sm text-ink-soft">Esta empresa usará <b className="text-ink">{dominio}</b>.</p>
 
-        <div className="mt-4 space-y-3">
-          <div className="rounded-xl border border-cloud-line p-3">
-            <p className="mb-2 text-sm font-bold text-ink">1️⃣ En Cloudflare → <span className="text-ink-soft">DNS → Records → Add record</span></p>
-            <div className="space-y-2">
-              <FilaCopiar etiqueta="Type" valor="CNAME" />
-              <FilaCopiar etiqueta="Name" valor={slug} />
-              <FilaCopiar etiqueta="Target" valor="cname.vercel-dns.com" />
+        {/* Estado de la creación automática */}
+        {estado === 'creando' && (
+          <div className="mt-4 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-300 border-t-brand-600" />
+            <p className="text-sm font-semibold text-ink">Creando el dominio automáticamente en Cloudflare y Vercel…</p>
+          </div>
+        )}
+
+        {estado === 'ok' && (
+          <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4">
+            <p className="text-sm font-bold text-emerald-700">✅ ¡Dominio creado automáticamente!</p>
+            <p className="mt-1 text-xs text-ink-soft">En <b>1 a 3 minutos</b> Vercel emite el certificado y ya podrás abrir <b>https://{dominio}</b>. Si al abrir sale un error de conexión, espera un minuto más y recarga.</p>
+            {avisos.length > 0 && <ul className="mt-2 list-disc pl-5 text-[11px] text-ink-faint">{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul>}
+          </div>
+        )}
+
+        {estado === 'error' && (
+          <div className="mt-4 rounded-xl border border-coral-300 bg-coral-50 p-4">
+            <p className="text-sm font-bold text-coral-600">⚠️ No se pudo crear automáticamente</p>
+            {avisos.length > 0 && <ul className="mt-1 list-disc pl-5 text-xs text-ink-soft">{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul>}
+            <button className="btn-ghost mt-2 !px-3 !py-1.5 text-xs" onClick={crear}>🔄 Reintentar</button>
+          </div>
+        )}
+
+        {/* Botón para crear/reintentar manualmente (cuando se abre desde la tarjeta) */}
+        {estado === 'idle' && (
+          <button className="btn-primary mt-4 w-full" onClick={crear}>⚡ Crear el dominio automáticamente</button>
+        )}
+
+        {/* Pasos manuales (respaldo) */}
+        <button className="mt-4 text-xs font-bold text-brand-600 hover:underline" onClick={() => setVerManual((v) => !v)}>
+          {verManual ? '▼ Ocultar pasos manuales' : '▸ ¿Prefieres hacerlo a mano? Ver pasos manuales'}
+        </button>
+
+        {verManual && (
+          <div className="mt-3 space-y-3">
+            <div className="rounded-xl border border-cloud-line p-3">
+              <p className="mb-2 text-sm font-bold text-ink">1️⃣ En Cloudflare → <span className="text-ink-soft">DNS → Records → Add record</span></p>
+              <div className="space-y-2">
+                <FilaCopiar etiqueta="Type" valor="CNAME" />
+                <FilaCopiar etiqueta="Name" valor={slug} />
+                <FilaCopiar etiqueta="Target" valor="cname.vercel-dns.com" />
+              </div>
+              <p className="mt-2 text-xs text-ink-soft">Proxy status: <b>DNS only</b> (nube gris 🔘, no naranja). → <b>Save</b>.</p>
             </div>
-            <p className="mt-2 text-xs text-ink-soft">Proxy status: <b>DNS only</b> (nube gris 🔘, no naranja). → <b>Save</b>.</p>
+            <div className="rounded-xl border border-cloud-line p-3">
+              <p className="mb-2 text-sm font-bold text-ink">2️⃣ En Vercel → <span className="text-ink-soft">proyecto movtek → Domains → Add Existing</span></p>
+              <FilaCopiar etiqueta="Dominio" valor={dominio} />
+              <p className="mt-2 text-xs text-ink-soft">Elige <b>Production</b>, sin redirect → <b>Add Domain</b>. Espera a que quede <b>✅ Valid</b>.</p>
+            </div>
           </div>
+        )}
 
-          <div className="rounded-xl border border-cloud-line p-3">
-            <p className="mb-2 text-sm font-bold text-ink">2️⃣ En Vercel → <span className="text-ink-soft">proyecto movtek → Domains → Add Existing</span></p>
-            <FilaCopiar etiqueta="Dominio" valor={dominio} />
-            <p className="mt-2 text-xs text-ink-soft">Elige <b>Production</b>, sin redirect → <b>Add Domain</b>. Espera a que quede <b>✅ Valid</b>. Si pide "DNS Change Recommended", copia el valor que te dé y reemplázalo en el Target del CNAME en Cloudflare.</p>
-          </div>
-
-          <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3">
-            <p className="text-sm font-bold text-ink">3️⃣ App del celular — ¡ya es automática! ✅</p>
-            <p className="mt-1 text-xs text-ink-soft">No necesitas hacer nada aquí. Apenas el dominio quede activo (paso 2), los conductores entran a <b className="font-mono">{dominio}/app</b> desde Chrome y tocan <b>“📲 Instalar app”</b>: queda con el logo y nombre de esta empresa, recibe notificaciones y se actualiza sola.</p>
-            <p className="mt-1 text-xs text-ink-soft">El <b>APK descargable</b> es solo un extra opcional (para casos sin Chrome). Si lo quieres para esta empresa, pídeselo al desarrollador con el slug <b className="font-mono">{slug}</b>.</p>
-          </div>
+        {/* La app del celular siempre es automática (PWA) */}
+        <div className="mt-3 rounded-xl border border-emerald-300/60 bg-emerald-50 p-3">
+          <p className="text-sm font-bold text-ink">📲 App del celular — automática</p>
+          <p className="mt-1 text-xs text-ink-soft">Apenas el dominio esté activo, los conductores entran a <b className="font-mono">{dominio}/app</b> desde Chrome y tocan <b>“Instalar app”</b>: queda con el logo y nombre de esta empresa. No requiere APK.</p>
         </div>
 
         <div className="mt-5 flex justify-end gap-2">
-          <button className="btn-primary" onClick={onClose}>Entendido</button>
+          <button className="btn-primary" onClick={onClose}>{estado === 'ok' ? 'Listo' : 'Cerrar'}</button>
         </div>
       </div>
     </div>
