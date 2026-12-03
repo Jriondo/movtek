@@ -1,3 +1,3 @@
 <resources>
-  <string name="asset_statements">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://movtek.vercel.app\"}}]</string>
+  <!-- asset_statements, app_name, start_url y host_name se inyectan por build (ver build.gradle / build_apk.sh) -->
 </resources>
