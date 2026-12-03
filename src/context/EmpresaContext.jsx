@@ -8,6 +8,23 @@ const SLUG_ACTIVO = SLUG_EMPRESA || EMP_PARAM   // empresa por subdominio, por /
 const esMaestraEmp = (e) => !!(e && (e.es_maestra || e.id === 'movtek' || (e.nombre || '').toLowerCase() === 'movtek'))
 const baseDeEmpresa = (e) => esMaestraEmp(e) ? '' : (e?.slug || slugify(e?.nombre || ''))
 
+// Color de marca por defecto de Movtek (azul). Se usa como respaldo para que una
+// empresa SIN color no herede el verde (que parecía el de Santiago).
+const MOVTEK_AZUL = '#1d4ed8'
+
+// Pinta la barra superior del navegador / APK (meta theme-color) con el color de la
+// empresa activa. Guarda el color por ORIGEN (en subdominio, es exclusivo de la empresa)
+// para que el script temprano de index.html lo aplique al instante y no haya parpadeo.
+function pintarBarra(color) {
+  try {
+    const c = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color || '') ? color : MOVTEK_AZUL
+    let m = document.querySelector('meta[name="theme-color"]')
+    if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m) }
+    m.setAttribute('content', c)
+    localStorage.setItem('mv_theme_color', c)
+  } catch { /* noop */ }
+}
+
 // Empresa activa + aplicación de su tema (color de marca).
 const EmpresaContext = createContext(null)
 export const useEmpresa = () => useContext(EmpresaContext)
@@ -40,7 +57,7 @@ export function EmpresaProvider({ children }) {
   // Arrancamos con la foto guardada → la marca correcta se ve de inmediato.
   const [empresa, setEmpresa] = useState(() => {
     const snap = leerSnapshot()
-    if (snap) applyTheme({ primary: snap.color_primario, accent: snap.color_acento })
+    if (snap) { applyTheme({ primary: snap.color_primario, accent: snap.color_acento }); pintarBarra(snap.color_primario) }
     return snap
   })
 
@@ -91,6 +108,7 @@ export function EmpresaProvider({ children }) {
   useEffect(() => {
     if (!empresa) return
     applyTheme({ primary: empresa.color_primario, accent: empresa.color_acento })
+    pintarBarra(empresa.color_primario)
     try { localStorage.setItem(LS_KEY, empresa.id) } catch {}
     guardarSnapshot(empresa)
     // Título e ícono de la pestaña del navegador según la empresa activa.

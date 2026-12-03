@@ -1,9 +1,13 @@
 // Manifest de la app (PWA) por empresa, servido como archivo real.
 // Esto permite que el navegador ofrezca "Instalar aplicación" de forma confiable.
 export default async function handler(req, res) {
-  const slug = (req.query.slug || '').toString().trim()
+  // El slug llega por ?slug= o, en los subdominios, se saca del propio dominio.
+  const host = (req.headers['x-forwarded-host'] || req.headers.host || '').toString().toLowerCase().split(':')[0]
+  const partes = host.split('.')
+  const esSubdominio = host.endsWith('movtek.co') && partes.length >= 3 && !['www', 'movtek', 'app', 'api', 'mail'].includes(partes[0])
+  const slug = ((req.query.slug || '').toString().trim()) || (esSubdominio ? partes[0] : '')
 
-  let nombre = '', color = '#16a34a'
+  let nombre = '', color = '#1d4ed8'
   try {
     const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
     const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
@@ -24,9 +28,6 @@ export default async function handler(req, res) {
 
   // Si el manifest se pide desde el subdominio de la empresa (empresa.movtek.co), la app
   // vive en la raíz: start_url '/app' y scope '/'. En el dominio general se usa /e/<slug>/.
-  const host = (req.headers['x-forwarded-host'] || req.headers.host || '').toString().toLowerCase().split(':')[0]
-  const partes = host.split('.')
-  const esSubdominio = host.endsWith('movtek.co') && partes.length >= 3 && !['www', 'movtek', 'app', 'api', 'mail'].includes(partes[0])
   const startUrl = esSubdominio ? '/app' : `/e/${slug}/app`
   const scope = esSubdominio ? '/' : `/e/${slug}/`
 

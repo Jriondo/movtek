@@ -11,7 +11,7 @@ export function activarPwaEmpresa(empresa, slug) {
     // Color de la barra del navegador en el móvil.
     let theme = document.querySelector('meta[name="theme-color"]')
     if (!theme) { theme = document.createElement('meta'); theme.name = 'theme-color'; document.head.appendChild(theme) }
-    theme.content = empresa?.color_primario || '#16a34a'
+    theme.content = empresa?.color_primario || '#1d4ed8'
     // Ícono para "Agregar a inicio" en iOS (usa el logo de la empresa servido como imagen).
     let apple = document.querySelector('link[rel="apple-touch-icon"]')
     if (!apple) { apple = document.createElement('link'); apple.rel = 'apple-touch-icon'; document.head.appendChild(apple) }
