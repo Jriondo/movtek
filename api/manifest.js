@@ -21,11 +21,20 @@ export default async function handler(req, res) {
 
   const icon192 = slug ? `/api/icon?slug=${encodeURIComponent(slug)}&size=192` : '/icon-192.png'
   const icon512 = slug ? `/api/icon?slug=${encodeURIComponent(slug)}&size=512` : '/icon-512.png'
+
+  // Si el manifest se pide desde el subdominio de la empresa (empresa.movtek.co), la app
+  // vive en la raíz: start_url '/app' y scope '/'. En el dominio general se usa /e/<slug>/.
+  const host = (req.headers['x-forwarded-host'] || req.headers.host || '').toString().toLowerCase().split(':')[0]
+  const partes = host.split('.')
+  const esSubdominio = host.endsWith('movtek.co') && partes.length >= 3 && !['www', 'movtek', 'app', 'api', 'mail'].includes(partes[0])
+  const startUrl = esSubdominio ? '/app' : `/e/${slug}/app`
+  const scope = esSubdominio ? '/' : `/e/${slug}/`
+
   const manifest = {
     name: nombre ? `${nombre} · Preoperacional` : 'App de preoperacional',
     short_name: nombre ? nombre.slice(0, 20) : 'Preop',
-    start_url: `/e/${slug}/app`,
-    scope: `/e/${slug}/`,
+    start_url: startUrl,
+    scope,
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#ffffff',

@@ -318,9 +318,10 @@ function ModalActivarDominio({ slug, nombre, onClose }) {
             <p className="mt-2 text-xs text-ink-soft">Elige <b>Production</b>, sin redirect → <b>Add Domain</b>. Espera a que quede <b>✅ Valid</b>. Si pide "DNS Change Recommended", copia el valor que te dé y reemplázalo en el Target del CNAME en Cloudflare.</p>
           </div>
 
-          <div className="rounded-xl border border-amber-300/60 bg-amber-50 p-3">
-            <p className="text-sm font-bold text-ink">3️⃣ App (APK) — opcional</p>
-            <p className="mt-1 text-xs text-ink-soft">Si esta empresa necesita app instalable para los conductores, hay que generar su APK con el slug <b className="font-mono">{slug}</b> (lo hace el desarrollador). La plataforma web ya funciona desde el paso 2.</p>
+          <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3">
+            <p className="text-sm font-bold text-ink">3️⃣ App del celular — ¡ya es automática! ✅</p>
+            <p className="mt-1 text-xs text-ink-soft">No necesitas hacer nada aquí. Apenas el dominio quede activo (paso 2), los conductores entran a <b className="font-mono">{dominio}/app</b> desde Chrome y tocan <b>“📲 Instalar app”</b>: queda con el logo y nombre de esta empresa, recibe notificaciones y se actualiza sola.</p>
+            <p className="mt-1 text-xs text-ink-soft">El <b>APK descargable</b> es solo un extra opcional (para casos sin Chrome). Si lo quieres para esta empresa, pídeselo al desarrollador con el slug <b className="font-mono">{slug}</b>.</p>
           </div>
         </div>
 
