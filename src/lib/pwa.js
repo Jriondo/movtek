@@ -23,10 +23,26 @@ export function activarPwaEmpresa(empresa, slug) {
     // para que el navegador permita instalar la app.
     navigator.serviceWorker.register('/sw.js').then((reg) => {
       try { reg.update() } catch {}
+      // AUTO-ACTUALIZACIÓN SEGURA: cuando se instala una versión NUEVA y ya había una
+      // controlando la página (es una actualización, no la primera instalación), recargamos
+      // UNA sola vez por sesión. Así el APK/navegador toma de inmediato los arreglos
+      // (p. ej. de seguridad) sin tener que reinstalar ni limpiar caché a mano.
+      // El guard por sessionStorage evita el bucle de "Cargando…" que ocurría antes.
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing
+        if (!nw) return
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            try {
+              if (!sessionStorage.getItem('mv_sw_reloaded')) {
+                sessionStorage.setItem('mv_sw_reloaded', '1')
+                window.location.reload()
+              }
+            } catch { /* si no hay sessionStorage, no recargamos para evitar bucles */ }
+          }
+        })
+      })
     }).catch(() => {})
-    // Nota: NO recargamos automáticamente al cambiar el service worker. El HTML va con
-    // no-cache y los recursos son red-primero, así que cada apertura ya trae lo último.
-    // (La auto-recarga causaba un bucle de "Cargando…" dentro del APK/TWA.)
   }
 }
 
