@@ -92,7 +92,7 @@ export default function AppConductor() {
   }
   // Propietario → app de FUEC. Conductor → app de preoperacional.
   if (esPropietario) {
-    return <HomeFuec empresa={empresa} user={user} propietarioId={propietarioId} esPropietario={esPropietario} onLogout={logout} />
+    return <HomeFuec empresa={empresa} user={user} propietarioId={propietarioId} esPropietario={esPropietario} conductorId={conductorId} onLogout={logout} />
   }
   if (!esConductor && sinAcceso) {
     return (
@@ -740,8 +740,11 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
 }
 
 // ---------- APP DE FUEC (propietarios / admin / operativo) ----------
-function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
+function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, onLogout }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
+  // Un propietario que ADEMÁS es conductor (tiene ficha de conductor vinculada) puede
+  // hacer tareas de conductor: Preoperacional y Rutas. El propietario "normal" no las ve.
+  const tambienConductor = !!conductorId
   const [pantalla, setPantalla] = useState('home') // home | completo | form | ver | rapidoPick
   const [dupId, setDupId] = useState(null)
   const [verId, setVerId] = useState(null)
@@ -940,20 +943,24 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, onLogout }) {
           {nombreUsuario || (condProp && `${condProp.nombres || ''} ${condProp.apellidos || ''}`.trim()) || 'Propietario'}
         </h1>
 
-        {/* Tres secciones */}
+        {/* Secciones. Preoperacional y Rutas solo si el propietario también es conductor. */}
         <div className="mt-5 flex flex-col gap-3">
-          <button onClick={() => setPantalla('preopPick')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
-            <span className="text-3xl">📋</span>
-            <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Revisar un vehículo</span></span>
-          </button>
+          {tambienConductor && (
+            <button onClick={() => setPantalla('preopPick')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+              <span className="text-3xl">📋</span>
+              <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Revisar un vehículo</span></span>
+            </button>
+          )}
           <button onClick={() => setPantalla('fuec')} className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left text-white shadow-glow" style={{ background: primary }}>
             <span className="text-3xl">📄</span>
             <span><span className="block font-display text-lg font-extrabold">FUEC</span><span className="block text-sm text-white/85">Generar y ver tus FUEC</span></span>
           </button>
-          <button onClick={() => setPantalla('rutas')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
-            <span className="text-3xl">🗓️</span>
-            <span><span className="block font-display text-lg font-extrabold">Rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Registro de recorridos</span></span>
-          </button>
+          {tambienConductor && (
+            <button onClick={() => setPantalla('rutas')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+              <span className="text-3xl">🗓️</span>
+              <span><span className="block font-display text-lg font-extrabold">Rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Registro de recorridos</span></span>
+            </button>
+          )}
           <button onClick={() => setPantalla('documentos')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
             <span className="text-3xl">📄</span>
             <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
