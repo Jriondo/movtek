@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { listEmpresasPublicas, getSiteContent, listSiteMedia } from '../lib/db'
 import { linkEmpresa } from '../lib/baseUrl'
 import { DEF_HERO, DEF_CONTACTO, DEF_FUNCIONES, DEF_PASOS, DEF_CTA, pick } from '../lib/contenidoDefaults'
@@ -139,7 +138,7 @@ export default function Landing() {
             <a href="#como" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Cómo funciona</a>
             <a href="#empresas" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Empresas</a>
             <a href="#contacto" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Contacto</a>
-            <Link to="/login" className="btn-primary px-4 py-2 text-sm">Ingresar</Link>
+            <a href="/login" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
       </header>
@@ -168,9 +167,9 @@ export default function Landing() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary px-6 py-3 text-base">{pick(hero.btn1, DEF_HERO.btn1)}</a>
-              <Link to="/login" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/10">
+              <a href="/login" target="_blank" rel="noreferrer" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/10">
                 {pick(hero.btn2, DEF_HERO.btn2)}
-              </Link>
+              </a>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2">
               {CHIPS.map((c) => (
@@ -302,7 +301,7 @@ export default function Landing() {
               Ingresa a tu empresa
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
-            <Link to="/login" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 text-base font-semibold text-white transition hover:bg-white/10">Ingresar</Link>
+            <a href="/login" target="_blank" rel="noreferrer" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 text-base font-semibold text-white transition hover:bg-white/10">Ingresar</a>
           </div>
         </div>
       </section>
@@ -425,7 +424,7 @@ export default function Landing() {
             <a href="#funciones" className="hover:text-ink">Funciones</a>
             <a href="#empresas" className="hover:text-ink">Empresas</a>
             <a href="#contacto" className="hover:text-ink">Contacto</a>
-            <Link to="/login" className="hover:text-ink">Ingresar</Link>
+            <a href="/login" target="_blank" rel="noreferrer" className="hover:text-ink">Ingresar</a>
           </div>
         </div>
         <div className="border-t border-cloud-line">
