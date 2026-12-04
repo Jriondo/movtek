@@ -236,7 +236,7 @@ export default function Contenido() {
     setGuardando(true); setMsg('')
     try {
       await saveSiteContent('visibilidad', nuevo, empresaId)
-      setMsg(visibleAhora ? '🙈 Sección oculta. Ya no se muestra en la página.' : '👁️ Sección visible. Ya se muestra en la página.')
+      setMsg(visibleAhora ? 'Sección oculta. Ya no se muestra en la página pública.' : 'Sección visible. Ya se muestra en la página pública.')
     } catch (e) { setMsg('⚠️ No se pudo guardar: ' + (e?.message || e)) }
     setGuardando(false)
   }
@@ -263,11 +263,17 @@ export default function Contenido() {
   const vis = cont.visibilidad || {}
   const esVisible = (sec) => vis[sec] !== false
   // Botón para mostrar u ocultar una sección en la página pública.
+  const IconOjo = ({ abierto }) => abierto ? (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
+  ) : (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+  )
   const barraVis = (sec) => (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cloud-line bg-cloud/50 px-3.5 py-2.5">
-      <span className="text-sm font-semibold text-ink-soft">👁️ Mostrar esta sección en la página pública</span>
+      <span className="text-sm font-semibold text-ink-soft">Mostrar esta sección en la página pública</span>
       <button onClick={() => toggleVisible(sec)} disabled={guardando}
-        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-extrabold transition ${esVisible(sec) ? 'bg-brand-500 text-white shadow-glow' : 'border border-cloud-line bg-white text-ink-soft'}`}>
+        className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-bold transition ${esVisible(sec) ? 'bg-brand-500 text-white shadow-glow' : 'border border-cloud-line bg-white text-ink-soft'}`}>
+        <IconOjo abierto={esVisible(sec)} />
         {esVisible(sec) ? 'Visible · clic para ocultar' : 'Oculta · clic para mostrar'}
       </button>
     </div>
@@ -409,10 +415,7 @@ export default function Contenido() {
           {tab === 'contacto' && (
             <div className="flex flex-col gap-4">
               {barraVis('contacto')}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de {esLanding ? 'la página principal' : 'la portada de esta empresa'}.</p>
-                {!esLanding && <button className="btn-ghost text-sm" onClick={usarEjemploContacto}>✨ Usar ejemplo</button>}
-              </div>
+              <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de {esLanding ? 'la página principal' : 'la portada de esta empresa'}.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Campo label="WhatsApp (solo números, con indicativo)" valor={contacto.whatsapp} ph="573001112233" onChange={(v) => set('contacto', 'whatsapp', v)} />
                 <Campo label="Teléfono fijo / celular" valor={contacto.telefono} ph="+57 300 111 2233" onChange={(v) => set('contacto', 'telefono', v)} />
@@ -427,10 +430,7 @@ export default function Contenido() {
           {/* DESCRIPCIÓN (solo empresa) */}
           {tab === 'descripcion' && !esLanding && (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-ink-soft">Texto de presentación de esta empresa.</p>
-                <button className="btn-ghost text-sm" onClick={usarEjemploDescripcion}>✨ Usar ejemplo</button>
-              </div>
+              <p className="text-sm text-ink-soft">Texto de presentación de esta empresa.</p>
               <Campo label="Título" valor={desc.titulo} ph="Nombre o eslogan de la empresa" onChange={(v) => set('descripcion', 'titulo', v)} />
               <Campo label="Descripción" area valor={desc.texto} ph="Cuenta quiénes son y qué servicios prestan." onChange={(v) => set('descripcion', 'texto', v)} />
               <div><button className="btn-primary" disabled={guardando} onClick={() => guardar('descripcion')}>{guardando ? 'Guardando…' : 'Guardar descripción'}</button></div>

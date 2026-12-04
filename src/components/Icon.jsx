@@ -28,6 +28,8 @@ const ICONS = {
   contenido: <><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z" /></>,
   // Megáfono (avisos / anuncios).
   megafono: <><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>,
+  // Factura / cotización (documento con signo de valor).
+  cotizacion: <><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" /><polyline points="14 2 14 8 20 8" /><path d="M12 11v6" /><path d="M13.6 12.2a1.6 1.6 0 0 0-1.6-.9c-1 0-1.7.5-1.7 1.3 0 1.8 3.4 1 3.4 2.8 0 .8-.8 1.3-1.7 1.3a1.7 1.7 0 0 1-1.6-.9" /></>,
 }
 
 export default function Icon({ name, className = 'h-5 w-5' }) {

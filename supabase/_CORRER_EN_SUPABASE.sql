@@ -432,6 +432,31 @@ drop policy if exists "avisos_write" on avisos;
 create policy "avisos_write" on avisos for all to authenticated using (true) with check (true);
 
 -- ================================================================================
+--  COTIZACIONES (propuestas comerciales de Movtek)
+--  --------------------------------------------------------------------------------
+--  Solo el superadministrador (Movtek). Guarda a quién va dirigida la propuesta, el
+--  valor de la plataforma (distinto por empresa), el costo de parametrización (pago
+--  único) y qué incluye. Desde el módulo se genera el brochure/propuesta en PDF o web.
+-- ================================================================================
+create table if not exists cotizaciones (
+  id uuid primary key default gen_random_uuid(),
+  dirigido_a text not null,
+  contacto text default '',
+  ciudad text default '',
+  valor numeric default 0,            -- valor de la plataforma
+  periodicidad text default 'mensual',-- mensual | anual | unico | por_vehiculo
+  parametrizacion numeric default 0,  -- costo de parametrización (pago único)
+  incluye text default '',            -- qué incluye (un ítem por línea)
+  notas text default '',
+  vigencia date,                      -- válida hasta
+  creado_por text default '',
+  created_at timestamptz default now()
+);
+alter table cotizaciones enable row level security;
+drop policy if exists "cotizaciones_all" on cotizaciones;
+create policy "cotizaciones_all" on cotizaciones for all to authenticated using (true) with check (true);
+
+-- ================================================================================
 --  FIN. Después de correr: prueba entrar como superadministrador, como admin de
 --  empresa, como propietario y como conductor, y confirma que cada uno ve SUS datos.
 -- ================================================================================

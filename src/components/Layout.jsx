@@ -31,6 +31,7 @@ const nav = [
   { to: '/usuarios', label: 'Usuarios', icon: 'usuarios', roles: ['admin'] },
   { to: '/permisos', label: 'Permisos por rol', icon: 'permisos', roles: ['admin'] },
   { to: '/contenido', label: 'Contenido del sitio', icon: 'contenido', roles: ['admin'] },
+  { to: '/cotizaciones', label: 'Cotizaciones', icon: 'cotizacion', roles: ['admin'] },
   { to: '/almacenamiento', label: 'Almacenamiento', icon: 'almacenamiento', roles: ['admin'] },
   { to: '/historial', label: 'Historial', icon: 'libro', roles: ['admin'] },
   { to: '/reportes', label: 'Reportes', icon: 'reportes', roles: ['admin', 'admin_empresa', 'operativo'] },
@@ -56,7 +57,7 @@ export default function Layout() {
   const mostrar = nombreUsuario || usernameUsuario || email
   const initial = mostrar[0]?.toUpperCase() || 'M'
   // El Administrador de empresa ve todo lo que ve el admin, salvo lo del sistema Movtek.
-  const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/permisos', '/contenido']
+  const SISTEMA_SOLO = ['/empresas', '/almacenamiento', '/permisos', '/contenido', '/cotizaciones']
   const navVisible = nav.filter((item) => {
     const def = !item.roles ? true
       : item.roles.includes(rol) ? true

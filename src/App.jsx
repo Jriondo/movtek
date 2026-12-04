@@ -67,6 +67,8 @@ const PlanMantenimiento = lazyR(() => import('./pages/PlanMantenimiento'))
 const Almacenamiento = lazyR(() => import('./pages/Almacenamiento'))
 const Contenido = lazyR(() => import('./pages/Contenido'))
 const Avisos = lazyR(() => import('./pages/Avisos'))
+const Cotizaciones = lazyR(() => import('./pages/Cotizaciones'))
+const CotizacionBrochure = lazyR(() => import('./pages/CotizacionBrochure'))
 const Cobros = lazyR(() => import('./pages/Cobros'))
 
 function Cargando() {
@@ -141,6 +143,8 @@ export default function App() {
       <Route path="/nueva-password" element={<NuevaPassword />} />
       {/* App del conductor/propietario: /e/<slug>/app → aquí es /app (el prefijo /e/<slug> lo pone el basename). */}
       <Route path="/app" element={<AppConductor />} />
+      {/* Brochure / propuesta comercial de una cotización (pantalla completa, para mostrar e imprimir). */}
+      <Route path="/cotizacion/:id" element={<CotizacionBrochure />} />
       <Route path="/login" element={user ? <Navigate to="/inicio" replace /> : <Login />} />
       {/* Acceso con la marca de la empresa (botón "Ingresar" de su portada pública). */}
       <Route path="/ingresar" element={user ? <Navigate to="/inicio" replace /> : (SLUG_EMPRESA ? <AccesoEmpresa /> : <Login />)} />
@@ -183,6 +187,7 @@ export default function App() {
         <Route path="almacenamiento" element={<Almacenamiento />} />
         <Route path="contenido" element={<Contenido />} />
         <Route path="avisos" element={<Avisos />} />
+        <Route path="cotizaciones" element={<Cotizaciones />} />
         <Route path="empresas" element={<Empresas />} />
         <Route path="historial" element={<Historial />} />
       </Route>

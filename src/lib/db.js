@@ -2386,3 +2386,50 @@ export async function deleteAviso(id) {
   if (isSupabaseConfigured) { const { error } = await supabase.from('avisos').delete().eq('id', id); if (error) throw error; return true }
   lsAvisosSave(lsAvisos().filter((r) => r.id !== id)); return true
 }
+
+// ================================================================================
+//  COTIZACIONES (propuestas comerciales de Movtek) — solo superadmin.
+// ================================================================================
+const LS_KEY_COT = 'movtek_cotizaciones'
+function lsCot() { try { return JSON.parse(localStorage.getItem(LS_KEY_COT) || '[]') } catch { return [] } }
+function lsCotSave(rows) { try { localStorage.setItem(LS_KEY_COT, JSON.stringify(rows)) } catch {} }
+
+export async function listCotizaciones() {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('cotizaciones').select('*').order('created_at', { ascending: false })
+    if (error) throw error
+    return data || []
+  }
+  return lsCot().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+}
+
+export async function getCotizacion(id) {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('cotizaciones').select('*').eq('id', id).single()
+    if (error) throw error
+    return data
+  }
+  return lsCot().find((r) => String(r.id) === String(id)) || null
+}
+
+export async function saveCotizacion(data) {
+  const payload = { ...data }
+  if (isSupabaseConfigured) {
+    if (payload.id) {
+      const { id, created_at, ...rest } = payload
+      const { data: d, error } = await supabase.from('cotizaciones').update(nulls(rest)).eq('id', id).select().single()
+      if (error) throw error; return d
+    }
+    delete payload.id
+    const { data: d, error } = await supabase.from('cotizaciones').insert(nulls(payload)).select().single()
+    if (error) throw error; return d
+  }
+  const rows = lsCot()
+  if (payload.id) { const i = rows.findIndex((r) => String(r.id) === String(payload.id)); if (i >= 0) { rows[i] = { ...rows[i], ...payload }; lsCotSave(rows); return rows[i] } }
+  payload.id = newId(); payload.created_at = new Date().toISOString(); rows.unshift(payload); lsCotSave(rows); return payload
+}
+
+export async function deleteCotizacion(id) {
+  if (isSupabaseConfigured) { const { error } = await supabase.from('cotizaciones').delete().eq('id', id); if (error) throw error; return true }
+  lsCotSave(lsCot().filter((r) => String(r.id) !== String(id))); return true
+}
