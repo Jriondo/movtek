@@ -30,11 +30,11 @@ const nav = [
   { to: '/empresas', label: 'Empresas', icon: 'empresa', roles: ['admin'] },
   { to: '/usuarios', label: 'Usuarios', icon: 'usuarios', roles: ['admin'] },
   { to: '/permisos', label: 'Permisos por rol', icon: 'permisos', roles: ['admin'] },
-  { to: '/contenido', label: 'Contenido del sitio', icon: 'empresa', roles: ['admin'] },
+  { to: '/contenido', label: 'Contenido del sitio', icon: 'contenido', roles: ['admin'] },
   { to: '/almacenamiento', label: 'Almacenamiento', icon: 'almacenamiento', roles: ['admin'] },
   { to: '/historial', label: 'Historial', icon: 'libro', roles: ['admin'] },
   { to: '/reportes', label: 'Reportes', icon: 'reportes', roles: ['admin', 'admin_empresa', 'operativo'] },
-  { to: '/avisos', label: 'Avisos', icon: 'permisos', roles: ['admin', 'admin_empresa', 'operativo'] },
+  { to: '/avisos', label: 'Avisos', icon: 'megafono', roles: ['admin', 'admin_empresa', 'operativo'] },
 ]
 
 const ROLES_UI = [

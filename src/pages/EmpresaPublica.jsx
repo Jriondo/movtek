@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { getEmpresaPorSlug, getSiteContent, listSiteMedia } from '../lib/db'
 import { SLUG_EMPRESA } from '../lib/baseUrl'
 import { applyTheme } from '../lib/theme'
@@ -15,6 +14,7 @@ export default function EmpresaPublica() {
   const [empresa, setEmpresa] = useState(undefined)
   const [desc, setDesc] = useState({})
   const [contacto, setContacto] = useState({})
+  const [mvv, setMvv] = useState({})
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
 
@@ -26,7 +26,7 @@ export default function EmpresaPublica() {
       if (e?.color_primario) applyTheme({ primary: e.color_primario, accent: e.color_acento })
       if (e) entrarAEmpresa?.(e)   // deja fijada la empresa para que el login sea el suyo
       if (e?.id) {
-        getSiteContent(e.id).then((c) => { if (vivo) { setDesc(c?.descripcion || {}); setContacto(c?.contacto || {}) } }).catch(() => {})
+        getSiteContent(e.id).then((c) => { if (vivo) { setDesc(c?.descripcion || {}); setContacto(c?.contacto || {}); setMvv(c?.mvv || {}) } }).catch(() => {})
         listSiteMedia({ empresaId: e.id, seccion: 'galeria' }).then((g) => vivo && setGaleria(g || [])).catch(() => {})
         listSiteMedia({ empresaId: e.id, seccion: 'documento' }).then((d) => vivo && setDocumentos(d || [])).catch(() => {})
       }
@@ -58,17 +58,27 @@ export default function EmpresaPublica() {
   const hayContacto = !!(cWa || cCorreo || cTel || cCiudad || cHorario)
   const marca = empresa.color_primario || '#16a34a'
 
+  // Misión, visión y valores (solo se muestran si tienen contenido).
+  const mMision = val(mvv.mision), mVision = val(mvv.vision)
+  const mValores = val(mvv.valores).split('\n').map((s) => s.trim()).filter(Boolean)
+  const hayMvv = !!(mMision || mVision || mValores.length)
+
   return (
     <div className="min-h-screen bg-white text-ink">
       {/* Barra superior con la marca de la empresa */}
       <header className="sticky top-0 z-30 border-b border-cloud-line bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-5">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             {empresa.logo_url
               ? <img src={empresa.logo_url} alt={nombre} className="h-9 w-auto object-contain" />
               : <span className="font-display text-lg font-extrabold text-ink">{nombre}</span>}
           </div>
-          <Link to="/ingresar" className="btn-primary px-4 py-2 text-sm">Ingresar</Link>
+          <nav className="flex items-center gap-1 sm:gap-2">
+            {hayMvv && <a href="#nosotros" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Nosotros</a>}
+            {galeria.length > 0 && <a href="#galeria" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Galería</a>}
+            {documentos.length > 0 && <a href="#documentos" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Documentos</a>}
+            <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
+          </nav>
         </div>
       </header>
 
@@ -84,7 +94,7 @@ export default function EmpresaPublica() {
           <h1 className="mx-auto max-w-3xl font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">{titulo}</h1>
           <p className="mx-auto mt-5 max-w-2xl whitespace-pre-line text-base text-white/75 sm:text-lg">{texto}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/ingresar" className="btn-primary px-7 py-3.5 text-base">Ingresar a la plataforma</Link>
+            <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-7 py-3.5 text-base">Ingresar a la plataforma</a>
           </div>
         </div>
         <div className="relative">
@@ -94,9 +104,44 @@ export default function EmpresaPublica() {
         </div>
       </section>
 
+      {/* Misión, visión y valores */}
+      {hayMvv && (
+        <section id="nosotros" className="mx-auto max-w-5xl px-4 py-14 sm:px-5 sm:py-20">
+          <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Nosotros</h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {mMision && (
+              <div className="rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
+                <div className="grid h-12 w-12 place-items-center rounded-xl text-2xl text-white" style={{ background: marca }}>🎯</div>
+                <h3 className="mt-4 font-display text-lg font-bold text-ink">Misión</h3>
+                <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{mMision}</p>
+              </div>
+            )}
+            {mVision && (
+              <div className="rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
+                <div className="grid h-12 w-12 place-items-center rounded-xl text-2xl text-white" style={{ background: marca }}>🌅</div>
+                <h3 className="mt-4 font-display text-lg font-bold text-ink">Visión</h3>
+                <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{mVision}</p>
+              </div>
+            )}
+          </div>
+          {mValores.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-cloud-line bg-cloud/40 p-7">
+              <h3 className="font-display text-lg font-bold text-ink">Nuestros valores</h3>
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                {mValores.map((v, i) => (
+                  <span key={i} className="inline-flex items-center gap-2 rounded-full border border-cloud-line bg-white px-4 py-2 text-sm font-semibold text-ink shadow-sm">
+                    <span style={{ color: marca }}>✓</span>{v}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Galería */}
       {galeria.length > 0 && (
-        <section className="mx-auto max-w-5xl px-4 py-14 sm:px-5 sm:py-20">
+        <section id="galeria" className="mx-auto max-w-5xl px-4 py-14 sm:px-5 sm:py-20">
           <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Galería</h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {galeria.map((m) => (
@@ -113,7 +158,7 @@ export default function EmpresaPublica() {
 
       {/* Documentos */}
       {documentos.length > 0 && (
-        <section className="border-y border-cloud-line bg-cloud/40">
+        <section id="documentos" className="border-y border-cloud-line bg-cloud/40">
           <div className="mx-auto max-w-3xl px-4 py-14 sm:px-5 sm:py-16">
             <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Documentos</h2>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2">
@@ -194,7 +239,7 @@ export default function EmpresaPublica() {
         <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">¿Ya tienes tu usuario?</h2>
         <p className="mx-auto mt-2 max-w-xl text-ink-soft">Ingresa para gestionar tu operación.</p>
         <div className="mt-6 flex justify-center">
-          <Link to="/ingresar" className="btn-primary px-7 py-3.5 text-base">Ingresar</Link>
+          <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-7 py-3.5 text-base">Ingresar</a>
         </div>
       </section>
 

@@ -67,6 +67,7 @@ export default function Landing() {
   const [funciones, setFunciones] = useState(DEF_FUNCIONES)
   const [pasos, setPasos] = useState(DEF_PASOS)
   const [cta, setCta] = useState(DEF_CTA)
+  const [mvv, setMvv] = useState({})
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
 
@@ -87,6 +88,7 @@ export default function Landing() {
         if (c?.funciones?.items?.length) setFunciones({ ...DEF_FUNCIONES, ...c.funciones })
         if (c?.pasos?.items?.length) setPasos({ ...DEF_PASOS, ...c.pasos })
         if (c?.cta) setCta({ ...DEF_CTA, ...c.cta })
+        if (c?.mvv) setMvv(c.mvv)
       } catch { /* si falla, quedan los valores por defecto */ }
     })()
     ;(async () => {
@@ -108,6 +110,11 @@ export default function Landing() {
   const waLink = `https://wa.me/${waNum}`
   const telLink = `tel:${pick(contacto.telefono, DEF_CONTACTO.telefono).replace(/[^\d+]/g, '')}`
   const correo = pick(contacto.correo, DEF_CONTACTO.correo)
+
+  // Misión, visión y valores (solo se muestran si hay contenido).
+  const mMision = (mvv.mision || '').trim(), mVision = (mvv.vision || '').trim()
+  const mValores = (mvv.valores || '').split('\n').map((s) => s.trim()).filter(Boolean)
+  const hayMvv = !!(mMision || mVision || mValores.length)
 
   // Para la franja en movimiento necesitamos al menos unas pocas; la duplicamos para que corra sin cortes.
   const marquee = empresas.length ? [...empresas, ...empresas] : []
@@ -241,6 +248,44 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {/* Misión, visión y valores (editable desde "Contenido del sitio") */}
+      {hayMvv && (
+        <section id="nosotros" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="pill bg-brand-50 text-brand-600">Nosotros</span>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Quiénes somos</h2>
+          </div>
+          <div className="mt-12 grid gap-5 md:grid-cols-2">
+            {mMision && (
+              <div className="rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
+                <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-2xl shadow-glow">🎯</div>
+                <h3 className="mt-4 font-display text-lg font-bold text-ink">Misión</h3>
+                <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{mMision}</p>
+              </div>
+            )}
+            {mVision && (
+              <div className="rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
+                <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-2xl shadow-glow">🌅</div>
+                <h3 className="mt-4 font-display text-lg font-bold text-ink">Visión</h3>
+                <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{mVision}</p>
+              </div>
+            )}
+          </div>
+          {mValores.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-cloud-line bg-cloud/40 p-7">
+              <h3 className="font-display text-lg font-bold text-ink">Nuestros valores</h3>
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                {mValores.map((v, i) => (
+                  <span key={i} className="inline-flex items-center gap-2 rounded-full border border-cloud-line bg-white px-4 py-2 text-sm font-semibold text-ink shadow-sm">
+                    <span className="text-mint-600">✓</span>{v}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Entra a tu empresa + llamado final (una sola sección) */}
       <section id="empresas" className="px-4 py-16 sm:px-5 sm:py-24">

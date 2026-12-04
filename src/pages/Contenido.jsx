@@ -227,8 +227,8 @@ export default function Contenido() {
     )
   }
 
-  const tabsLanding = [['textos', '📝 Textos'], ['secciones', '🧩 Secciones'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
-  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
+  const tabsLanding = [['textos', '📝 Textos'], ['secciones', '🧩 Secciones'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
+  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
   const tabs = esLanding ? tabsLanding : tabsEmpresa
   const hero = cont.hero || {}
   const contacto = cont.contacto || {}
@@ -236,6 +236,7 @@ export default function Contenido() {
   const funciones = cont.funciones || DEF_FUNCIONES
   const pasos = cont.pasos || DEF_PASOS
   const cta = cont.cta || DEF_CTA
+  const mvv = cont.mvv || {}
 
   return (
     <div className="flex flex-col gap-5">
@@ -344,6 +345,17 @@ export default function Contenido() {
               </div>
 
               <div><button className="btn-primary" disabled={guardando} onClick={() => guardarVarias(['funciones', 'pasos', 'cta'])}>{guardando ? 'Guardando…' : 'Guardar secciones'}</button></div>
+            </div>
+          )}
+
+          {/* MISIÓN, VISIÓN Y VALORES (página principal o empresa) */}
+          {tab === 'mvv' && (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-ink-soft">Aparecen en {esLanding ? 'la página principal' : 'la portada de esta empresa'}. Deja en blanco lo que no quieras mostrar.</p>
+              <Campo label="Misión" area valor={mvv.mision} ph="¿Para qué existe la empresa? Ej. Prestar un servicio de transporte seguro y puntual…" onChange={(v) => set('mvv', 'mision', v)} />
+              <Campo label="Visión" area valor={mvv.vision} ph="¿A dónde quiere llegar? Ej. Ser la empresa líder en transporte especial de la región…" onChange={(v) => set('mvv', 'vision', v)} />
+              <Campo label="Valores (uno por línea)" area valor={mvv.valores} ph={'Seguridad\nPuntualidad\nRespeto\nCompromiso'} onChange={(v) => set('mvv', 'valores', v)} />
+              <div><button className="btn-primary" disabled={guardando} onClick={() => guardar('mvv')}>{guardando ? 'Guardando…' : 'Guardar misión y valores'}</button></div>
             </div>
           )}
 
