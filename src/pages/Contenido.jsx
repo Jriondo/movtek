@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useEmpresa } from '../context/EmpresaContext'
 import {
   listEmpresas, getSiteContent, saveSiteContent,
   listSiteMedia, addSiteMedia, deleteSiteMedia,
@@ -160,17 +161,25 @@ function Medios({ empresaId, seccion, soloDocumentos = false }) {
 
 export default function Contenido() {
   const { esAdmin } = useAuth()
+  const { empresa } = useEmpresa() || {}
+  // Si estás DENTRO de una empresa (su plataforma/subdominio), el editor se limita a ESA empresa.
+  const empresaActiva = empresa && !(empresa.es_maestra || empresa.id === 'movtek' || (empresa.nombre || '').toLowerCase() === 'movtek') ? empresa : null
+  const bloqueado = !!empresaActiva
+
   const [empresas, setEmpresas] = useState([])
-  const [ambito, setAmbito] = useState('landing')   // 'landing' o el id de una empresa
+  const [ambito, setAmbito] = useState(empresaActiva ? empresaActiva.id : 'landing')   // 'landing' o el id de una empresa
   const [tab, setTab] = useState('textos')
   const [cont, setCont] = useState({})
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState('')
 
+  // Si la empresa activa llega/cambia, fija el ámbito a esa empresa.
+  useEffect(() => { if (empresaActiva && String(ambito) !== String(empresaActiva.id)) setAmbito(empresaActiva.id) }, [empresaActiva?.id])
+
   const empresaId = ambito === 'landing' ? null : ambito
   const esLanding = ambito === 'landing'
-  const empresaSel = empresas.find((e) => String(e.id) === String(ambito))
+  const empresaSel = empresas.find((e) => String(e.id) === String(ambito)) || (empresaActiva && String(empresaActiva.id) === String(ambito) ? empresaActiva : null)
 
   // Rellena los campos con un ejemplo predeterminado (reemplaza lo que haya).
   const usarEjemploDescripcion = () => setCont((c) => ({ ...c, descripcion: ejemploDescripcion(empresaSel?.nombre) }))
@@ -245,14 +254,24 @@ export default function Contenido() {
         <p className="mt-1 text-sm text-ink-soft">Cambia textos, datos de contacto, imágenes, videos y documentos sin tocar el código. Lo que guardes aquí se ve de inmediato en la página.</p>
       </div>
 
-      {/* Ámbito: página principal o una empresa */}
-      <label className="block max-w-sm">
-        <span className="label">¿Qué página quieres editar?</span>
-        <select className="input mt-1" value={ambito} onChange={(e) => setAmbito(e.target.value)}>
-          <option value="landing">Página principal (Movtek)</option>
-          {empresas.map((e) => <option key={e.id} value={e.id}>Empresa · {e.nombre}</option>)}
-        </select>
-      </label>
+      {/* Ámbito: dentro de una empresa, solo esa empresa; en Movtek, se puede elegir. */}
+      {bloqueado ? (
+        <div className="max-w-sm">
+          <span className="label">Estás editando</span>
+          <div className="mt-1 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-700">
+            Empresa · {empresaActiva?.nombre}
+          </div>
+          <p className="mt-1 text-xs text-ink-faint">Dentro de esta empresa solo puedes editar su propia página. Para editar la página principal u otra empresa, entra desde Movtek (movtek.co).</p>
+        </div>
+      ) : (
+        <label className="block max-w-sm">
+          <span className="label">¿Qué página quieres editar?</span>
+          <select className="input mt-1" value={ambito} onChange={(e) => setAmbito(e.target.value)}>
+            <option value="landing">Página principal (Movtek)</option>
+            {empresas.map((e) => <option key={e.id} value={e.id}>Empresa · {e.nombre}</option>)}
+          </select>
+        </label>
+      )}
 
       {/* Pestañas */}
       <div className="flex flex-wrap gap-2">
