@@ -4,6 +4,7 @@ import { SLUG_EMPRESA, BASENAME } from '../lib/baseUrl'
 import { applyTheme } from '../lib/theme'
 import { setSEO } from '../lib/seo'
 import { useEmpresa } from '../context/EmpresaContext'
+import { DEF_FUNCIONES_EMP, DEF_PASOS_EMP, pick } from '../lib/contenidoDefaults'
 import movtekLogo from '../assets/movtek-logo.webp'
 
 // Portada pública de una empresa (su subdominio: laempresa.movtek.co, sin sesión).
@@ -14,24 +15,8 @@ import movtekLogo from '../assets/movtek-logo.webp'
 // Chips rápidos bajo el título.
 const CHIPS = ['FUEC verificable por QR', 'Preoperacional diario', 'Flota controlada', 'Atención cercana']
 
-// Servicios / por qué elegirnos (texto general y profesional, editable a futuro).
-const SERVICIOS = [
-  { ic: '🚌', t: 'Transporte especial', d: 'Traslado de personal, escolar, turístico y empresarial con vehículos habilitados.' },
-  { ic: '✅', t: 'FUEC en regla', d: 'Contrato de transporte electrónico, verificable al instante por código QR.' },
-  { ic: '🛡️', t: 'Seguridad primero', d: 'Preoperacionales diarios y conductores con documentos al día.' },
-  { ic: '🔧', t: 'Flota al día', d: 'Mantenimiento y plan de rodamiento para que viajes tranquilo.' },
-  { ic: '📍', t: 'Donde nos necesites', d: 'Rutas y cobertura según la operación de tu empresa.' },
-  { ic: '💬', t: 'Atención personalizada', d: 'Te acompañamos antes, durante y después del servicio.' },
-]
-
 // En el "bento", la 1.ª y la penúltima tarjeta van más anchas.
 const spanServicio = (i, total) => (i === 0 || i === total - 2 ? 'lg:col-span-2' : '')
-
-const PASOS = [
-  { t: 'Cuéntanos qué necesitas', d: 'Origen, destino, fechas y número de pasajeros.' },
-  { t: 'Confirmamos el servicio', d: 'Asignamos vehículo y conductor, con el FUEC en regla.' },
-  { t: 'Viajas tranquilo', d: 'Transporte seguro, puntual y con todo al día.' },
-]
 
 // Vistazo a la plataforma (solo CSS/SVG), para que el hero se sienta real y profesional.
 function Mockup({ dominio }) {
@@ -87,6 +72,8 @@ export default function EmpresaPublica() {
   const [contacto, setContacto] = useState({})
   const [mvv, setMvv] = useState({})
   const [vis, setVis] = useState({})
+  const [funciones, setFunciones] = useState(DEF_FUNCIONES_EMP)
+  const [pasos, setPasos] = useState(DEF_PASOS_EMP)
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
   const [clientes, setClientes] = useState([])
@@ -99,7 +86,12 @@ export default function EmpresaPublica() {
       if (e?.color_primario) applyTheme({ primary: e.color_primario, accent: e.color_acento })
       if (e) entrarAEmpresa?.(e)   // deja fijada la empresa para que el login sea el suyo
       if (e?.id) {
-        getSiteContent(e.id).then((c) => { if (vivo) { setDesc(c?.descripcion || {}); setContacto(c?.contacto || {}); setMvv(c?.mvv || {}); setVis(c?.visibilidad || {}) } }).catch(() => {})
+        getSiteContent(e.id).then((c) => {
+          if (!vivo) return
+          setDesc(c?.descripcion || {}); setContacto(c?.contacto || {}); setMvv(c?.mvv || {}); setVis(c?.visibilidad || {})
+          if (c?.funciones?.items?.length) setFunciones({ ...DEF_FUNCIONES_EMP, ...c.funciones })
+          if (c?.pasos?.items?.length) setPasos({ ...DEF_PASOS_EMP, ...c.pasos })
+        }).catch(() => {})
         listSiteMedia({ empresaId: e.id, seccion: 'galeria' }).then((g) => vivo && setGaleria(g || [])).catch(() => {})
         listSiteMedia({ empresaId: e.id, seccion: 'documento' }).then((d) => vivo && setDocumentos(d || [])).catch(() => {})
         listSiteMedia({ empresaId: e.id, seccion: 'clientes' }).then((x) => vivo && setClientes(x || [])).catch(() => {})
@@ -158,6 +150,8 @@ export default function EmpresaPublica() {
   const hayGaleria = galeria.length > 0 && ver('galeria')
   const hayDocumentos = documentos.length > 0 && ver('documentos')
   const hayClientes = clientes.length > 0 && ver('clientes')
+  const hayServicios = (funciones.items || []).length > 0 && ver('servicios')
+  const hayPasos = (pasos.items || []).length > 0 && ver('pasos')
 
   return (
     <div className="min-h-screen bg-white text-ink">
@@ -178,7 +172,7 @@ export default function EmpresaPublica() {
               : <span className="font-display text-lg font-extrabold text-ink">{nombre}</span>}
           </div>
           <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
-            <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>
+            {hayServicios && <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>}
             {hayMvv && <a href="#nosotros" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Nosotros</a>}
             {hayClientes && <a href="#clientes" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Clientes</a>}
             {hayGaleria && <a href="#galeria" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Galería</a>}
@@ -243,43 +237,47 @@ export default function EmpresaPublica() {
         </div>
       </section>
 
-      {/* Servicios (bento) */}
-      <section id="servicios" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
-        <div className="mx-auto max-w-2xl text-center">
-          <span className="pill bg-brand-50 text-brand-600">Lo que ofrecemos</span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Nuestros servicios</h2>
-          <p className="mt-3 text-ink-soft">Transporte especial de pasajeros con respaldo, seguridad y todo en regla.</p>
-        </div>
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {SERVICIOS.map((f, i, arr) => (
-            <div key={i} className={`group relative overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-glow ${spanServicio(i, arr.length)}`}>
-              <span className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-brand-500/5 transition group-hover:bg-brand-500/10" />
-              <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-2xl shadow-glow">{f.ic}</div>
-              <h3 className="mt-4 font-display text-lg font-bold text-ink">{f.t}</h3>
-              <p className="mt-1.5 text-sm text-ink-soft">{f.d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Cómo trabajamos */}
-      <section className="border-y border-cloud-line bg-cloud/40">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
+      {/* Servicios (bento) — editable por empresa desde "Contenido del sitio" */}
+      {hayServicios && (
+        <section id="servicios" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
-            <span className="pill bg-mint-500/15 text-mint-600">En {PASOS.length} pasos</span>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Cómo trabajamos</h2>
+            <span className="pill bg-brand-50 text-brand-600">Lo que ofrecemos</span>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{pick(funciones.titulo, DEF_FUNCIONES_EMP.titulo)}</h2>
+            {pick(funciones.subtitulo, '') && <p className="mt-3 text-ink-soft">{funciones.subtitulo}</p>}
           </div>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {PASOS.map((p, i) => (
-              <div key={i} className="relative rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-ink font-display text-xl font-extrabold text-white">{i + 1}</div>
-                <h3 className="mt-4 font-display text-lg font-bold text-ink">{p.t}</h3>
-                <p className="mt-1.5 text-sm text-ink-soft">{p.d}</p>
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {(funciones.items || []).map((f, i, arr) => (
+              <div key={i} className={`group relative overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-glow ${spanServicio(i, arr.length)}`}>
+                <span className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-brand-500/5 transition group-hover:bg-brand-500/10" />
+                <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-2xl shadow-glow">{f.ic}</div>
+                <h3 className="mt-4 font-display text-lg font-bold text-ink">{f.t}</h3>
+                <p className="mt-1.5 text-sm text-ink-soft">{f.d}</p>
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* Cómo trabajamos — editable por empresa */}
+      {hayPasos && (
+        <section className="border-y border-cloud-line bg-cloud/40">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
+            <div className="mx-auto max-w-2xl text-center">
+              <span className="pill bg-mint-500/15 text-mint-600">En {(pasos.items || []).length} pasos</span>
+              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{pick(pasos.titulo, DEF_PASOS_EMP.titulo)}</h2>
+            </div>
+            <div className="mt-12 grid gap-6 md:grid-cols-3">
+              {(pasos.items || []).map((p, i) => (
+                <div key={i} className="relative rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
+                  <div className="grid h-12 w-12 place-items-center rounded-2xl bg-ink font-display text-xl font-extrabold text-white">{i + 1}</div>
+                  <h3 className="mt-4 font-display text-lg font-bold text-ink">{p.t}</h3>
+                  <p className="mt-1.5 text-sm text-ink-soft">{p.d}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Misión, visión y valores */}
       {hayMvv && (

@@ -48,5 +48,30 @@ export const DEF_CTA = {
   texto: 'Abre el directorio y toca el logo de tu empresa para ir a tu plataforma con tu marca. Lleva el FUEC, los preoperacionales y tu flota a un solo lugar.',
 }
 
+// ---- Valores por defecto para la PORTADA DE CADA EMPRESA ----
+// Son solo el punto de partida: cada empresa los puede cambiar desde
+// "Contenido del sitio" para que su página sea distinta a las demás.
+export const DEF_FUNCIONES_EMP = {
+  titulo: 'Nuestros servicios',
+  subtitulo: 'Transporte especial de pasajeros con respaldo, seguridad y todo en regla.',
+  items: [
+    { ic: '🚌', t: 'Transporte especial', d: 'Traslado de personal, escolar, turístico y empresarial con vehículos habilitados.' },
+    { ic: '✅', t: 'FUEC en regla', d: 'Contrato de transporte electrónico, verificable al instante por código QR.' },
+    { ic: '🛡️', t: 'Seguridad primero', d: 'Preoperacionales diarios y conductores con documentos al día.' },
+    { ic: '🔧', t: 'Flota al día', d: 'Mantenimiento y plan de rodamiento para que viajes tranquilo.' },
+    { ic: '📍', t: 'Donde nos necesites', d: 'Rutas y cobertura según la operación de tu empresa.' },
+    { ic: '💬', t: 'Atención personalizada', d: 'Te acompañamos antes, durante y después del servicio.' },
+  ],
+}
+
+export const DEF_PASOS_EMP = {
+  titulo: 'Cómo trabajamos',
+  items: [
+    { t: 'Cuéntanos qué necesitas', d: 'Origen, destino, fechas y número de pasajeros.' },
+    { t: 'Confirmamos el servicio', d: 'Asignamos vehículo y conductor, con el FUEC en regla.' },
+    { t: 'Viajas tranquilo', d: 'Transporte seguro, puntual y con todo al día.' },
+  ],
+}
+
 // Devuelve b si a está vacío (para no mostrar textos en blanco).
 export const pick = (a, b) => (a == null || String(a).trim() === '' ? b : a)

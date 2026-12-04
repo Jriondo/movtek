@@ -6,7 +6,7 @@ import {
   listSiteMedia, addSiteMedia, deleteSiteMedia,
 } from '../lib/db'
 import { subirMedia } from '../lib/storage'
-import { DEF_FUNCIONES, DEF_PASOS, DEF_CTA } from '../lib/contenidoDefaults'
+import { DEF_FUNCIONES, DEF_PASOS, DEF_CTA, DEF_FUNCIONES_EMP, DEF_PASOS_EMP } from '../lib/contenidoDefaults'
 
 // Lee un archivo del computador y lo entrega como dataURL (para subirlo a Storage).
 function leerArchivo(file) {
@@ -195,7 +195,9 @@ export default function Contenido() {
     getSiteContent(empresaId).then((c) => {
       // En la landing, si aún no se han editado las secciones, se parte de los
       // textos actuales para que el editor aparezca lleno y solo se retoque.
-      const base = (ambito === 'landing') ? { funciones: DEF_FUNCIONES, pasos: DEF_PASOS, cta: DEF_CTA } : {}
+      const base = (ambito === 'landing')
+        ? { funciones: DEF_FUNCIONES, pasos: DEF_PASOS, cta: DEF_CTA }
+        : { funciones: DEF_FUNCIONES_EMP, pasos: DEF_PASOS_EMP }
       setCont({ ...base, ...(c || {}) })
     }).catch(() => setCont({})).finally(() => setCargando(false))
   }, [ambito])
@@ -251,7 +253,7 @@ export default function Contenido() {
   }
 
   const tabsLanding = [['textos', '📝 Textos'], ['secciones', '🧩 Secciones'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos'], ['clientes', '🤝 Clientes / Aliados']]
-  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos'], ['clientes', '🤝 Clientes / Aliados']]
+  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['secciones', '🧩 Servicios y pasos'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos'], ['clientes', '🤝 Clientes / Aliados']]
   const tabs = esLanding ? tabsLanding : tabsEmpresa
   const hero = cont.hero || {}
   const contacto = cont.contacto || {}
@@ -335,12 +337,13 @@ export default function Contenido() {
             </div>
           )}
 
-          {/* SECCIONES (solo landing): funciones, pasos y llamado final */}
-          {tab === 'secciones' && esLanding && (
+          {/* SECCIONES (landing y empresa): funciones/servicios, pasos y (solo landing) llamado final */}
+          {tab === 'secciones' && (
             <div className="flex flex-col gap-8">
-              {/* Funciones */}
+              {/* Funciones / Servicios */}
               <div className="flex flex-col gap-3">
-                <h3 className="font-display text-lg font-bold text-ink">Sección “Funciones”</h3>
+                {!esLanding && barraVis('servicios')}
+                <h3 className="font-display text-lg font-bold text-ink">Sección “{esLanding ? 'Funciones' : 'Servicios'}”</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Campo label="Título de la sección" valor={funciones.titulo} onChange={(v) => set('funciones', 'titulo', v)} />
                   <Campo label="Texto debajo del título" valor={funciones.subtitulo} onChange={(v) => set('funciones', 'subtitulo', v)} />
@@ -361,13 +364,14 @@ export default function Contenido() {
                       <div className="mt-2"><Campo label="Descripción" area valor={f.d} onChange={(v) => setItem('funciones', i, 'd', v)} /></div>
                     </div>
                   ))}
-                  <div><button className="btn-ghost" onClick={() => addItem('funciones', { ic: '⭐', t: 'Nueva función', d: '' })}>➕ Agregar función</button></div>
+                  <div><button className="btn-ghost" onClick={() => addItem('funciones', { ic: '⭐', t: esLanding ? 'Nueva función' : 'Nuevo servicio', d: '' })}>➕ Agregar {esLanding ? 'función' : 'servicio'}</button></div>
                 </div>
               </div>
 
               {/* Pasos */}
               <div className="flex flex-col gap-3 border-t border-cloud-line pt-6">
-                <h3 className="font-display text-lg font-bold text-ink">Sección “Cómo funciona”</h3>
+                {!esLanding && barraVis('pasos')}
+                <h3 className="font-display text-lg font-bold text-ink">Sección “{esLanding ? 'Cómo funciona' : 'Cómo trabajamos'}”</h3>
                 <Campo label="Título de la sección" valor={pasos.titulo} onChange={(v) => set('pasos', 'titulo', v)} />
                 <div className="flex flex-col gap-3">
                   {(pasos.items || []).map((p, i, arr) => (
@@ -388,14 +392,16 @@ export default function Contenido() {
                 </div>
               </div>
 
-              {/* Llamado final */}
-              <div className="flex flex-col gap-3 border-t border-cloud-line pt-6">
-                <h3 className="font-display text-lg font-bold text-ink">Llamado final</h3>
-                <Campo label="Título" valor={cta.titulo} onChange={(v) => set('cta', 'titulo', v)} />
-                <Campo label="Texto" area valor={cta.texto} onChange={(v) => set('cta', 'texto', v)} />
-              </div>
+              {/* Llamado final (solo página principal) */}
+              {esLanding && (
+                <div className="flex flex-col gap-3 border-t border-cloud-line pt-6">
+                  <h3 className="font-display text-lg font-bold text-ink">Llamado final</h3>
+                  <Campo label="Título" valor={cta.titulo} onChange={(v) => set('cta', 'titulo', v)} />
+                  <Campo label="Texto" area valor={cta.texto} onChange={(v) => set('cta', 'texto', v)} />
+                </div>
+              )}
 
-              <div><button className="btn-primary" disabled={guardando} onClick={() => guardarVarias(['funciones', 'pasos', 'cta'])}>{guardando ? 'Guardando…' : 'Guardar secciones'}</button></div>
+              <div><button className="btn-primary" disabled={guardando} onClick={() => guardarVarias(esLanding ? ['funciones', 'pasos', 'cta'] : ['funciones', 'pasos'])}>{guardando ? 'Guardando…' : 'Guardar secciones'}</button></div>
             </div>
           )}
 
