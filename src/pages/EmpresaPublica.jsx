@@ -67,16 +67,16 @@ export default function EmpresaPublica() {
     <div className="min-h-screen bg-white text-ink">
       {/* Barra superior con la marca de la empresa */}
       <header className="sticky top-0 z-30 border-b border-cloud-line bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             {empresa.logo_url
               ? <img src={empresa.logo_url} alt={nombre} className="h-9 w-auto object-contain" />
               : <span className="font-display text-lg font-extrabold text-ink">{nombre}</span>}
           </div>
-          <nav className="flex items-center gap-1 sm:gap-2">
-            {hayMvv && <a href="#nosotros" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Nosotros</a>}
-            {galeria.length > 0 && <a href="#galeria" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Galería</a>}
-            {documentos.length > 0 && <a href="#documentos" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Documentos</a>}
+          <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
+            {hayMvv && <a href="#nosotros" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Nosotros</a>}
+            {galeria.length > 0 && <a href="#galeria" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Galería</a>}
+            {documentos.length > 0 && <a href="#documentos" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Documentos</a>}
             <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
