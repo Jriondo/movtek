@@ -150,24 +150,6 @@ export default function EmpresaPublica() {
         </section>
       )}
 
-      {/* Clientes / Aliados */}
-      {hayClientes && (
-        <section id="clientes" className="border-y border-cloud-line bg-cloud/40">
-          <div className="mx-auto max-w-5xl px-4 py-12 sm:px-5 sm:py-16">
-            <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Clientes y aliados</h2>
-            <p className="mx-auto mt-3 max-w-xl text-center text-sm text-ink-soft">Empresas y entidades que confían en nosotros.</p>
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-5 sm:gap-8">
-              {clientes.map((m) => (
-                <div key={m.id} title={m.titulo || ''}
-                  className="grid h-20 w-36 place-items-center rounded-xl border border-cloud-line bg-white p-3 shadow-sm transition hover:shadow-card">
-                  <img src={m.url} alt={m.titulo || 'Cliente'} loading="lazy" className="max-h-full max-w-full object-contain" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Galería */}
       {hayGaleria && (
         <section id="galeria" className="mx-auto max-w-5xl px-4 py-14 sm:px-5 sm:py-20">
@@ -260,6 +242,29 @@ export default function EmpresaPublica() {
               </a>
             </div>
           )}
+        </section>
+      )}
+
+      {/* Clientes / Aliados (al final, antes del pie) */}
+      {hayClientes && (
+        <section id="clientes" className="border-t border-cloud-line bg-gradient-to-b from-white to-cloud/50">
+          <div className="mx-auto max-w-5xl px-4 py-16 sm:px-5 sm:py-20">
+            <div className="mx-auto max-w-xl text-center">
+              <span className="inline-block rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wide"
+                style={{ background: `${marca}1a`, color: marca }}>Confían en nosotros</span>
+              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Clientes y aliados</h2>
+              <p className="mt-3 text-sm text-ink-soft sm:text-base">Empresas y entidades con las que trabajamos de la mano.</p>
+            </div>
+            <div className="mt-12 flex flex-wrap items-center justify-center gap-5 sm:gap-6">
+              {clientes.map((m) => (
+                <div key={m.id} title={m.titulo || ''}
+                  className="group grid h-28 w-44 place-items-center rounded-2xl border border-cloud-line bg-white p-5 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow">
+                  <img src={m.url} alt={m.titulo || 'Cliente'} loading="lazy"
+                    className="max-h-16 max-w-full object-contain transition duration-300 group-hover:scale-105" />
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
       )}
 
