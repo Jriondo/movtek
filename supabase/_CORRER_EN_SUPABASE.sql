@@ -117,7 +117,6 @@ language sql security definer set search_path = public as $$
   select id, nombre, slug, logo_url, color_primario
   from empresas
   where slug is not null and slug <> ''
-    and coalesce(es_maestra, false) = false
     and lower(coalesce(nombre, '')) <> 'movtek'
   order by nombre
 $$;

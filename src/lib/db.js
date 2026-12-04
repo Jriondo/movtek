@@ -60,7 +60,7 @@ export async function listEmpresasPublicas() {
   // 2) Respaldo: lectura directa (requiere la política pública de SELECT).
   try {
     const { data } = await supabase.from('empresas')
-      .select('id,nombre,slug,logo_url,color_primario,es_maestra').order('nombre')
+      .select('id,nombre,slug,logo_url,color_primario').order('nombre')
     return (data || []).filter((e) => e.slug && !esMaestra(e))
   } catch { return [] }
 }
