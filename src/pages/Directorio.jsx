@@ -13,20 +13,20 @@ function TarjetaEmpresa({ e }) {
   return (
     <a
       href={linkEmpresa(e.slug)}
+      target="_blank"
+      rel="noreferrer"
+      title={`Entrar a ${e.nombre}`}
       className="group relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1.5 hover:border-brand-300 hover:shadow-glow"
     >
       <span className="pointer-events-none absolute inset-x-0 -top-10 h-20 bg-gradient-to-b from-brand-500/10 to-transparent opacity-0 transition group-hover:opacity-100" />
       <div className="grid h-24 w-full place-items-center overflow-hidden rounded-xl bg-white">
         {e.logo_url && !err ? (
-          <img src={e.logo_url} alt={e.nombre} onError={() => setErr(true)} className="max-h-24 w-auto max-w-full object-contain" />
+          <img src={e.logo_url} alt={e.nombre} onError={() => setErr(true)} className="max-h-24 w-auto max-w-full object-contain transition duration-300 group-hover:scale-105" />
         ) : (
           <div className="grid h-16 w-16 place-items-center rounded-2xl font-display text-2xl font-extrabold text-white shadow-md" style={{ background: color }}>{inicial}</div>
         )}
       </div>
-      <div className="text-center">
-        <div className="line-clamp-2 text-sm font-bold text-ink">{e.nombre}</div>
-        <div className="mt-0.5 text-xs font-semibold text-ink-faint transition group-hover:text-brand-500">Entrar a {e.slug}.movtek.co →</div>
-      </div>
+      <div className="line-clamp-2 text-center text-sm font-bold text-ink">{e.nombre}</div>
     </a>
   )
 }
