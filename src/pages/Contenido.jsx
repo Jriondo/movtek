@@ -24,6 +24,26 @@ const tipoDeArchivo = (file) => {
 }
 const MB = (n) => (n / (1024 * 1024)).toFixed(1)
 
+// Emojis sugeridos para los iconos de las funciones (transporte/logística).
+const EMOJIS = ['📄', '✅', '🚐', '🚌', '🚍', '🛣️', '🗺️', '📍', '👥', '🧑‍✈️', '📊', '📈', '📱', '💻', '🔧', '🛠️', '🧾', '📋', '🛡️', '⛽', '📅', '🔔', '💳', '📦', '🏢', '🔒', '⭐', '🧭']
+
+// Selector de icono: botones de emoji; el elegido queda resaltado.
+function SelectorEmoji({ valor, onChange }) {
+  return (
+    <div>
+      <span className="label">Icono</span>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {EMOJIS.map((e) => (
+          <button key={e} type="button" onClick={() => onChange(e)} title="Usar este icono"
+            className={`grid h-9 w-9 place-items-center rounded-lg border text-lg transition ${valor === e ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-200' : 'border-cloud-line bg-white hover:bg-cloud'}`}>
+            {e}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // Campo de texto reutilizable (una línea o área).
 function Campo({ label, valor, onChange, area = false, ph = '' }) {
   return (
@@ -266,10 +286,8 @@ export default function Contenido() {
                           <button className="btn-ghost px-2 py-1 text-xs text-coral-500" onClick={() => delItem('funciones', i)}>Quitar</button>
                         </div>
                       </div>
-                      <div className="mt-2 grid gap-2 sm:grid-cols-[70px,1fr]">
-                        <Campo label="Icono" valor={f.ic} ph="📄" onChange={(v) => setItem('funciones', i, 'ic', v)} />
-                        <Campo label="Título" valor={f.t} onChange={(v) => setItem('funciones', i, 't', v)} />
-                      </div>
+                      <div className="mt-2"><SelectorEmoji valor={f.ic} onChange={(v) => setItem('funciones', i, 'ic', v)} /></div>
+                      <div className="mt-2"><Campo label="Título" valor={f.t} onChange={(v) => setItem('funciones', i, 't', v)} /></div>
                       <div className="mt-2"><Campo label="Descripción" area valor={f.d} onChange={(v) => setItem('funciones', i, 'd', v)} /></div>
                     </div>
                   ))}
