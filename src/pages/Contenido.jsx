@@ -170,7 +170,7 @@ export default function Contenido() {
   }
 
   const tabsLanding = [['textos', '📝 Textos'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
-  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
+  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
   const tabs = esLanding ? tabsLanding : tabsEmpresa
   const hero = cont.hero || {}
   const contacto = cont.contacto || {}
@@ -222,10 +222,10 @@ export default function Contenido() {
             </div>
           )}
 
-          {/* CONTACTO (solo landing) */}
-          {tab === 'contacto' && esLanding && (
+          {/* CONTACTO (página principal o empresa) */}
+          {tab === 'contacto' && (
             <div className="flex flex-col gap-4">
-              <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de la página principal.</p>
+              <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de {esLanding ? 'la página principal' : 'la portada de esta empresa'}.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Campo label="WhatsApp (solo números, con indicativo)" valor={contacto.whatsapp} ph="573001112233" onChange={(v) => set('contacto', 'whatsapp', v)} />
                 <Campo label="Teléfono fijo / celular" valor={contacto.telefono} ph="+57 300 111 2233" onChange={(v) => set('contacto', 'telefono', v)} />
