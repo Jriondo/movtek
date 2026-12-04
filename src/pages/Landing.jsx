@@ -13,7 +13,8 @@ const esMaestra = (e) => !!(e && (e.es_maestra || e.id === 'movtek' || (e.nombre
 const FUNCIONES = [
   { ic: '📄', t: 'FUEC electrónico', d: 'Genera, imprime y verifica por QR el Formato Único de Extracto del Contrato en segundos.', span: 'lg:col-span-2' },
   { ic: '✅', t: 'Preoperacionales', d: 'Inspección diaria del vehículo desde el móvil, con evidencias y reportes automáticos.' },
-  { ic: '🚐', t: 'Flota y mantenimiento', d: 'Vehículos, propietarios, plan de rodamiento y ficha de mantenimiento al día.' },
+  { ic: '🚐', t: 'Flota y mantenimiento', d: 'Vehículos, propietarios y ficha de mantenimiento al día.' },
+  { ic: '🛣️', t: 'Plan de rodamiento', d: 'Programa y controla el rodamiento de cada vehículo y cuándo le toca.' },
   { ic: '👥', t: 'Conductores y clientes', d: 'Base única de conductores, propietarios, transportadoras y clientes, sin duplicados.' },
   { ic: '📊', t: 'Reportes y cobros', d: 'Historial, reportes y control de cobros para tener el negocio bajo control.', span: 'lg:col-span-2' },
   { ic: '📱', t: 'App instalable', d: 'Cada empresa con su marca: instálala en el celular como una app, sin tiendas.' },
@@ -226,16 +227,24 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Entra a tu empresa → abre el directorio de empresas en OTRA pestaña */}
-      <section id="empresas" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
-        <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
-          <span className="pill bg-brand-50 text-brand-600">Acceso por empresa</span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Entra a tu empresa</h2>
-          <p className="mt-3 text-ink-soft">Abre el directorio y toca el logo de tu empresa para ir a tu plataforma con tu marca.</p>
-          <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary mt-7 inline-flex items-center gap-2 px-7 py-3.5 text-base">
-            Ingresa a tu empresa
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-          </a>
+      {/* Entra a tu empresa + llamado final (una sola sección) */}
+      <section id="empresas" className="px-4 py-16 sm:px-5 sm:py-24">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[#070b14] px-6 py-16 text-center text-white sm:px-10 sm:py-20">
+          <div className="pointer-events-none absolute -left-16 -top-16 h-72 w-72 rounded-full bg-brand-600 opacity-40 blur-[110px]" />
+          <div className="pointer-events-none absolute -right-16 -bottom-16 h-72 w-72 rounded-full bg-mint-500 opacity-30 blur-[110px]" />
+          <span className="relative inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">Acceso por empresa</span>
+          <h2 className="relative mt-5 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">¿Listo para digitalizar tu operación?</h2>
+          <p className="relative mx-auto mt-3 max-w-xl text-white/70">
+            Abre el directorio y toca el logo de tu empresa para ir a tu plataforma con tu marca.
+            Lleva el FUEC, los preoperacionales y tu flota a un solo lugar.
+          </p>
+          <div className="relative mt-8 flex flex-wrap justify-center gap-3">
+            <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary inline-flex items-center gap-2 px-7 py-3.5 text-base">
+              Ingresa a tu empresa
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <Link to="/login" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 text-base font-semibold text-white transition hover:bg-white/10">Ingresar</Link>
+          </div>
         </div>
       </section>
 
@@ -296,20 +305,6 @@ export default function Landing() {
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M.057 24l1.687-6.163a11.867 11.867 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 018.413 3.488 11.82 11.82 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 001.515 5.26l-.999 3.648 3.973-1.042zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.372-.025-.521-.074-.149-.669-1.611-.916-2.206-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/></svg>
               Escríbenos por WhatsApp
             </a>
-          </div>
-        </div>
-      </section>
-
-      {/* Llamado final */}
-      <section className="px-4 pb-20 sm:px-5">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[#070b14] px-6 py-14 text-center text-white sm:px-10 sm:py-16">
-          <div className="pointer-events-none absolute -left-16 -top-16 h-72 w-72 rounded-full bg-brand-600 opacity-40 blur-[110px]" />
-          <div className="pointer-events-none absolute -right-16 -bottom-16 h-72 w-72 rounded-full bg-mint-500 opacity-30 blur-[110px]" />
-          <h2 className="relative font-display text-3xl font-extrabold tracking-tight sm:text-4xl">¿Listo para digitalizar tu operación?</h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-white/70">Lleva el FUEC, los preoperacionales y tu flota a un solo lugar, con la marca de tu empresa.</p>
-          <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-            <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary px-6 py-3 text-base">Entrar a mi empresa</a>
-            <Link to="/login" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/10">Ingresar</Link>
           </div>
         </div>
       </section>
