@@ -134,9 +134,10 @@ export function EmpresaProvider({ children }) {
     const e = empresas.find((x) => x.id === id)
     if (!e) return
     try { localStorage.setItem(LS_KEY, e.id) } catch {}
-    // La dirección debe reflejar la empresa (/e/<slug>). Si cambia de base, recargamos ahí.
+    // La dirección debe reflejar la empresa (/e/<slug>) y abrir SU plataforma (/inicio).
+    // La raíz "/" es la página pública; la plataforma de cada empresa vive en /inicio.
     const base = baseDeEmpresa(e)
-    if (base !== SLUG_URL) { window.location.assign(base ? `/e/${base}` : '/'); return }
+    if (base !== SLUG_URL) { window.location.assign(base ? `/e/${base}/inicio` : '/inicio'); return }
     setEmpresa(e)
   }
 
@@ -152,8 +153,8 @@ export function EmpresaProvider({ children }) {
   function irAMovtek() {
     const m = empresaMaestra(empresas)
     try { localStorage.setItem(LS_KEY, m?.id) } catch {}
-    // Si venimos de /e/<slug>, volvemos a la raíz (Movtek) recargando.
-    if (SLUG_URL) { window.location.assign('/'); return }
+    // Si venimos de /e/<slug>, volvemos a la plataforma de Movtek (/inicio) recargando.
+    if (SLUG_URL) { window.location.assign('/inicio'); return }
     setEmpresa(m)
   }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getEmpresaPorSlug, getSiteContent, listSiteMedia } from '../lib/db'
-import { SLUG_EMPRESA } from '../lib/baseUrl'
+import { SLUG_EMPRESA, BASENAME } from '../lib/baseUrl'
 import { applyTheme } from '../lib/theme'
 import { setSEO } from '../lib/seo'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -11,6 +11,8 @@ import movtekLogo from '../assets/movtek-logo.webp'
 // con un botón para ingresar. Si no hay contenido, se ve una portada sencilla igual de válida.
 export default function EmpresaPublica() {
   const slug = SLUG_EMPRESA
+  // Enlace de "Ingresar" que CONSERVA la empresa actual (subdominio o /e/<slug>).
+  const ingresarHref = (BASENAME === '/' ? '' : BASENAME) + '/ingresar'
   const { entrarAEmpresa } = useEmpresa() || {}
   const [empresa, setEmpresa] = useState(undefined)
   const [desc, setDesc] = useState({})
@@ -103,7 +105,7 @@ export default function EmpresaPublica() {
             {hayGaleria && <a href="#galeria" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Galería</a>}
             {hayDocumentos && <a href="#documentos" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Documentación</a>}
             {hayContacto && <a href="#contacto" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Contáctanos</a>}
-            <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
+            <a href={ingresarHref} target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
       </header>
@@ -120,7 +122,7 @@ export default function EmpresaPublica() {
           <h1 className="mx-auto max-w-3xl font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">{titulo}</h1>
           <p className="mx-auto mt-5 max-w-2xl whitespace-pre-line text-base text-white/75 sm:text-lg">{texto}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-7 py-3.5 text-base">Ingresar a la plataforma</a>
+            <a href={ingresarHref} target="_blank" rel="noreferrer" className="btn-primary px-7 py-3.5 text-base">Ingresar a la plataforma</a>
           </div>
         </div>
         <div className="relative">

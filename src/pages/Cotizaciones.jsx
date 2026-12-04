@@ -3,6 +3,21 @@ import { useAuth } from '../context/AuthContext'
 import { listCotizaciones, saveCotizacion, deleteCotizacion } from '../lib/db'
 
 const money = (n) => '$' + (Number(n) || 0).toLocaleString('es-CO')
+const soloDigitos = (s) => String(s ?? '').replace(/\D/g, '')
+const milesCO = (s) => { const d = soloDigitos(s); return d ? Number(d).toLocaleString('es-CO') : '' }
+
+// Campo de dinero: muestra "$ 300.000" mientras escribes y guarda solo el número.
+function CampoPeso({ label, valor, onChange }) {
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      <div className="relative mt-1">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-ink-faint">$</span>
+        <input className="input pl-7" inputMode="numeric" value={milesCO(valor)} placeholder="0" onChange={(e) => onChange(soloDigitos(e.target.value))} />
+      </div>
+    </label>
+  )
+}
 const PERIODOS = [
   ['mensual', 'Mensual (/mes)'],
   ['anual', 'Anual (/año)'],
@@ -73,7 +88,12 @@ export default function Cotizaciones() {
       setMsg('✅ Cotización guardada.')
       setEditId(guardada?.id || editId)
       await cargar()
-    } catch (e) { setMsg('⚠️ No se pudo guardar: ' + (e?.message || e)) }
+    } catch (e) {
+      const m = (e?.message || '') + ''
+      if (/schema cache|could not find the table|does not exist/i.test(m)) {
+        setMsg('⚠️ Falta crear la tabla de cotizaciones en la base de datos. Entra a Supabase → SQL Editor y corre una vez el archivo "_CORRER_EN_SUPABASE.sql"; luego vuelve a guardar.')
+      } else setMsg('⚠️ No se pudo guardar: ' + m)
+    }
     setGuardando(false)
   }
 
@@ -129,22 +149,14 @@ export default function Cotizaciones() {
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <label className="block">
-            <span className="label">Valor de la plataforma</span>
-            <input type="number" min="0" className="input mt-1" value={form.valor} placeholder="0" onChange={(e) => set('valor', e.target.value)} />
-            <span className="mt-1 block text-xs text-ink-faint">{money(form.valor)}</span>
-          </label>
+          <CampoPeso label="Valor de la plataforma" valor={form.valor} onChange={(v) => set('valor', v)} />
           <label className="block">
             <span className="label">Periodicidad</span>
             <select className="input mt-1" value={form.periodicidad} onChange={(e) => set('periodicidad', e.target.value)}>
               {PERIODOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
           </label>
-          <label className="block">
-            <span className="label">Parametrización (pago único)</span>
-            <input type="number" min="0" className="input mt-1" value={form.parametrizacion} placeholder="0" onChange={(e) => set('parametrizacion', e.target.value)} />
-            <span className="mt-1 block text-xs text-ink-faint">{money(form.parametrizacion)}</span>
-          </label>
+          <CampoPeso label="Parametrización (pago único)" valor={form.parametrizacion} onChange={(v) => set('parametrizacion', v)} />
         </div>
 
         <label className="mt-4 block">
