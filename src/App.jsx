@@ -56,6 +56,7 @@ const Empresas = lazyR(() => import('./pages/Empresas'))
 const Historial = lazyR(() => import('./pages/Historial'))
 const NuevaPassword = lazyR(() => import('./pages/NuevaPassword'))
 const AccesoEmpresa = lazyR(() => import('./pages/AccesoEmpresa'))
+const EmpresaPublica = lazyR(() => import('./pages/EmpresaPublica'))
 const AppConductor = lazyR(() => import('./pages/app/AppConductor'))
 const Directorio = lazyR(() => import('./pages/Directorio'))
 const Preoperacionales = lazyR(() => import('./pages/Preoperacionales'))
@@ -140,13 +141,15 @@ export default function App() {
       {/* App del conductor/propietario: /e/<slug>/app → aquí es /app (el prefijo /e/<slug> lo pone el basename). */}
       <Route path="/app" element={<AppConductor />} />
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      {/* Acceso con la marca de la empresa (botón "Ingresar" de su portada pública). */}
+      <Route path="/ingresar" element={user ? <Navigate to="/" replace /> : (SLUG_EMPRESA ? <AccesoEmpresa /> : <Login />)} />
       <Route
         path="/"
         element={
-          // En movtek.co (sin subdominio) y sin sesión mostramos la web pública.
-          // En un subdominio, o con sesión, va la plataforma normal.
-          !SLUG_EMPRESA && !user
-            ? <Landing />
+          // Sin sesión: en movtek.co se ve la web pública; en el subdominio de una
+          // empresa, su portada pública. Con sesión, la plataforma normal.
+          !user
+            ? (SLUG_EMPRESA ? <EmpresaPublica /> : <Landing />)
             : <Protected><Layout /></Protected>
         }
       >
