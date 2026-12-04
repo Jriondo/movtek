@@ -94,6 +94,9 @@ ${nombreEmp}
         subject: `${asunto || 'Aviso'} · ${nombreEmp}`,
         html,
         text,
+        // Encabezado único por correo: así Gmail NO los agrupa como un hilo de respuestas,
+        // sino que cada aviso llega como un mensaje nuevo e individual.
+        headers: { 'X-Entity-Ref-ID': crypto.randomUUID() },
       }),
     })
     const out = await res.json().catch(() => ({}))
