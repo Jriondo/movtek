@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listPropietarios, exportPropietariosCsv, nombrePropietario, deletePropietario, registrarCambio } from '../lib/db'
+import { listPropietarios, exportPropietariosCsv, nombrePropietario, deletePropietario, registrarCambio, listUsuarios, saveUsuario, rolLabel } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
@@ -9,23 +9,72 @@ import BotonExcel from '../components/BotonExcel'
 export default function Propietarios() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
-  const { esAdmin } = useAuth()
+  const { esAdmin, crearAccesoUsuario } = useAuth()
   const [documento, setDocumento] = useState('')
   const [nombre, setNombre] = useState('')
   const [estado, setEstado] = useState('todos')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [buscado, setBuscado] = useState(false)
+  // Acceso a la app: qué propietarios ya tienen usuario, mensajes y fila en proceso.
+  const [conAcceso, setConAcceso] = useState(new Set())
+  const [accBusy, setAccBusy] = useState('')
+  const [accMsg, setAccMsg] = useState(null) // { tipo:'ok'|'err', texto }
+
+  async function cargarUsuarios() {
+    const us = await listUsuarios({ empresaId: empresa?.id }).catch(() => [])
+    setConAcceso(new Set(us.filter((u) => u.propietario_id).map((u) => String(u.propietario_id))))
+  }
 
   async function consultar(e) {
     e?.preventDefault()
     setLoading(true)
     setBuscado(true)
+    setAccMsg(null)
     try {
-      setRows(await listPropietarios({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }))
+      const [ps] = await Promise.all([
+        listPropietarios({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }),
+        cargarUsuarios(),
+      ])
+      setRows(ps)
     } finally {
       setLoading(false)
     }
+  }
+
+  // Da acceso a la app al propietario: crea su usuario con rol "propietario" (automático),
+  // vinculado a su ficha, y le envía el correo para crear su contraseña. Así entra a SU app
+  // (FUEC + Documentos), no a la plataforma de administración.
+  async function darAcceso(p) {
+    const correo = (p.correo || '').trim()
+    if (!correo) {
+      setAccMsg({ tipo: 'err', texto: `${nombrePropietario(p)} no tiene correo. Entra a “Editar”, agrégale un correo y vuelve a intentarlo.` })
+      return
+    }
+    setAccBusy(p.id); setAccMsg(null)
+    try {
+      const todos = await listUsuarios({ empresaId: empresa?.id }).catch(() => [])
+      const yaEnEmpresa = todos.find((u) => (u.email || '').trim().toLowerCase() === correo.toLowerCase() && String(u.empresa_id || '') === String(empresa?.id || ''))
+      if (yaEnEmpresa && yaEnEmpresa.rol !== 'propietario') {
+        setAccMsg({ tipo: 'err', texto: `El correo ${correo} ya lo usa otro usuario (${rolLabel(yaEnEmpresa.rol)}) en esta empresa. Usa otro correo o ajústalo en el módulo Usuarios.` })
+        setAccBusy(''); return
+      }
+      await saveUsuario({
+        id: yaEnEmpresa?.id || null,
+        empresa_id: empresa?.id, rol: 'propietario', propietario_id: p.id,
+        nombre: nombrePropietario(p), email: correo, estado: 'activo',
+      })
+      const res = await crearAccesoUsuario(correo)
+      const reenvio = conAcceso.has(String(p.id))
+      if (res?.ok || res?.demo) {
+        setAccMsg({ tipo: 'ok', texto: `✅ ${reenvio ? 'Reenviamos el acceso' : 'Acceso creado'} para ${nombrePropietario(p)}. Le llegará un correo a ${correo} para crear su contraseña y entrar a SU app.` })
+      } else {
+        setAccMsg({ tipo: 'ok', texto: `✅ Acceso listo para ${nombrePropietario(p)}. Si no le llega el correo, puede usar “¿Olvidaste tu contraseña?” con ${correo}.` })
+      }
+      await cargarUsuarios()
+    } catch (e) {
+      setAccMsg({ tipo: 'err', texto: 'No se pudo crear el acceso. ' + (e?.message || '') })
+    } finally { setAccBusy('') }
   }
 
   async function eliminar(p) {
@@ -76,6 +125,10 @@ export default function Propietarios() {
             <span className="rounded-full bg-cloud px-2.5 py-1 text-xs font-bold text-ink-soft">{rows.length} registro{rows.length !== 1 ? 's' : ''}</span>
           </div>
 
+          {accMsg && (
+            <p className={`mx-4 mt-3 rounded-lg px-3 py-2 text-sm font-semibold ${accMsg.tipo === 'ok' ? 'bg-mint-500/15 text-mint-600' : 'bg-coral-400/15 text-coral-500'}`}>{accMsg.texto}</p>
+          )}
+
           {loading ? (
             <p className="px-4 py-10 text-center text-sm text-ink-faint">Cargando…</p>
           ) : rows.length === 0 ? (
@@ -103,6 +156,13 @@ export default function Propietarios() {
                     <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/propietarios/${p.id}`)}>✎ Editar</button>
                     {esAdmin && <button className="btn-ghost !px-3 !py-1.5 text-xs text-coral-500" onClick={() => eliminar(p)}>🗑️</button>}
                   </div>
+                  <button
+                    className={`mt-2 w-full rounded-lg px-3 py-2 text-xs font-bold ${conAcceso.has(String(p.id)) ? 'bg-cloud text-ink-soft' : 'bg-brand-50 text-brand-600'}`}
+                    disabled={accBusy === p.id}
+                    onClick={() => darAcceso(p)}
+                  >
+                    {accBusy === p.id ? 'Enviando…' : (conAcceso.has(String(p.id)) ? '🔑 Acceso activo · reenviar' : '🔑 Dar acceso a la app')}
+                  </button>
                 </div>
               ))}
             </div>
@@ -138,6 +198,14 @@ export default function Propietarios() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="flex justify-end gap-1">
+                          <button
+                            className={`rounded-lg !px-3 !py-1.5 text-xs font-bold ${conAcceso.has(String(p.id)) ? 'bg-cloud text-ink-soft' : 'bg-brand-50 text-brand-600'}`}
+                            disabled={accBusy === p.id}
+                            title={conAcceso.has(String(p.id)) ? 'Ya tiene acceso · reenviar correo' : 'Crear su acceso a la app (rol propietario)'}
+                            onClick={() => darAcceso(p)}
+                          >
+                            {accBusy === p.id ? 'Enviando…' : (conAcceso.has(String(p.id)) ? '🔑 Acceso ✓' : '🔑 Dar acceso')}
+                          </button>
                           <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/propietarios/${p.id}`)}>✎ Editar</button>
                           {/* ⚠️ SOLO PRUEBAS */}
                           {esAdmin && <button className="btn-ghost !px-2 !py-1.5 text-xs text-coral-500" title="Eliminar" onClick={() => eliminar(p)}>🗑️</button>}
