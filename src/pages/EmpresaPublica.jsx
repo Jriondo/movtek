@@ -77,6 +77,7 @@ export default function EmpresaPublica() {
             {hayMvv && <a href="#nosotros" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Nosotros</a>}
             {galeria.length > 0 && <a href="#galeria" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Galería</a>}
             {documentos.length > 0 && <a href="#documentos" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Documentación</a>}
+            {hayContacto && <a href="#contacto" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Contáctanos</a>}
             <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
@@ -182,7 +183,7 @@ export default function EmpresaPublica() {
 
       {/* Contacto (solo si la empresa cargó algún dato) */}
       {hayContacto && (
-        <section className="mx-auto max-w-5xl px-4 py-14 sm:px-5 sm:py-20">
+        <section id="contacto" className="mx-auto max-w-5xl px-4 py-14 sm:px-5 sm:py-20">
           <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Contáctanos</h2>
           <div className="mt-10 grid gap-5 sm:grid-cols-3">
             {cWa && (
