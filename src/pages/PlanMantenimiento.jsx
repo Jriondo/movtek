@@ -59,17 +59,19 @@ export default function PlanMantenimiento() {
   const [cargando, setCargando] = useState(true)
   const [estadoF, setEstadoF] = useState('abierto')
   const [q, setQ] = useState('')
-  const [periodo, setPeriodo] = useState('todas')   // todas | dia | semana | mes | anio
-  const [fechaRef, setFechaRef] = useState('')       // referencia según el periodo
+  const [periodo, setPeriodo] = useState('todas')   // todas | dia | semana | mes | anio | rango
+  const [fechaRef, setFechaRef] = useState('')       // referencia (o fecha de inicio en "rango")
+  const [fechaFin, setFechaFin] = useState('')       // fecha final (solo en "rango")
 
   // Al cambiar de periodo, propone una fecha por defecto (hoy / este mes / este año).
   function cambiarPeriodo(p) {
     setPeriodo(p)
     const hoy = fechaLocalISO()
-    if (p === 'dia' || p === 'semana') setFechaRef(hoy)
-    else if (p === 'mes') setFechaRef(hoy.slice(0, 7))
-    else if (p === 'anio') setFechaRef(hoy.slice(0, 4))
-    else setFechaRef('')
+    if (p === 'dia' || p === 'semana') { setFechaRef(hoy); setFechaFin('') }
+    else if (p === 'mes') { setFechaRef(hoy.slice(0, 7)); setFechaFin('') }
+    else if (p === 'anio') { setFechaRef(hoy.slice(0, 4)); setFechaFin('') }
+    else if (p === 'rango') { setFechaRef(hoy); setFechaFin(hoy) }
+    else { setFechaRef(''); setFechaFin('') }
   }
   const [modal, setModal] = useState(null)       // mantenimiento a crear/editar
   const [modalPreg, setModalPreg] = useState(false)
@@ -131,11 +133,21 @@ export default function PlanMantenimiento() {
       base = base.filter((r) => placas.has((r.placa || '').toUpperCase()))
     }
     if (estadoF !== 'todos') base = base.filter((r) => (r.estado_caso || 'abierto') === estadoF)
-    if (periodo !== 'todas' && fechaRef) base = base.filter((r) => dentroPeriodo(r.fecha_programada, periodo, fechaRef))
+    if (periodo === 'rango') {
+      if (fechaRef || fechaFin) base = base.filter((r) => {
+        const f = String(r.fecha_programada || '').slice(0, 10)
+        if (!f) return false
+        if (fechaRef && f < fechaRef) return false
+        if (fechaFin && f > fechaFin) return false
+        return true
+      })
+    } else if (periodo !== 'todas' && fechaRef) {
+      base = base.filter((r) => dentroPeriodo(r.fecha_programada, periodo, fechaRef))
+    }
     const t = q.trim().toLowerCase()
     if (t) base = base.filter((r) => [r.placa, r.descripcion, r.tipo, r.responsable].some((x) => (x || '').toLowerCase().includes(t)))
     return [...base].sort((a, b) => (a.fecha_programada || '').localeCompare(b.fecha_programada || ''))
-  }, [rows, estadoF, q, periodo, fechaRef, esPropietario, propietarioId, vehiculos])
+  }, [rows, estadoF, q, periodo, fechaRef, fechaFin, esPropietario, propietarioId, vehiculos])
 
   async function borrar(r) {
     if (!confirm('¿Eliminar este mantenimiento?')) return
@@ -170,6 +182,7 @@ export default function PlanMantenimiento() {
             <option value="semana">Semana</option>
             <option value="mes">Mes</option>
             <option value="anio">Año</option>
+            <option value="rango">Rango de fechas</option>
           </select>
           {(periodo === 'dia' || periodo === 'semana') && (
             <input type="date" className="input w-auto" value={fechaRef} onChange={(e) => setFechaRef(e.target.value)} />
@@ -179,6 +192,14 @@ export default function PlanMantenimiento() {
           )}
           {periodo === 'anio' && (
             <input type="number" min="2000" max="2100" className="input w-24" value={fechaRef} onChange={(e) => setFechaRef(e.target.value)} placeholder="Año" />
+          )}
+          {periodo === 'rango' && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-ink-soft">Desde</span>
+              <input type="date" className="input w-auto" value={fechaRef} onChange={(e) => setFechaRef(e.target.value)} />
+              <span className="text-xs font-semibold text-ink-soft">Hasta</span>
+              <input type="date" className="input w-auto" value={fechaFin} min={fechaRef || undefined} onChange={(e) => setFechaFin(e.target.value)} />
+            </div>
           )}
           {periodo !== 'todas' && (
             <button onClick={() => cambiarPeriodo('todas')} className="rounded-full bg-cloud px-3 py-1.5 text-xs font-bold text-ink-soft hover:text-ink" title="Quitar filtro de fecha">✕ Limpiar</button>
