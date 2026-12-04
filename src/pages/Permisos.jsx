@@ -13,6 +13,10 @@ export default function Permisos() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
+  // "Movtek" es la plataforma maestra (no es una empresa real en la base). Los permisos
+  // son POR EMPRESA, así que aquí hay que elegir primero una empresa real.
+  const esMaestra = !empresa?.id || empresa.id === 'movtek' || !!empresa?.es_maestra || (empresa?.nombre || '').toLowerCase() === 'movtek'
+
   // Inicializa (y re-inicializa al cambiar de empresa) con lo que ve hoy cada rol.
   useEffect(() => {
     const c = {}
@@ -28,6 +32,7 @@ export default function Permisos() {
 
   async function guardar() {
     if (!empresa?.id) return
+    if (esMaestra) { setMsg('Primero elige una empresa (arriba, selector de empresa). Los permisos se configuran por empresa, no en Movtek.'); return }
     setBusy(true); setMsg('')
     const modulos_rol = {}
     for (const r of ROLES_PERMISO) {
@@ -61,6 +66,12 @@ export default function Permisos() {
         </p>
       </div>
 
+      {esMaestra && (
+        <p className="rounded-xl bg-amber-400/15 px-4 py-3 text-sm font-semibold text-amber-700">
+          ⚠️ Estás en <b>Movtek</b> (la plataforma), que no es una empresa. Elige primero una empresa en el selector de arriba para configurar sus permisos.
+        </p>
+      )}
+
       <div className="card overflow-x-auto p-0">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
@@ -90,7 +101,7 @@ export default function Permisos() {
       {msg && <p className={`rounded-xl px-4 py-2.5 text-sm font-medium ${msg.startsWith('✅') ? 'bg-mint-500/15 text-mint-600' : 'bg-coral-400/15 text-coral-500'}`}>{msg}</p>}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={guardar} disabled={busy} className="btn-primary">{busy ? 'Guardando…' : '💾 Guardar permisos'}</button>
+        <button onClick={guardar} disabled={busy || esMaestra} className="btn-primary">{busy ? 'Guardando…' : '💾 Guardar permisos'}</button>
         <p className="text-xs text-ink-faint">El superadministrador siempre ve todos los módulos. Los módulos del sistema (Empresas, Usuarios, etc.) son solo para el superadministrador.</p>
       </div>
     </div>

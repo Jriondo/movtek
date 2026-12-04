@@ -141,6 +141,9 @@ export async function saveEmpresa(data) {
   if (!payload.slug && payload.nombre) payload.slug = slugify(payload.nombre)
   if (payload.slug) payload.slug = slugify(payload.slug)
   const esNuevo = !(payload.id && payload.id !== 'movtek')
+  // Red de seguridad: nunca crear una empresa sin nombre (p. ej. al guardar algo
+  // mientras se está en "Movtek", la plataforma maestra, que no es una empresa real).
+  if (esNuevo && !payload.nombre) throw new Error('Elige primero una empresa real (Movtek no es una empresa).')
   let res
   if (isSupabaseConfigured) {
     // El logo se guarda en Storage (no en la base) para no llenarla: solo queda la URL.
