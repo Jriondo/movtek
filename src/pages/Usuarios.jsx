@@ -152,7 +152,11 @@ export default function Usuarios() {
       // La empresa del usuario: la activa, o (desde Movtek) la elegida en el formulario.
       const payload = { ...form, empresa_id: esMovtek ? (form.empresa_id || null) : empresa.id }
       delete payload.emailOrig // campo solo del formulario, no existe en la base
-      if (!payload.username) delete payload.username // solo se envía si se usó (requiere la columna)
+      // Nombre de usuario: si se deja VACÍO al editar, se envía null para LIMPIARLO
+      // (así se libera ese alias para otras plataformas). En un usuario nuevo no se envía.
+      if (payload.username && payload.username.trim()) payload.username = payload.username.trim()
+      else if (form.id) payload.username = null
+      else delete payload.username
       if (!payload.telefono) delete payload.telefono // solo se envía si se usó (requiere la columna)
       // La cédula y los enlaces de ficha (resueltos por documento).
       payload.documento = doc || null
