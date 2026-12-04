@@ -30,7 +30,7 @@ function resultadoInfo(r) {
 }
 
 // ¿La fecha del mantenimiento cae en el periodo elegido? (compara por texto AAAA-MM-DD)
-function dentroPeriodo(fecha, periodo, ref) {
+export function dentroPeriodo(fecha, periodo, ref) {
   const f = String(fecha || '').slice(0, 10)
   if (!f) return false
   if (periodo === 'dia') return f === ref
@@ -179,8 +179,8 @@ export default function PlanMantenimiento() {
           {esMantenimiento && <button onClick={activarAvisos} className="btn-ghost" title="Recibir notificación cuando haya un mantenimiento nuevo">🔔 Activar avisos</button>}
           {puedeEditarPreguntas && <button onClick={() => setModalPreg(true)} className="btn-ghost">📝 Preguntas</button>}
           <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
-          {puedeRegistrar && <button onClick={() => setAccion({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })} className="btn-accent">✓ Registrar hecho</button>}
-          {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary">+ Mantenimiento</button>}
+          {puedeRegistrar && <button onClick={() => setAccion({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })} className="btn-accent">✓ Registrar mantenimiento</button>}
+          {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary">+ Asignar Mantenimiento</button>}
         </div>
       </div>
       {avisoPush && <p className="rounded-lg bg-cloud px-3 py-2 text-sm font-semibold text-ink-soft">{avisoPush}</p>}
@@ -282,7 +282,7 @@ export default function PlanMantenimiento() {
             })}
             {filtrados.length === 0 && (
               <div className="card p-8 text-center text-ink-soft">
-                {puedeGestionar ? 'Sin mantenimientos en este filtro. Usa "+ Mantenimiento" para programar uno.' : 'No hay mantenimientos en este filtro.'}
+                {puedeGestionar ? 'Sin mantenimientos en este filtro. Usa "+ Asignar Mantenimiento" para programar uno.' : 'No hay mantenimientos en este filtro.'}
               </div>
             )}
           </div>
@@ -356,7 +356,7 @@ export default function PlanMantenimiento() {
 }
 
 // ---------- Crear / editar un mantenimiento por hacer ----------
-function ModalMant({ empresa, base, vehiculos, onClose, onSaved }) {
+export function ModalMant({ empresa, base, vehiculos, onClose, onSaved }) {
   const [f, setF] = useState({
     id: base.id, placa: base.placa || '', vehiculo_id: base.vehiculo_id || '',
     tipo: base.tipo || 'Preventivo', fecha_programada: base.fecha_programada || fechaLocalISO(),
@@ -495,7 +495,7 @@ function ModalPreguntas({ empresa, onClose }) {
 }
 
 // ---------- Registrar el resultado del mantenimiento (desde la app del personal) ----------
-function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
+export function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
   const { r, tipo, nuevo } = accion
   const esRealizado = tipo === 'realizado'
   const titulo = nuevo ? '✓ Registrar mantenimiento hecho' : esRealizado ? '✓ Se realizó' : tipo === 'aplazado' ? '⏳ Se aplazó' : '✕ No se realizó'

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listMantRegistro, saveMantRegistro, getMantTipos, MANT_TIPOS_DEFAULT, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -19,6 +19,7 @@ import ModalCambiarPass from '../../components/ModalCambiarPass'
 import PreoperacionalCaptura from './PreoperacionalCaptura'
 import DocumentosApp from './DocumentosApp'
 import SelectorTema from '../../components/SelectorTema'
+import { ModalMant, ModalResultado, dentroPeriodo } from '../PlanMantenimiento'
 
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
@@ -1040,6 +1041,38 @@ function itemsNovedad(r) {
   return out
 }
 
+// Filtro de fecha reutilizable (Todas / Día / Mes / Año) para las listas de la app.
+function usePeriodo() {
+  const [periodo, setPeriodoRaw] = useState('todas')
+  const [valor, setValor] = useState('')
+  const setPeriodo = (p) => {
+    setPeriodoRaw(p)
+    const h = fechaLocalISO()
+    setValor(p === 'dia' ? h : p === 'mes' ? h.slice(0, 7) : p === 'anio' ? h.slice(0, 4) : '')
+  }
+  const pasa = (fecha) => periodo === 'todas' || (valor ? dentroPeriodo(fecha, periodo, valor) : true)
+  return { periodo, valor, setPeriodo, setValor, pasa }
+}
+
+function FiltroFecha({ f, primary }) {
+  const estiloInput = { background: 'var(--app-bg)', borderColor: 'var(--app-line)', color: 'var(--app-text)' }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <select value={f.periodo} onChange={(e) => f.setPeriodo(e.target.value)}
+        className="rounded-lg border px-2.5 py-1.5 text-xs font-bold" style={estiloInput}>
+        <option value="todas">📅 Todas</option>
+        <option value="dia">Día</option>
+        <option value="mes">Mes</option>
+        <option value="anio">Año</option>
+      </select>
+      {f.periodo === 'dia' && <input type="date" value={f.valor} onChange={(e) => f.setValor(e.target.value)} className="rounded-lg border px-2.5 py-1.5 text-xs" style={estiloInput} />}
+      {f.periodo === 'mes' && <input type="month" value={f.valor} onChange={(e) => f.setValor(e.target.value)} className="rounded-lg border px-2.5 py-1.5 text-xs" style={estiloInput} />}
+      {f.periodo === 'anio' && <input type="number" value={f.valor} onChange={(e) => f.setValor(e.target.value)} placeholder="2026" className="w-24 rounded-lg border px-2.5 py-1.5 text-xs" style={estiloInput} />}
+      {f.periodo !== 'todas' && <button onClick={() => f.setPeriodo('todas')} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text-soft)' }}>✕ Limpiar</button>}
+    </div>
+  )
+}
+
 // Panel de MANTENIMIENTO (todas las empresas). El técnico atiende TODA la empresa:
 //   1) Preoperacional: hacer la revisión de un vehículo y ver las novedades de todos.
 //   2) Ficha de mantenimientos: registrar y ver todos los mantenimientos programados.
@@ -1051,17 +1084,19 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
   const hoy = fechaLocalISO()
   const [pantalla, setPantalla] = useState('home')   // home | preop | preopCaptura | ficha
   const [seccion, setSeccion] = useState('plan')      // (ficha) plan | ultimos
-  const [preopTab, setPreopTab] = useState('hacer')   // (preop) hacer | novedades
+  const [preopTab, setPreopTab] = useState('hacer')   // (preop) hacer | realizadas | novedades
   const [vehSel, setVehSel] = useState(null)
   const [vehiculos, setVehiculos] = useState([])
   const [planes, setPlanes] = useState([])
-  const [registros, setRegistros] = useState([])
   const [kmPorVeh, setKmPorVeh] = useState({})
   const [preops, setPreops] = useState([])
-  const [tipos, setTipos] = useState(MANT_TIPOS_DEFAULT)
   const [cargando, setCargando] = useState(true)
-  const [modalReg, setModalReg] = useState(null)
+  const [modalAsignar, setModalAsignar] = useState(null)     // base para ModalMant (asignar/programar)
+  const [modalResultado, setModalResultado] = useState(null) // accion para ModalResultado (registrar hecho)
   const [modal, setModal] = useState('')
+  const fRealiz = usePeriodo()   // filtro de fecha: preoperacionales realizadas
+  const fNov = usePeriodo()      // filtro de fecha: novedades
+  const fMant = usePeriodo()     // filtro de fecha: mantenimientos
 
   // El usuario de mantenimiento firma la preoperacional como revisor (no necesita ficha de conductor).
   const revisor = { id: null, nombres: nombreUsuario || 'Mantenimiento', apellidos: '', documento: '' }
@@ -1069,15 +1104,13 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
   async function cargar() {
     setCargando(true)
     // Todas las consultas en paralelo (más rápido que una tras otra).
-    const [vs, planes, registros, preops] = await Promise.all([
+    const [vs, planes, preops] = await Promise.all([
       listVehiculos({ empresaId: empresa.id }).catch(() => []),
       listMantPlan({ empresaId: empresa.id }).catch(() => []),
-      listMantRegistro({ empresaId: empresa.id }).catch(() => []),
       listPreoperacionales({ empresaId: empresa.id }).catch(() => []),
     ])
     setVehiculos(vs)
     setPlanes(planes)
-    setRegistros(registros.slice(0, 30))
     const km = {}
     for (const r of preops) {
       if (!r.kilometraje) continue
@@ -1087,7 +1120,6 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
     }
     setKmPorVeh(Object.fromEntries(Object.entries(km).map(([k, v]) => [k, v.km])))
     setPreops(preops)
-    getMantTipos(empresa.id).then(setTipos).catch(() => {})
     setCargando(false)
   }
   useEffect(() => { cargar() }, [empresa?.id])
@@ -1109,18 +1141,25 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
     }).sort((a, b) => (peso[a.est] - peso[b.est]) || String(a.veh?.placa || a.plan.placa || '').localeCompare(String(b.veh?.placa || b.plan.placa || '')))
   }, [planes, kmPorVeh, vehiculos])
   const pendientes = useMemo(() => planesOrden.filter((x) => x.est !== 'ok'), [planesOrden])
+  // La fecha que manda para filtrar un mantenimiento: la de ejecución si ya se hizo, si no la programada.
+  const fechaDePlan = (p) => p.fecha_ejecucion || p.fecha_programada || ''
+  const planesFiltrados = useMemo(() => planesOrden.filter((x) => fMant.pasa(fechaDePlan(x.plan))), [planesOrden, fMant.periodo, fMant.valor])
+  // Mantenimientos ya realizados (desde el plan: resultado = realizado), más recientes primero.
+  const realizados = useMemo(() => planes
+    .filter((p) => p.resultado === 'realizado')
+    .map((p) => ({ ...p, _veh: vehiculos.find((v) => String(v.id) === String(p.vehiculo_id)) }))
+    .filter((p) => fMant.pasa(fechaDePlan(p)))
+    .sort((a, b) => String(fechaDePlan(b)).localeCompare(String(fechaDePlan(a)))), [planes, vehiculos, fMant.periodo, fMant.valor])
 
   const preopsHoy = useMemo(() => preops.filter((r) => (r.fecha || '') === hoy), [preops, hoy])
-  // Novedades de TODA la empresa (qué salió en las preoperacionales), más recientes primero.
-  const novedades = useMemo(() => preops.filter((r) => r.estado_general === 'novedad').slice(0, 60), [preops])
+  // Preoperacionales realizadas (toda la empresa), filtradas por fecha.
+  const preopsRealizadas = useMemo(() => preops.filter((r) => fRealiz.pasa(r.fecha)), [preops, fRealiz.periodo, fRealiz.valor])
+  // Novedades de TODA la empresa (qué salió en las preoperacionales), filtradas por fecha.
+  const novedades = useMemo(() => preops.filter((r) => r.estado_general === 'novedad' && fNov.pasa(r.fecha)), [preops, fNov.periodo, fNov.valor])
   const vehConPreop = useMemo(() => new Set(preopsHoy.map((r) => String(r.vehiculo_id))), [preopsHoy])
   const sinPreop = useMemo(() => vehiculos.filter((v) => !vehConPreop.has(String(v.id))), [vehiculos, vehConPreop])
 
-  async function guardarRegistro(data) {
-    const veh = vehiculos.find((v) => String(v.id) === String(data.vehiculo_id))
-    await saveMantRegistro({ ...data, empresa_id: empresa.id, placa: veh?.placa })
-    setModalReg(null); cargar()
-  }
+  const onSavedModal = () => { setModalAsignar(null); setModalResultado(null); cargar() }
 
   const nombreTipoPreop = (t) => t === TIPO.TALLER ? '🔧 En taller' : t === TIPO.DESCANSO ? '🛌 En descanso' : '📋 Preoperacional'
   const fFecha = (iso) => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('es', { day: '2-digit', month: 'short' }) : '—'
@@ -1155,12 +1194,16 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
           <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>📋 Preoperacional</h1>
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button onClick={() => setPreopTab('hacer')} className="rounded-xl py-2.5 text-sm font-extrabold"
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <button onClick={() => setPreopTab('hacer')} className="rounded-xl py-2.5 text-xs font-extrabold"
               style={preopTab === 'hacer' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
-              ✍️ Hacer / del día
+              ✍️ Hacer
             </button>
-            <button onClick={() => setPreopTab('novedades')} className="rounded-xl py-2.5 text-sm font-extrabold"
+            <button onClick={() => setPreopTab('realizadas')} className="rounded-xl py-2.5 text-xs font-extrabold"
+              style={preopTab === 'realizadas' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+              📋 Realizadas
+            </button>
+            <button onClick={() => setPreopTab('novedades')} className="rounded-xl py-2.5 text-xs font-extrabold"
               style={preopTab === 'novedades' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
               ⚠️ Novedades{novedades.length ? ` (${novedades.length})` : ''}
             </button>
@@ -1211,37 +1254,60 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
                 </div>
               )}
             </>
-          ) : (
-            <div className="mt-4 flex flex-col gap-2">
-              <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Lo que salió en las preoperacionales de <b>toda la empresa</b>.</p>
-              {novedades.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ Sin novedades. Las preoperacionales salieron bien.</p>
-              ) : novedades.map((r) => {
-                const items = itemsNovedad(r)
-                return (
-                  <div key={r.id} className="rounded-xl border px-3 py-3" style={{ borderColor: '#5a2a2a', background: 'var(--app-surface)' }}>
-                    <div className="flex items-center gap-2">
-                      <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'}</span>
-                      <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {r.numero_interno || '—'}</span>
-                      <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#3a1510', color: '#ffb4a2' }}>⚠️ Novedad</span>
+          ) : preopTab === 'realizadas' ? (
+            <>
+              <p className="mt-4 text-sm" style={{ color: 'var(--app-text-soft)' }}>Preoperacionales realizadas en <b>toda la empresa</b>.</p>
+              <FiltroFecha f={fRealiz} primary={primary} />
+              <div className="mt-3 flex flex-col gap-2">
+                {preopsRealizadas.length === 0 ? (
+                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay preoperacionales en ese periodo.</p>
+                ) : preopsRealizadas.map((r) => (
+                  <div key={r.id} className="flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'} · {r.conductor_nombre || '—'}</p>
+                      <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{nombreTipoPreop(r.tipo)} · {fFecha(r.fecha)}{r.hora ? ` ${r.hora}` : ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
                     </div>
-                    <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.conductor_nombre || '—'} · {fFecha(r.fecha)}{r.hora ? ` ${r.hora}` : ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
-                    {items.length > 0 ? (
-                      <ul className="mt-2 flex flex-col gap-1">
-                        {items.map((it, i) => (
-                          <li key={i} className="rounded-lg px-2.5 py-1.5 text-xs" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>
-                            <b style={{ color: it.nivel === 'M' ? '#ffb4a2' : '#ffd98a' }}>{it.nivel === 'M' ? '🔴 Malo' : '🟠 Regular'}:</b> {it.titulo}
-                            {it.obs ? <span style={{ color: 'var(--app-text-soft)' }}> — {it.obs}</span> : ''}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>Reportó novedad (sin detalle por ítem).</p>
+                    {(!r.tipo || r.tipo === TIPO.PREOP) && r.estado_general === 'novedad' && (
+                      <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#3a1510', color: '#ffb4a2' }}>⚠️ Novedad</span>
                     )}
                   </div>
-                )
-              })}
-            </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-4 text-sm" style={{ color: 'var(--app-text-soft)' }}>Lo que salió en las preoperacionales de <b>toda la empresa</b>.</p>
+              <FiltroFecha f={fNov} primary={primary} />
+              <div className="mt-3 flex flex-col gap-2">
+                {novedades.length === 0 ? (
+                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ Sin novedades en ese periodo.</p>
+                ) : novedades.map((r) => {
+                  const items = itemsNovedad(r)
+                  return (
+                    <div key={r.id} className="rounded-xl border px-3 py-3" style={{ borderColor: '#5a2a2a', background: 'var(--app-surface)' }}>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'}</span>
+                        <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {r.numero_interno || '—'}</span>
+                        <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#3a1510', color: '#ffb4a2' }}>⚠️ Novedad</span>
+                      </div>
+                      <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.conductor_nombre || '—'} · {fFecha(r.fecha)}{r.hora ? ` ${r.hora}` : ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
+                      {items.length > 0 ? (
+                        <ul className="mt-2 flex flex-col gap-1">
+                          {items.map((it, i) => (
+                            <li key={i} className="rounded-lg px-2.5 py-1.5 text-xs" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>
+                              <b style={{ color: it.nivel === 'M' ? '#ffb4a2' : '#ffd98a' }}>{it.nivel === 'M' ? '🔴 Malo' : '🟠 Regular'}:</b> {it.titulo}
+                              {it.obs ? <span style={{ color: 'var(--app-text-soft)' }}> — {it.obs}</span> : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>Reportó novedad (sin detalle por ítem).</p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </>
           )}
         </div>
         {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
@@ -1257,11 +1323,18 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
           <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>🔧 Ficha de mantenimientos</h1>
 
-          <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: vehiculos[0]?.id || '' })}
-            className="mt-4 w-full rounded-2xl px-5 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
-            <span className="block font-display text-lg font-extrabold">➕ Registrar mantenimiento</span>
-            <span className="block text-sm text-white/85">Anota un mantenimiento hecho a un vehículo</span>
-          </button>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button onClick={() => setModalResultado({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })}
+              className="rounded-2xl px-4 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
+              <span className="block font-display text-base font-extrabold">✓ Registrar mantenimiento</span>
+              <span className="block text-xs text-white/85">Anota uno ya hecho</span>
+            </button>
+            <button onClick={() => setModalAsignar({})}
+              className="rounded-2xl border px-4 py-4 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+              <span className="block font-display text-base font-extrabold">➕ Asignar mantenimiento</span>
+              <span className="block text-xs" style={{ color: 'var(--app-text-soft)' }}>Programa uno a futuro</span>
+            </button>
+          </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button onClick={() => setSeccion('plan')} className="rounded-xl py-2.5 text-sm font-extrabold"
@@ -1270,51 +1343,59 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
             </button>
             <button onClick={() => setSeccion('ultimos')} className="rounded-xl py-2.5 text-sm font-extrabold"
               style={seccion === 'ultimos' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
-              🗂️ Últimos
+              🗂️ Realizados
             </button>
           </div>
+
+          <FiltroFecha f={fMant} primary={primary} />
 
           {cargando ? (
             <p className="mt-5 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
           ) : seccion === 'plan' ? (
-            <div className="mt-4 flex flex-col gap-2">
-              {pendientes.length > 0 && (
+            <div className="mt-3 flex flex-col gap-2">
+              {pendientes.length > 0 && fMant.periodo === 'todas' && (
                 <p className="rounded-xl px-4 py-2.5 text-xs font-bold" style={{ background: '#33280d', color: '#ffd98a' }}>⚠️ {pendientes.length} mantenimiento(s) por hacer (vencido/próximo). Los demás están al día.</p>
               )}
-              {planesOrden.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Aún no hay mantenimientos programados. Créalos en la plataforma (módulo Mantenimiento).</p>
-              ) : planesOrden.map(({ plan, veh, est, km }) => (
+              {planesFiltrados.length === 0 ? (
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos en ese periodo. Usa <b>➕ Asignar mantenimiento</b> para programar uno.</p>
+              ) : planesFiltrados.map(({ plan, veh, est, km }) => (
                 <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                   <div className="flex items-center gap-2">
                     <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{veh?.placa || plan.placa || '—'}</span>
                     <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {veh?.numero_interno || '—'}</span>
-                    <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: EST[est].bg, color: EST[est].color }}>{EST[est].label}</span>
+                    {plan.resultado === 'realizado'
+                      ? <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✓ Realizado</span>
+                      : <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: EST[est].bg, color: EST[est].color }}>{EST[est].label}</span>}
                   </div>
-                  <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>{plan.tipo}</p>
+                  <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>{plan.tipo}{plan.descripcion ? ` · ${plan.descripcion}` : ''}</p>
                   <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>
-                    Próximo: {plan.proxima_fecha ? <b style={{ color: 'var(--app-text)' }}>{plan.proxima_fecha}</b> : '—'}
-                    {plan.proximo_km ? <> · <b style={{ color: 'var(--app-text)' }}>{Number(plan.proximo_km).toLocaleString()} km</b></> : ''}
+                    {plan.resultado === 'realizado'
+                      ? <>Hecho: <b style={{ color: 'var(--app-text)' }}>{fFecha(plan.fecha_ejecucion || plan.fecha_programada)}</b></>
+                      : <>Programado: {plan.fecha_programada ? <b style={{ color: 'var(--app-text)' }}>{fFecha(plan.fecha_programada)}</b> : '—'}</>}
                     {km !== '' ? <> · actual {Number(km).toLocaleString()} km</> : ''}
                   </p>
-                  <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: plan.vehiculo_id, plan_id: plan.id, tipo: plan.tipo, km })}
-                    className="mt-2 w-full rounded-lg px-3 py-2 text-xs font-extrabold" style={{ background: primary, color: '#042012' }}>✓ Registrar este mantenimiento</button>
+                  {plan.resultado !== 'realizado' && (
+                    <button onClick={() => setModalResultado({ r: plan, tipo: 'realizado', nuevo: false })}
+                      className="mt-2 w-full rounded-lg px-3 py-2 text-xs font-extrabold" style={{ background: primary, color: '#042012' }}>✓ Registrar este mantenimiento</button>
+                  )}
                 </div>
               ))}
             </div>
           ) : (
-            <div className="mt-4 flex flex-col gap-2">
-              {registros.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Aún no hay mantenimientos registrados.</p>
-              ) : registros.slice(0, 15).map((r) => (
+            <div className="mt-3 flex flex-col gap-2">
+              {realizados.length === 0 ? (
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos realizados en ese periodo.</p>
+              ) : realizados.map((r) => (
                 <div key={r.id} className="rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
-                  <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'} · {r.tipo || '—'}</p>
-                  <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.fecha}{r.km ? ` · ${Number(r.km).toLocaleString()} km` : ''}{r.taller ? ` · ${r.taller}` : ''}{r.descripcion ? ` · ${r.descripcion}` : ''}</p>
+                  <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r._veh?.placa || r.placa || '—'} · {r.tipo || '—'}</p>
+                  <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{fFecha(r.fecha_ejecucion || r.fecha_programada)}{r.descripcion ? ` · ${r.descripcion}` : ''}{(r.respuestas?.ctot) ? ` · $ ${r.respuestas.ctot}` : ''}</p>
                 </div>
               ))}
             </div>
           )}
         </div>
-        {modalReg && <ModalMantApp base={modalReg} vehiculos={vehiculos} tipos={tipos} onClose={() => setModalReg(null)} onSave={guardarRegistro} />}
+        {modalAsignar && <ModalMant empresa={empresa} base={modalAsignar} vehiculos={vehiculos} onClose={() => setModalAsignar(null)} onSaved={onSavedModal} />}
+        {modalResultado && <ModalResultado empresa={empresa} accion={modalResultado} vehiculos={vehiculos} onClose={() => setModalResultado(null)} onSaved={onSavedModal} />}
         {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
       </div>
     )
@@ -1354,69 +1435,6 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
       </div>
 
       {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
-    </div>
-  )
-}
-
-// Modal para registrar un mantenimiento desde la app (tema oscuro).
-function ModalMantApp({ base, vehiculos, tipos, onClose, onSave }) {
-  const [f, setF] = useState({
-    id: base.id, plan_id: base.plan_id || '', vehiculo_id: base.vehiculo_id || vehiculos[0]?.id || '',
-    fecha: base.fecha || fechaLocalISO(), km: base.km || '', tipo: base.tipo || tipos[0] || 'Otro',
-    descripcion: base.descripcion || '', taller: base.taller || '', costo: base.costo || '',
-  })
-  const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
-  const inputDark = { background: 'var(--app-bg)', borderColor: 'var(--app-line)', color: 'var(--app-text)' }
-  const puede = f.vehiculo_id && f.fecha && f.tipo
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" style={{ background: 'rgba(0,0,0,.6)' }} onClick={onClose}>
-      <div className="w-full max-w-sm rounded-2xl p-5" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)', color: 'var(--app-text)' }} onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-extrabold" style={{ color: 'var(--app-text)' }}>{base.id ? 'Editar mantenimiento' : 'Registrar mantenimiento'}</h2>
-        <div className="mt-3 flex flex-col gap-3">
-          <div>
-            <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Vehículo</label>
-            <select className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.vehiculo_id} onChange={(e) => set('vehiculo_id', e.target.value)}>
-              <option value="">Elige…</option>
-              {vehiculos.map((v) => <option key={v.id} value={v.id}>{v.placa} · Móvil {v.numero_interno || '—'}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Fecha</label>
-              <input type="date" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.fecha} onChange={(e) => set('fecha', e.target.value)} />
-            </div>
-            <div>
-              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Kilometraje</label>
-              <input inputMode="numeric" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.km} onChange={(e) => set('km', e.target.value)} />
-            </div>
-          </div>
-          <div>
-            <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Tipo</label>
-            <select className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.tipo} onChange={(e) => set('tipo', e.target.value)}>
-              {tipos.map((t) => <option key={t}>{t}</option>)}
-              {f.tipo && !tipos.includes(f.tipo) && <option>{f.tipo}</option>}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Descripción</label>
-            <textarea className="mt-1 h-16 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)} placeholder="Qué se hizo…" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Taller</label>
-              <input className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.taller} onChange={(e) => set('taller', e.target.value)} />
-            </div>
-            <div>
-              <label className="text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Costo</label>
-              <input inputMode="numeric" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={inputDark} value={f.costo} onChange={(e) => set('costo', e.target.value)} />
-            </div>
-          </div>
-        </div>
-        <div className="mt-4 flex gap-2">
-          <button onClick={onClose} className="ml-auto rounded-xl px-4 py-2 text-sm font-bold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text-soft)' }}>Cancelar</button>
-          <button onClick={() => puede && onSave(f)} disabled={!puede} className="rounded-xl px-4 py-2 text-sm font-extrabold" style={{ background: puede ? '#16a34a' : 'var(--app-line)', color: puede ? '#042012' : '#5f7d6e' }}>Guardar</button>
-        </div>
-      </div>
     </div>
   )
 }
