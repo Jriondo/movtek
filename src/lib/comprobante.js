@@ -1,53 +1,144 @@
-// Genera un comprobante / recibo de pago (PDF) para un cobro.
+// Genera un comprobante / recibo de pago (PDF) para un cobro, con la marca de la empresa.
 const money = (n) => '$' + (Number(n) || 0).toLocaleString('es-CO')
 const hoyTxt = () => new Date().toLocaleDateString('es-CO')
+
+// Convierte un color #hex a [r,g,b]. Si no es válido, usa el verde de marca.
+function hexRgb(hex, def = [22, 163, 74]) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim())
+  if (!m) return def
+  let h = m[1]
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('')
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
+}
+
+// Carga una imagen (URL pública o dataURL) y devuelve { dataUrl, formato, ratio } o null.
+async function cargarImagen(url) {
+  if (!url) return null
+  try {
+    let dataUrl = url
+    if (!/^data:/.test(url)) {
+      const resp = await fetch(url, { mode: 'cors' })
+      const blob = await resp.blob()
+      dataUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob) })
+    }
+    const head = dataUrl.slice(0, 40).toLowerCase()
+    const formato = head.includes('png') ? 'PNG' : (head.includes('jpeg') || head.includes('jpg')) ? 'JPEG' : head.includes('webp') ? 'WEBP' : ''
+    if (!formato) return null
+    const ratio = await new Promise((res) => { const im = new Image(); im.onload = () => res((im.naturalWidth / im.naturalHeight) || 1); im.onerror = () => res(1); im.src = dataUrl })
+    return { dataUrl, formato, ratio }
+  } catch { return null }
+}
 
 export async function descargarComprobanteCobro(empresa, c, propNombre = '') {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: [148, 210] }) // media carta vertical (A5)
   const W = doc.internal.pageSize.getWidth()
+  const H = doc.internal.pageSize.getHeight()
   const M = 14
-  let y = M
+  const brand = hexRgb(empresa?.color_primario)
+  const logo = await cargarImagen(empresa?.logo_url)
 
-  const line = (txt, { size = 10, bold = false, color = [17, 24, 39], align = 'left', gap = 1.8 } = {}) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...color)
-    const parts = doc.splitTextToSize(String(txt == null ? '' : txt), W - 2 * M)
-    parts.forEach((p) => { doc.text(p, align === 'center' ? W / 2 : align === 'right' ? W - M : M, y, { align }); y += size * 0.5 + gap })
+  // ---------- Fondo suave ----------
+  doc.setFillColor(247, 248, 251); doc.rect(0, 0, W, H, 'F')
+
+  // ---------- Encabezado con color de la empresa ----------
+  const headH = 46
+  doc.setFillColor(...brand); doc.rect(0, 0, W, headH, 'F')
+  // Franja inferior más oscura para dar profundidad
+  doc.setFillColor(Math.round(brand[0] * 0.82), Math.round(brand[1] * 0.82), Math.round(brand[2] * 0.82))
+  doc.rect(0, headH - 3, W, 3, 'F')
+
+  let hx = M
+  if (logo) {
+    // Logo dentro de un círculo blanco, a la izquierda.
+    const d = 24, cx = M + d / 2, cy = headH / 2
+    doc.setFillColor(255, 255, 255); doc.circle(cx, cy, d / 2 + 1.5, 'F')
+    let iw = d, ih = d
+    if (logo.ratio >= 1) ih = d / logo.ratio; else iw = d * logo.ratio
+    try { doc.addImage(logo.dataUrl, logo.formato, cx - iw / 2, cy - ih / 2, iw, ih) } catch {}
+    hx = M + d + 6
   }
-  const sep = () => { doc.setDrawColor(210); doc.line(M, y, W - M, y); y += 5 }
 
-  // Encabezado
-  line(empresa?.nombre || 'Empresa', { size: 14, bold: true, color: [15, 111, 222], align: 'center' })
-  if (empresa?.nit) line(`NIT: ${empresa.nit}`, { size: 9, color: [110, 110, 110], align: 'center' })
-  if (empresa?.direccion || empresa?.ciudad) line([empresa.direccion, empresa.ciudad].filter(Boolean).join(', '), { size: 9, color: [110, 110, 110], align: 'center' })
-  y += 2
-  line('COMPROBANTE DE PAGO', { size: 12, bold: true, align: 'center' })
-  line(`N° ${(c.periodo || '')}-${(c.placa || '').replace(/\s/g, '')}`, { size: 9, color: [110, 110, 110], align: 'center' })
-  y += 2; sep()
+  // Nombre y datos de la empresa (texto blanco).
+  let hy = logo ? 15 : 16
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(logo ? 14 : 16); doc.setTextColor(255, 255, 255)
+  const nameLines = doc.splitTextToSize(empresa?.nombre || 'Empresa', W - hx - M)
+  nameLines.forEach((p) => { doc.text(p, hx, hy); hy += (logo ? 6.2 : 7) })
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255)
+  if (empresa?.nit) { doc.text(`NIT: ${empresa.nit}`, hx, hy); hy += 4.5 }
+  const dir = [empresa?.direccion, empresa?.ciudad].filter(Boolean).join(', ')
+  if (dir) { doc.splitTextToSize(dir, W - hx - M).forEach((p) => { doc.text(p, hx, hy); hy += 4.2 }) }
 
-  const fila = (k, v) => {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(102, 112, 133); doc.text(k, M, y)
-    doc.setFont('helvetica', 'normal'); doc.setTextColor(17, 24, 39)
-    const vv = doc.splitTextToSize(String(v == null ? '—' : v), W - 2 * M - 34)
-    doc.text(vv, M + 34, y); y += Math.max(vv.length * 4.6, 6)
-  }
-  fila('Fecha de pago', c.fecha_pago || hoyTxt())
-  fila('Propietario', propNombre || '—')
-  fila('Vehículo', c.placa || '—')
-  fila('Concepto', c.concepto || 'Mensualidad')
-  fila('Periodo', c.periodo || '—')
-  fila('Método', c.metodo || '—')
-  if (c.nota) fila('Nota', c.nota)
-  y += 2; sep()
-
-  // Total
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(22, 163, 74)
-  doc.text('TOTAL PAGADO', M, y); doc.text(money(c.monto), W - M, y, { align: 'right' }); y += 10
-
-  sep()
-  line('Estado: PAGADO', { size: 10, bold: true, color: [22, 163, 74] })
+  // ---------- Título ----------
+  let y = headH + 12
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(30, 30, 40)
+  doc.text('COMPROBANTE DE PAGO', W / 2, y, { align: 'center' })
   y += 6
-  line(`Generado el ${hoyTxt()} · Tecnología Movtek`, { size: 8, color: [150, 150, 150], align: 'center' })
+  // Número en una "pastilla"
+  const num = `N° ${(c.periodo || '')}-${(c.placa || '').replace(/\s/g, '')}`
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
+  const numW = doc.getTextWidth(num) + 10
+  doc.setFillColor(237, 240, 247); doc.roundedRect(W / 2 - numW / 2, y - 4, numW, 7, 3.5, 3.5, 'F')
+  doc.setTextColor(90, 98, 115); doc.text(num, W / 2, y, { align: 'center' })
+  y += 12
+
+  // ---------- Tarjeta con los datos ----------
+  const filas = [
+    ['Fecha de pago', c.fecha_pago || hoyTxt()],
+    ['Propietario', propNombre || '—'],
+    ['Vehículo', c.placa || '—'],
+    ['Concepto', c.concepto || 'Mensualidad'],
+    ['Periodo', c.periodo || '—'],
+    ['Método', c.metodo || '—'],
+  ]
+  if (c.nota) filas.push(['Nota', c.nota])
+
+  const rowH = 9
+  const cardY = y
+  const cardH = filas.length * rowH + 6
+  doc.setFillColor(255, 255, 255); doc.setDrawColor(228, 231, 238)
+  doc.roundedRect(M, cardY, W - 2 * M, cardH, 3, 3, 'FD')
+
+  let ry = cardY + 3
+  filas.forEach(([k, v], i) => {
+    if (i % 2 === 1) { doc.setFillColor(248, 249, 252); doc.rect(M + 1, ry, W - 2 * M - 2, rowH, 'F') }
+    const ty = ry + rowH / 2 + 1.6
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(120, 128, 145)
+    doc.text(k, M + 5, ty)
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(28, 32, 45)
+    const vv = doc.splitTextToSize(String(v == null ? '—' : v), W - 2 * M - 48)
+    doc.text(vv, M + 44, ty)
+    ry += rowH
+  })
+  y = cardY + cardH + 10
+
+  // ---------- Total destacado ----------
+  const totH = 16
+  doc.setFillColor(...brand); doc.roundedRect(M, y, W - 2 * M, totH, 3, 3, 'F')
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255)
+  doc.text('TOTAL PAGADO', M + 6, y + totH / 2 + 1.2)
+  doc.setFontSize(15)
+  doc.text(money(c.monto), W - M - 6, y + totH / 2 + 1.6, { align: 'right' })
+  y += totH + 12
+
+  // ---------- Sello PAGADO (con palomita dibujada, no un carácter) ----------
+  const badge = 'PAGADO'
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10)
+  const tW = doc.getTextWidth(badge)
+  const bW = tW + 24
+  doc.setFillColor(223, 246, 231); doc.roundedRect(W / 2 - bW / 2, y - 5, bW, 9, 4.5, 4.5, 'F')
+  // Palomita (check) a la izquierda del texto
+  const chk = W / 2 - tW / 2 - 5
+  doc.setDrawColor(22, 140, 70); doc.setLineWidth(0.8)
+  doc.line(chk - 2, y - 0.6, chk - 0.4, y + 1.2)
+  doc.line(chk - 0.4, y + 1.2, chk + 2.4, y - 2.6)
+  doc.setLineWidth(0.2)
+  // Texto, desplazado un poco a la derecha para dejar sitio a la palomita
+  doc.setTextColor(22, 140, 70); doc.text(badge, W / 2 + 2.5, y + 0.8, { align: 'center' })
+
+  // ---------- Pie ----------
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(160, 165, 178)
+  doc.text(`Generado el ${hoyTxt()}  ·  Tecnología Movtek`, W / 2, H - 10, { align: 'center' })
 
   doc.save(`Comprobante_${(c.placa || '').replace(/[^a-z0-9]/gi, '')}_${c.periodo || ''}.pdf`)
 }
