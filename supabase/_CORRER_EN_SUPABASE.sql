@@ -28,6 +28,9 @@
 -- ---------- Login con correo o nombre de usuario ----------
 alter table usuarios add column if not exists username text;
 alter table usuarios add column if not exists telefono text;
+-- Cédula del usuario: llave que lo enlaza con sus fichas de propietario y/o conductor.
+alter table usuarios add column if not exists documento text;
+alter table usuarios add column if not exists conductor_id uuid;
 
 -- ---------- Clientes maestros: vehículos asociados ----------
 alter table clientes_maestros add column if not exists vehiculos_scope text default 'todos';

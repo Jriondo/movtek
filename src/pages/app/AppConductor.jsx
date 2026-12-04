@@ -110,9 +110,16 @@ export default function AppConductor() {
   if (esAdmin || rol === 'admin_empresa' || esOperativo) {
     return <Navigate to="/" replace />
   }
-  // Mantenimiento → app simple: SOLO Preoperacional y Ficha de mantenimientos (todas las empresas).
+  // Mantenimiento → app con Preoperacional y Ficha de mantenimientos (todas las empresas).
+  // Si además es propietario o conductor, se le adjunta la app de ese rol (misma ficha por cédula).
   if (esMantenimiento) {
-    return <HomeMantenimiento empresa={empresa} user={user} onLogout={logout} />
+    if (propietarioId) {
+      return <HomeFuec empresa={empresa} user={user} propietarioId={propietarioId} esPropietario conductorId={conductorId} onLogout={logout} conMantenimiento />
+    }
+    if (conductorId) {
+      return <Home empresa={empresa} user={user} conductorId={conductorId} onLogout={logout} conMantenimiento />
+    }
+    return <PanelMantenimiento empresa={empresa} onLogout={logout} />
   }
   // Propietario → app de FUEC. Conductor → app de preoperacional.
   if (esPropietario) {
@@ -248,7 +255,7 @@ const SEEN_KEY = (cid) => `movtek_rutas_vistas_${cid}`
 const getSeen = (cid) => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY(cid)) || '[]')) } catch { return new Set() } }
 const saveSeen = (cid, ids) => { try { localStorage.setItem(SEEN_KEY(cid), JSON.stringify([...ids])) } catch {} }
 
-function Home({ empresa, user, conductorId, onLogout }) {
+function Home({ empresa, user, conductorId, onLogout, conMantenimiento }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
   const [vehiculos, setVehiculos] = useState([])
   const [conductor, setConductor] = useState(null)
@@ -428,6 +435,11 @@ function Home({ empresa, user, conductorId, onLogout }) {
     return <DocumentosApp empresa={empresa} vehiculos={vehiculos} usuario={nombreCond} rol="conductor" primary={primary} onBack={() => setPantalla('home')} />
   }
 
+  // --- Pantalla: Mantenimiento (cuando el conductor también es mecánico) ---
+  if (pantalla === 'mantenimiento') {
+    return <PanelMantenimiento empresa={empresa} onBack={() => setPantalla('home')} />
+  }
+
   // --- Pantalla: elegir vehículo antes de entrar ---
   if (vehiculos.length > 0 && !selId) {
     return (
@@ -498,6 +510,13 @@ function Home({ empresa, user, conductorId, onLogout }) {
                 <span className="text-3xl">📄</span>
                 <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
               </button>
+              {conMantenimiento && (
+                <button onClick={() => setPantalla('mantenimiento')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                  style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                  <span className="text-3xl">🔧</span>
+                  <span><span className="block font-display text-lg font-extrabold">Mantenimiento</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Preoperacional y ficha de mantenimientos</span></span>
+                </button>
+              )}
             </div>
 
             {/* Estado del día */}
@@ -764,7 +783,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
 }
 
 // ---------- APP DE FUEC (propietarios / admin / operativo) ----------
-function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, onLogout }) {
+function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, onLogout, conMantenimiento }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
   // Un propietario que ADEMÁS es conductor (tiene ficha de conductor vinculada) puede
   // hacer tareas de conductor: Preoperacional y Rutas. El propietario "normal" no las ve.
@@ -904,6 +923,9 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
   if (pantalla === 'documentos') {
     return <DocumentosApp empresa={empresa} vehiculos={vehiculos} usuario={nombreUsuario || 'Propietario'} rol="propietario" primary={primary} onBack={() => setPantalla('home')} />
   }
+  if (pantalla === 'mantenimiento') {
+    return <PanelMantenimiento empresa={empresa} onBack={() => setPantalla('home')} />
+  }
 
   // Sección FUEC: generar uno nuevo y ver/repetir los anteriores.
   if (pantalla === 'fuec') {
@@ -989,6 +1011,12 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
             <span className="text-3xl">📄</span>
             <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
           </button>
+          {conMantenimiento && (
+            <button onClick={() => setPantalla('mantenimiento')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+              <span className="text-3xl">🔧</span>
+              <span><span className="block font-display text-lg font-extrabold">Mantenimiento</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Preoperacional y ficha de mantenimientos</span></span>
+            </button>
+          )}
         </div>
         <div className="mt-4"><SelectorTema /></div>
       </div>
@@ -998,11 +1026,12 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
   )
 }
 
-// App del usuario de MANTENIMIENTO (todas las empresas): SOLO dos cosas →
+// Panel de MANTENIMIENTO (todas las empresas): dos cosas →
 //   1) Preoperacional: hacer la revisión de un vehículo y ver quién la hizo hoy.
 //   2) Ficha de mantenimientos: registrar mantenimientos, ver pendientes y los últimos.
-// Mismo diseño oscuro que la app del conductor.
-function HomeMantenimiento({ empresa, user, onLogout }) {
+// Se usa como app completa (solo mecánico) o embebido en la app del propietario/conductor
+// cuando el mecánico también tiene esa ficha. Si viene `onBack`, muestra "← Volver".
+function PanelMantenimiento({ empresa, onLogout, onBack }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
   const primary = empresa?.color_primario || '#16a34a'
   const hoy = fechaLocalISO()
@@ -1081,12 +1110,14 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
     <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
       style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, rgb(var(--brand-600)) 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px rgb(var(--brand-600))' }}>
       {atras
-        ? <button onClick={() => setPantalla('home')} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">← Volver</button>
-        : empresa?.logo_url
-          ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
-          : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
+        ? <button onClick={atras} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">← Volver</button>
+        : onBack
+          ? <button onClick={onBack} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">← Volver</button>
+          : empresa?.logo_url
+            ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
+            : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
       <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
-      <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
+      {onLogout && <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>}
     </header>
   )
 
@@ -1101,7 +1132,7 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
   if (pantalla === 'preop') {
     return (
       <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
-        <Header atras />
+        <Header atras={() => setPantalla('home')} />
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
           <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>📋 Preoperacional</h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--app-text-soft)' }}>Elige el vehículo para hacer la revisión.</p>
@@ -1161,7 +1192,7 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
   if (pantalla === 'ficha') {
     return (
       <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
-        <Header atras />
+        <Header atras={() => setPantalla('home')} />
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
           <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>🔧 Ficha de mantenimientos</h1>
 

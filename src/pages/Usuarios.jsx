@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listUsuarios, saveUsuario, deleteUsuario, listPropietarios, nombrePropietario, ROLES, rolLabel, registrarCambio, getUsuarioPorEmail, getUsuarioPorUsername, getPropietario, savePropietario, getConductor, saveConductor } from '../lib/db'
+import { listUsuarios, saveUsuario, deleteUsuario, listPropietarios, nombrePropietario, nombreConductor, buscarPersonaPorDocumento, ROLES, rolLabel, registrarCambio, getUsuarioPorEmail, getUsuarioPorUsername, getPropietario, savePropietario, getConductor, saveConductor } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import { tituloNombre } from '../lib/validar'
 
-const VACIO = { id: null, rol: 'operativo', nombre: '', email: '', emailOrig: '', username: '', telefono: '', propietario_id: '', empresa_id: '', estado: 'activo' }
+const VACIO = { id: null, rol: 'operativo', nombre: '', email: '', emailOrig: '', username: '', telefono: '', documento: '', propietario_id: '', conductor_id: '', empresa_id: '', estado: 'activo' }
+
+// Roles de personas de la operación: su cédula los enlaza con sus fichas (propietario/conductor).
+const ROLES_CON_CEDULA = ['propietario', 'conductor', 'mantenimiento', 'operativo', 'admin_empresa']
+const CEDULA_OBLIGATORIA = ['propietario', 'conductor', 'mantenimiento']
 
 export default function Usuarios() {
   const { empresa, empresas } = useEmpresa()
@@ -17,13 +21,15 @@ export default function Usuarios() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [ok, setOk] = useState('')
-  const [docProp, setDocProp] = useState('')   // cédula para vincular propietario
-  const [propAviso, setPropAviso] = useState('')
+  const [cedAviso, setCedAviso] = useState('')   // resultado de buscar la cédula en las fichas
+  const [cedBusy, setCedBusy] = useState(false)
 
   // Movtek es el sistema: ahí se ven los superadministradores. Dentro de una empresa, sus usuarios.
   const esMovtek = !empresa || empresa.es_maestra || empresa.id === 'movtek'
   const editando = !!form.id
   const esProp = form.rol === 'propietario'
+  const muestraCedula = ROLES_CON_CEDULA.includes(form.rol)
+  const cedulaObligatoria = CEDULA_OBLIGATORIA.includes(form.rol)
   // Empresas a las que el superadministrador puede asignar un usuario (todas menos Movtek).
   const empresasAsignables = useMemo(() => (empresas || []).filter((e) => !(e.es_maestra || e.id === 'movtek')), [empresas])
   // En Movtek, un rol de empresa (admin_empresa, operativo, etc.) necesita elegir empresa.
@@ -50,28 +56,43 @@ export default function Usuarios() {
   // Propietarios que ya tienen usuario (para marcarlos).
   const propConUsuario = useMemo(() => new Set(usuarios.filter((u) => u.propietario_id).map((u) => String(u.propietario_id))), [usuarios])
 
-  // Verifica una cédula contra el módulo de Propietarios de la empresa y vincula si existe.
-  function verificarCedulaProp(doc) {
+  // Busca la cédula en las fichas de Propietarios y Conductores de la empresa y la ENLAZA:
+  // esta cédula es la llave que une al usuario con su ficha de propietario y/o de conductor.
+  // Así, un mecánico que además es propietario o conductor obtiene también ese perfil.
+  async function verificarCedula(doc) {
     const d = String(doc || '').trim()
-    setPropAviso('')
-    if (!d) { setForm((f) => ({ ...f, propietario_id: '' })); return }
-    const p = propietarios.find((x) => String(x.documento || '').trim() === d)
-    if (!p) { setForm((f) => ({ ...f, propietario_id: '' })); setPropAviso('no-existe'); return }
-    const yaUsuario = propConUsuario.has(String(p.id)) && String(p.id) !== String(form.propietario_id)
-    setForm((f) => ({ ...f, propietario_id: p.id, nombre: nombrePropietario(p), email: p.correo || f.email }))
-    setPropAviso((yaUsuario ? 'ya-usuario:' : 'ok:') + nombrePropietario(p))
+    setCedAviso('')
+    if (!d) { setForm((f) => ({ ...f, propietario_id: '', conductor_id: '' })); return { propietario: null, conductor: null } }
+    if (!empresaDestinoId) { setCedAviso('sin-empresa'); return { propietario: null, conductor: null } }
+    setCedBusy(true)
+    const { conductor, propietario } = await buscarPersonaPorDocumento({ empresaId: empresaDestinoId, documento: d }).catch(() => ({ conductor: null, propietario: null }))
+    setCedBusy(false)
+    const ficha = propietario || conductor
+    const upd = { propietario_id: propietario?.id || '', conductor_id: conductor?.id || '' }
+    if (ficha) {
+      upd.nombre = propietario ? nombrePropietario(propietario) : nombreConductor(conductor)
+      const correo = (ficha.correo || '').trim()
+      if (correo) upd.email = correo
+    }
+    setForm((f) => ({ ...f, ...upd }))
+    const roles = []
+    if (propietario) roles.push('propietario')
+    if (conductor) roles.push('conductor')
+    if (roles.length) setCedAviso('ok|' + roles.join(' y ') + '|' + (propietario ? nombrePropietario(propietario) : nombreConductor(conductor)))
+    else setCedAviso('no-ficha')
+    return { propietario, conductor }
   }
-  // Al editar un usuario de propietario, muestra su cédula.
+  // Al editar, si la cédula no está guardada pero sí la ficha de propietario, la rellena.
   useEffect(() => {
-    if (!esProp || !form.propietario_id) return
+    if (!form.propietario_id || form.documento) return
     const p = propietarios.find((x) => String(x.id) === String(form.propietario_id))
-    if (p && !docProp) setDocProp(p.documento || '')
-  }, [esProp, form.propietario_id, propietarios])
+    if (p?.documento) setForm((f) => (f.documento ? f : { ...f, documento: p.documento }))
+  }, [form.propietario_id, form.documento, propietarios])
 
-  function nuevo() { setForm({ ...VACIO, rol: esMovtek ? 'admin' : 'operativo' }); setMsg(''); setOk(''); setDocProp(''); setPropAviso('') }
+  function nuevo() { setForm({ ...VACIO, rol: esMovtek ? 'admin' : 'operativo' }); setMsg(''); setOk(''); setCedAviso('') }
   async function editar(u) {
-    setForm({ id: u.id, rol: u.rol || 'operativo', nombre: u.nombre || '', email: u.email || '', emailOrig: u.email || '', username: u.username || '', telefono: u.telefono || '', propietario_id: u.propietario_id || '', empresa_id: u.empresa_id || '', estado: u.estado || 'activo' })
-    setMsg(''); setOk(''); setDocProp(''); setPropAviso(''); window.scrollTo({ top: 0, behavior: 'smooth' })
+    setForm({ id: u.id, rol: u.rol || 'operativo', nombre: u.nombre || '', email: u.email || '', emailOrig: u.email || '', username: u.username || '', telefono: u.telefono || '', documento: u.documento || '', propietario_id: u.propietario_id || '', conductor_id: u.conductor_id || '', empresa_id: u.empresa_id || '', estado: u.estado || 'activo' })
+    setMsg(''); setOk(''); setCedAviso(''); window.scrollTo({ top: 0, behavior: 'smooth' })
     // Si esta ficha no tiene usuario pero la persona ya tiene uno (en otra empresa), lo mostramos.
     if (!u.username && u.email) {
       const todos = await listUsuarios().catch(() => [])
@@ -83,8 +104,21 @@ export default function Usuarios() {
   async function guardar() {
     setMsg(''); setOk('')
     if (!form.nombre.trim() || !form.email.trim()) { setMsg('Completa el nombre y el correo.'); return }
-    if (esProp && !form.propietario_id) { setMsg('Escribe la cédula de un propietario registrado en el módulo Propietarios.'); return }
     if (necesitaEmpresa && !form.empresa_id) { setMsg('Elige la empresa a la que pertenece este usuario.'); return }
+    // Cédula: es la llave que enlaza al usuario con sus fichas (propietario y/o conductor).
+    const doc = (form.documento || '').trim()
+    let propietarioId = ''
+    let conductorId = ''
+    if (muestraCedula) {
+      if (cedulaObligatoria && !doc) { setMsg('Escribe la cédula. Es la llave que enlaza al usuario con su ficha (propietario/conductor).'); return }
+      if (doc) {
+        // Se resuelve de nuevo aquí (por si no se verificó al salir del campo).
+        const { propietario, conductor } = await buscarPersonaPorDocumento({ empresaId: empresaDestinoId, documento: doc }).catch(() => ({ propietario: null, conductor: null }))
+        propietarioId = propietario?.id || ''
+        conductorId = conductor?.id || ''
+        if (esProp && !propietarioId) { setMsg('No hay un propietario con esa cédula en esta empresa. Créalo primero en el módulo Propietarios.'); return }
+      }
+    }
     // Un mismo correo PUEDE estar en varias empresas. Solo se bloquea si ya existe en ESTA empresa.
     const targetEmp = form.rol === 'admin' ? null : (esMovtek ? (form.empresa_id || null) : (empresa?.id || null))
     const emailN = form.email.trim().toLowerCase()
@@ -120,8 +154,11 @@ export default function Usuarios() {
       delete payload.emailOrig // campo solo del formulario, no existe en la base
       if (!payload.username) delete payload.username // solo se envía si se usó (requiere la columna)
       if (!payload.telefono) delete payload.telefono // solo se envía si se usó (requiere la columna)
-      if (form.rol === 'admin') payload.empresa_id = null
-      if (!esProp) payload.propietario_id = null
+      // La cédula y los enlaces de ficha (resueltos por documento).
+      payload.documento = doc || null
+      payload.propietario_id = propietarioId || null
+      payload.conductor_id = conductorId || null
+      if (form.rol === 'admin') { payload.empresa_id = null; payload.documento = null; payload.propietario_id = null; payload.conductor_id = null }
       const esNuevo = !form.id
       const cambioCorreo = !esNuevo && form.emailOrig && payload.email.trim().toLowerCase() !== form.emailOrig.trim().toLowerCase()
       await saveUsuario(payload)
@@ -248,13 +285,25 @@ export default function Usuarios() {
               </>
             )}
           </Field>
-          {esProp && (
-            <Field label="Cédula del propietario">
-              <input className="input" value={docProp} onChange={(e) => setDocProp(e.target.value.replace(/[^0-9a-zA-Z.-]/g, ''))} onBlur={(e) => verificarCedulaProp(e.target.value)} placeholder="Escribe la cédula (sale del módulo Propietarios)" />
-              {propAviso.startsWith('ok:') && <p className="mt-1 text-xs font-semibold text-mint-600">✅ {propAviso.slice(3)} — se vinculará a este usuario.</p>}
-              {propAviso.startsWith('ya-usuario:') && <p className="mt-1 text-xs font-semibold text-amber-600">⚠️ {propAviso.slice(11)} ya tiene un usuario. Si continúas, quedará vinculado a este.</p>}
-              {propAviso === 'no-existe' && <p className="mt-1 text-xs font-semibold text-coral-500">⚠️ No hay un propietario con esa cédula en esta empresa. Créalo primero en el módulo <b>Propietarios</b>.</p>}
-              {!propAviso && <p className="mt-1 text-xs text-ink-soft">Se verifica automáticamente contra el módulo de Propietarios.</p>}
+          {muestraCedula && (
+            <Field label={`Cédula${cedulaObligatoria ? '' : ' (opcional)'}`}>
+              <input className="input" value={form.documento}
+                onChange={(e) => set('documento', e.target.value.replace(/[^0-9a-zA-Z.-]/g, ''))}
+                onBlur={(e) => verificarCedula(e.target.value)}
+                placeholder="Número de cédula" />
+              {cedBusy && <p className="mt-1 text-xs text-ink-soft">Buscando en las fichas…</p>}
+              {!cedBusy && cedAviso.startsWith('ok|') && (() => { const [, roles, nom] = cedAviso.split('|'); return (
+                <p className="mt-1 text-xs font-semibold text-mint-600">✅ {nom} — se vincula como <b>{roles}</b>.</p>
+              )})()}
+              {!cedBusy && cedAviso === 'no-ficha' && (
+                <p className={`mt-1 text-xs font-semibold ${esProp ? 'text-coral-500' : 'text-amber-600'}`}>
+                  {esProp
+                    ? <>⚠️ No hay un propietario con esa cédula en esta empresa. Créalo primero en el módulo <b>Propietarios</b>.</>
+                    : <>Sin ficha de propietario ni conductor con esa cédula. Se guardará igual y se enlazará cuando exista.</>}
+                </p>
+              )}
+              {!cedBusy && cedAviso === 'sin-empresa' && <p className="mt-1 text-xs font-semibold text-amber-600">Elige primero la empresa.</p>}
+              {!cedBusy && !cedAviso && <p className="mt-1 text-xs text-ink-soft">Es la <b>llave</b> que enlaza al usuario con sus fichas de propietario y/o conductor.</p>}
             </Field>
           )}
           <Field label="Nombre y apellido"><input className="input" value={form.nombre} onChange={(e) => set('nombre', tituloNombre(e.target.value))} /></Field>
