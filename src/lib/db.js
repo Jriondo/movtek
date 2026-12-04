@@ -1635,6 +1635,17 @@ export async function notificarRutaNueva({ conductorId, empresaId, cantidad = 1,
   } catch {}
 }
 
+// Avisa por push a los usuarios de MANTENIMIENTO de la empresa que hay un
+// mantenimiento nuevo. No falla si algo sale mal.
+export async function notificarMantenimientoNuevo({ empresaId, placa = '', tipo = '', descripcion = '', fecha = '' }) {
+  if (!isSupabaseConfigured || !empresaId) return
+  try {
+    await supabase.functions.invoke('notificar-mantenimiento', {
+      body: { empresa_id: empresaId, placa, tipo, descripcion, fecha },
+    })
+  } catch {}
+}
+
 // Envía una notificación de PRUEBA a un conductor y devuelve el resultado
 // (cuántos dispositivos la recibieron), para verificar que todo funciona.
 export async function probarNotificacion({ conductorId, empresaId }) {

@@ -65,3 +65,9 @@ export async function activarPushConductor({ empresa, conductor, email }) {
     return { ok: false, motivo: e?.message || 'error' }
   }
 }
+
+// Suscribe a un usuario de la PLATAFORMA WEB (p. ej. mantenimiento) a las notificaciones.
+// Igual que el conductor pero sin ficha de conductor: se identifica por el correo.
+export async function activarPushUsuario({ empresa, email }) {
+  return activarPushConductor({ empresa, conductor: null, email })
+}

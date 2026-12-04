@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   listMantPlan, saveMantPlan, deleteMantPlan, listVehiculos, fechaLocalISO,
   getMantPreguntas, saveMantPreguntas, MANT_PREGUNTAS_DEFAULT, propietarioTieneVehiculo,
+  notificarMantenimientoNuevo,
 } from '../lib/db'
+import { activarPushUsuario } from '../lib/push'
 import { subirEvidenciaMant } from '../lib/storage'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
@@ -46,9 +48,15 @@ function dentroPeriodo(fecha, periodo, ref) {
   return true
 }
 
+// --- Costos: formato con puntos de mil y total automático ---
+const MONEY_IDS = ['cmo', 'crp', 'ivav']   // mano de obra, repuestos, valor IVA
+const soloDigitos = (s) => String(s ?? '').replace(/\D/g, '')
+const fmtMiles = (s) => { const d = soloDigitos(s); return d ? Number(d).toLocaleString('es-CO') : '' }
+const numVal = (s) => { const d = soloDigitos(s); return d ? parseInt(d, 10) : 0 }
+
 export default function PlanMantenimiento() {
   const { empresa } = useEmpresa() || {}
-  const { esAdmin, esPropietario, esMantenimiento, propietarioId, rol } = useAuth()
+  const { esAdmin, esPropietario, esMantenimiento, propietarioId, rol, user } = useAuth()
   const puedeGestionar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
   const puedeRegistrar = true  // cualquiera que vea el módulo puede registrar uno ya hecho
   const puedeEditarPreguntas = esAdmin || rol === 'admin_empresa'
@@ -76,6 +84,15 @@ export default function PlanMantenimiento() {
   const [modal, setModal] = useState(null)       // mantenimiento a crear/editar
   const [modalPreg, setModalPreg] = useState(false)
   const [accion, setAccion] = useState(null)     // { r, tipo:'realizado'|'no_realizado'|'aplazado' }
+  const [avisoPush, setAvisoPush] = useState('') // estado del botón "Activar avisos" (mantenimiento)
+
+  async function activarAvisos() {
+    setAvisoPush('⏳ Activando avisos…')
+    const r = await activarPushUsuario({ empresa, email: user?.email }).catch(() => ({ ok: false }))
+    if (r?.ok) setAvisoPush('✅ Avisos activados. Te llegará una notificación cuando haya un mantenimiento nuevo.')
+    else if (r?.motivo === 'sin-permiso') setAvisoPush('⚠️ Permiso bloqueado. Activa las notificaciones de este sitio en tu navegador y vuelve a intentar.')
+    else setAvisoPush('⚠️ No se pudo activar. ' + (r?.motivo || ''))
+  }
 
   async function cargarVeh() {
     let vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
@@ -159,12 +176,14 @@ export default function PlanMantenimiento() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-2xl font-extrabold text-ink">🔧 Ficha de mantenimiento</h1>
         <div className="flex flex-wrap gap-2">
+          {esMantenimiento && <button onClick={activarAvisos} className="btn-ghost" title="Recibir notificación cuando haya un mantenimiento nuevo">🔔 Activar avisos</button>}
           {puedeEditarPreguntas && <button onClick={() => setModalPreg(true)} className="btn-ghost">📝 Preguntas</button>}
           <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
           {puedeRegistrar && <button onClick={() => setAccion({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })} className="btn-accent">✓ Registrar hecho</button>}
           {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary">+ Mantenimiento</button>}
         </div>
       </div>
+      {avisoPush && <p className="rounded-lg bg-cloud px-3 py-2 text-sm font-semibold text-ink-soft">{avisoPush}</p>}
 
       {/* Filtros */}
       <div className="card flex flex-wrap items-center gap-3 p-3">
@@ -354,7 +373,10 @@ function ModalMant({ empresa, base, vehiculos, onClose, onSaved }) {
     if (!f.placa) { alert('Elige el vehículo (placa).'); return }
     if (!f.fecha_programada) { alert('Indica la fecha programada.'); return }
     setBusy(true)
+    const esNuevo = !f.id
     await saveMantPlan({ ...f, empresa_id: empresa?.id }).catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
+    // Si es un mantenimiento NUEVO, avisa por push al personal de mantenimiento.
+    if (esNuevo) notificarMantenimientoNuevo({ empresaId: empresa?.id, placa: f.placa, tipo: f.tipo, descripcion: f.descripcion, fecha: f.fecha_programada }).catch(() => {})
     setBusy(false); onSaved()
   }
   return (
@@ -498,6 +520,16 @@ function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
   const setRe = (id, v) => setResp((o) => ({ ...o, [id]: v }))
   const toggleMulti = (id, op) => setResp((o) => { const a = Array.isArray(o[id]) ? o[id] : []; return { ...o, [id]: a.includes(op) ? a.filter((x) => x !== op) : [...a, op] } })
 
+  // Costo total = mano de obra + repuestos + IVA (si tiene). Se calcula solo.
+  const totalAuto = numVal(resp.cmo) + numVal(resp.crp) + (resp.iva === 'Sí' ? numVal(resp.ivav) : 0)
+  // Al abrir, deja con formato de miles los costos ya guardados.
+  useEffect(() => { setResp((o) => { const n = { ...o }; for (const k of MONEY_IDS) if (n[k]) n[k] = fmtMiles(n[k]); return n }) }, [])
+  // Mantiene el "Costo total" sincronizado con lo que se escribe.
+  useEffect(() => {
+    const t = totalAuto ? fmtMiles(String(totalAuto)) : ''
+    setResp((o) => (o.ctot === t ? o : { ...o, ctot: t }))
+  }, [resp.cmo, resp.crp, resp.iva, resp.ivav])
+
   async function onFiles(e) {
     const files = [...(e.target.files || [])]
     if (!files.length) return
@@ -587,6 +619,16 @@ function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
                     {(resp[q.id] || []).includes('Otro') && (
                       <input className="input mt-1" value={resp[q.id + '__otro'] || ''} onChange={(e) => setRe(q.id + '__otro', e.target.value)} placeholder="¿Cuál? Escribe la actividad" />
                     )}
+                  </div>
+                ) : q.id === 'ctot' ? (
+                  <div className="input mt-1 flex items-center justify-between !bg-cloud/60">
+                    <span className="font-display text-base font-extrabold text-ink">$ {fmtMiles(String(totalAuto)) || '0'}</span>
+                    <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-600">Automático</span>
+                  </div>
+                ) : MONEY_IDS.includes(q.id) ? (
+                  <div className="relative mt-1">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-bold text-ink-faint">$</span>
+                    <input className="input pl-7" inputMode="numeric" value={resp[q.id] || ''} onChange={(e) => setRe(q.id, fmtMiles(e.target.value))} placeholder={q.ph || ''} />
                   </div>
                 ) : (
                   <input className="input mt-1" value={resp[q.id] || ''} onChange={(e) => setRe(q.id, e.target.value)} placeholder={q.ph || ''} />
