@@ -202,8 +202,8 @@ export default function EmpresaPublica() {
             <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>
             <a href="#nosotros" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Nosotros</a>
             {hayGaleria && <a href="#galeria" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Galería</a>}
-            <a href="#documentos" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Documentos</a>
-            <a href="#clientes" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Clientes</a>
+            {hayDocumentos && <a href="#documentos" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Documentos</a>}
+            {hayClientes && <a href="#clientes" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Clientes</a>}
             <a href="#contacto" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Contáctanos</a>
             <TemaSwitch />
             <a href={ingresarHref} target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
