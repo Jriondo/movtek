@@ -259,7 +259,7 @@ export default function EmpresaPublica() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             {empresa.logo_url
-              ? <img src={empresa.logo_url} alt={nombre} className="h-9 w-auto object-contain" />
+              ? <span className="inline-flex items-center rounded-xl bg-white/95 px-2.5 py-1.5 shadow-sm ring-1 ring-black/5"><img src={empresa.logo_url} alt={nombre} className="h-8 w-auto object-contain" /></span>
               : <span className="font-display text-lg font-extrabold text-ink">{nombre}</span>}
           </div>
           <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
@@ -328,7 +328,8 @@ export default function EmpresaPublica() {
 
       {/* Servicios (bento) — editable por empresa desde "Contenido del sitio" */}
       {hayServicios && (
-        <section id="servicios" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
+        <section id="servicios" className="border-t border-cloud-line">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="pill bg-brand-50 text-brand-600">Lo que ofrecemos</span>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{pick(funciones.titulo, DEF_FUNCIONES_EMP.titulo)}</h2>
@@ -344,12 +345,13 @@ export default function EmpresaPublica() {
               </div>
             ))}
           </div>
+          </div>
         </section>
       )}
 
       {/* Cómo trabajamos — editable por empresa */}
       {hayPasos && (
-        <section className="border-y border-cloud-line bg-cloud">
+        <section className="border-t border-cloud-line bg-cloud">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-mint-500/15 text-mint-600">En {(pasos.items || []).length} pasos</span>
@@ -370,7 +372,8 @@ export default function EmpresaPublica() {
 
       {/* Misión, visión y valores */}
       {hayMvv && (
-        <section id="nosotros" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
+        <section id="nosotros" className="border-t border-cloud-line">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="pill bg-brand-50 text-brand-600">Nosotros</span>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Quiénes somos</h2>
@@ -403,12 +406,14 @@ export default function EmpresaPublica() {
               </div>
             </div>
           )}
+          </div>
         </section>
       )}
 
       {/* Galería */}
       {hayGaleria && (
-        <section id="galeria" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
+        <section id="galeria" className="border-t border-cloud-line bg-cloud">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="pill bg-brand-50 text-brand-600">Galería</span>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Nuestro trabajo en imágenes</h2>
@@ -425,12 +430,13 @@ export default function EmpresaPublica() {
               ))}
             </div>
           ) : <Vacio texto="Muy pronto compartiremos imágenes de nuestro servicio." />}
+          </div>
         </section>
       )}
 
       {/* Documentos */}
       {hayDocumentos && (
-        <section id="documentos" className="border-y border-cloud-line bg-cloud">
+        <section id="documentos" className="border-t border-cloud-line">
           <div className="mx-auto max-w-4xl px-4 py-16 sm:px-5 sm:py-20">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-mint-500/15 text-mint-600">Descargas</span>
@@ -458,7 +464,7 @@ export default function EmpresaPublica() {
 
       {/* Clientes / Aliados */}
       {hayClientes && (
-        <section id="clientes" className="bg-cloud">
+        <section id="clientes" className="border-t border-cloud-line bg-cloud">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-brand-50 text-brand-600">Confían en nosotros</span>
@@ -482,7 +488,7 @@ export default function EmpresaPublica() {
 
       {/* Contacto */}
       {hayContacto && (
-        <section id="contacto" className="border-t border-cloud-line bg-cloud">
+        <section id="contacto" className="border-t border-cloud-line">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-mint-500/15 text-mint-600">Estamos para ayudarte</span>
