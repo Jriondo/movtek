@@ -230,17 +230,25 @@ export default function Contenido() {
   }
 
   // Mostrar / ocultar una sección en la página pública (se guarda de inmediato).
+  const [visBusy, setVisBusy] = useState('')
   async function toggleVisible(sec) {
+    if (visBusy) return
     const actual = cont.visibilidad || {}
     const visibleAhora = actual[sec] !== false
     const nuevo = { ...actual, [sec]: !visibleAhora }
-    setCont((c) => ({ ...c, visibilidad: nuevo }))
-    setGuardando(true); setMsg('')
+    setCont((c) => ({ ...c, visibilidad: nuevo }))   // cambio inmediato en pantalla
+    setVisBusy(sec); setMsg('')
     try {
       await saveSiteContent('visibilidad', nuevo, empresaId)
-      setMsg(visibleAhora ? 'Sección oculta. Ya no se muestra en la página pública.' : 'Sección visible. Ya se muestra en la página pública.')
-    } catch (e) { setMsg('⚠️ No se pudo guardar: ' + (e?.message || e)) }
-    setGuardando(false)
+      setMsg(visibleAhora
+        ? '🙈 Sección OCULTA. Abre la página pública y actualiza con Ctrl+Shift+R para verlo.'
+        : '👁️ Sección VISIBLE. Abre la página pública y actualiza con Ctrl+Shift+R para verlo.')
+    } catch (e) {
+      // Si falló el guardado, revertimos el cambio en pantalla.
+      setCont((c) => ({ ...c, visibilidad: actual }))
+      setMsg('⚠️ No se pudo guardar: ' + (e?.message || e))
+    }
+    setVisBusy('')
   }
 
   if (!esAdmin) {
@@ -273,10 +281,10 @@ export default function Contenido() {
   const barraVis = (sec) => (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cloud-line bg-cloud/50 px-3.5 py-2.5">
       <span className="text-sm font-semibold text-ink-soft">Mostrar esta sección en la página pública</span>
-      <button onClick={() => toggleVisible(sec)} disabled={guardando}
-        className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-bold transition ${esVisible(sec) ? 'bg-brand-500 text-white shadow-glow' : 'border border-cloud-line bg-white text-ink-soft'}`}>
+      <button onClick={() => toggleVisible(sec)} disabled={visBusy === sec}
+        className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-bold transition disabled:opacity-60 ${esVisible(sec) ? 'bg-brand-500 text-white shadow-glow' : 'border border-cloud-line bg-white text-ink-soft'}`}>
         <IconOjo abierto={esVisible(sec)} />
-        {esVisible(sec) ? 'Visible · clic para ocultar' : 'Oculta · clic para mostrar'}
+        {visBusy === sec ? 'Guardando…' : esVisible(sec) ? 'Visible · clic para ocultar' : 'Oculta · clic para mostrar'}
       </button>
     </div>
   )
