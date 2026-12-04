@@ -141,20 +141,15 @@ export default function App() {
       <Route path="/nueva-password" element={<NuevaPassword />} />
       {/* App del conductor/propietario: /e/<slug>/app → aquí es /app (el prefijo /e/<slug> lo pone el basename). */}
       <Route path="/app" element={<AppConductor />} />
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/login" element={user ? <Navigate to="/inicio" replace /> : <Login />} />
       {/* Acceso con la marca de la empresa (botón "Ingresar" de su portada pública). */}
-      <Route path="/ingresar" element={user ? <Navigate to="/" replace /> : (SLUG_EMPRESA ? <AccesoEmpresa /> : <Login />)} />
-      <Route
-        path="/"
-        element={
-          // Sin sesión: en movtek.co se ve la web pública; en el subdominio de una
-          // empresa, su portada pública. Con sesión, la plataforma normal.
-          !user
-            ? (SLUG_EMPRESA ? <EmpresaPublica /> : <Landing />)
-            : <Protected><Layout /></Protected>
-        }
-      >
-        <Route index element={<Inicio />} />
+      <Route path="/ingresar" element={user ? <Navigate to="/inicio" replace /> : (SLUG_EMPRESA ? <AccesoEmpresa /> : <Login />)} />
+      {/* La raíz "/" es SIEMPRE la página pública (movtek.co o la portada de la empresa),
+          aunque haya sesión iniciada. La plataforma vive en "/inicio" y se abre con
+          "Ingresar" (nueva pestaña). Así la portada nunca se convierte sola en plataforma. */}
+      <Route path="/" element={SLUG_EMPRESA ? <EmpresaPublica /> : <Landing />} />
+      <Route element={<Protected><Layout /></Protected>}>
+        <Route path="inicio" element={<Inicio />} />
         <Route path="clientes" element={<Clientes />} />
         <Route path="clientes/nuevo" element={<ClienteForm />} />
         <Route path="clientes/:id" element={<ClienteForm />} />
@@ -191,7 +186,7 @@ export default function App() {
         <Route path="empresas" element={<Empresas />} />
         <Route path="historial" element={<Historial />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to={user ? '/inicio' : '/'} replace />} />
     </Routes>
     </Suspense>
   )

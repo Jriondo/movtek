@@ -66,7 +66,7 @@ export default function NuevaPassword() {
     try {
       await actualizarPassword(password)
       setOk(true)
-      setTimeout(() => navigate('/'), 1500)
+      setTimeout(() => navigate('/inicio'), 1500)
     } catch (err) {
       const msg = (err?.message || '').toLowerCase()
       if (msg.includes('session') || msg.includes('expired') || msg.includes('invalid')) setExpirado(true)

@@ -110,7 +110,7 @@ export default function AppConductor() {
   // Administrativos (superadmin, admin de empresa, operativo) → plataforma completa,
   // con los MISMOS módulos que en la web (ya es responsive y está organizada).
   if (esAdmin || rol === 'admin_empresa' || esOperativo) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/inicio" replace />
   }
   // Mantenimiento → app con Preoperacional y Ficha de mantenimientos (todas las empresas).
   // Si además es propietario o conductor, se le adjunta la app de ese rol (misma ficha por cédula).

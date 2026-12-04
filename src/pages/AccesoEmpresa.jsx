@@ -24,7 +24,7 @@ export default function AccesoEmpresa() {
   }, [slug])
 
   // Si ya tiene sesión, entra a la app.
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to="/inicio" replace />
 
   if (empresa === undefined) return <div className="grid min-h-full place-items-center text-ink-faint">Cargando…</div>
   if (empresa === null) return (

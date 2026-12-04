@@ -15,7 +15,7 @@ import AvisoDocsPendientes from './AvisoDocsPendientes'
 
 // Menú lateral. Cada item define qué roles lo ven (roles: admin, operativo, propietario).
 const nav = [
-  { to: '/', label: 'Inicio', icon: 'home', end: true, roles: ['admin', 'operativo', 'propietario', 'mantenimiento'] },
+  { to: '/inicio', label: 'Inicio', icon: 'home', end: true, roles: ['admin', 'operativo', 'propietario', 'mantenimiento'] },
   { to: '/clientes', label: 'Clientes maestros', icon: 'clientes', roles: ['admin', 'operativo'] },
   { to: '/conductores', label: 'Conductores', icon: 'conductor', roles: ['admin', 'operativo', 'propietario'] },
   { to: '/propietarios', label: 'Propietarios', icon: 'propietario', roles: ['admin', 'operativo'] },
@@ -50,7 +50,7 @@ export default function Layout() {
   const [modalPass, setModalPass] = useState(false)
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const enInicio = pathname === '/' || pathname === ''
+  const enInicio = pathname === '/inicio'
   const email = user?.email || 'socio@movtek.app'
   // Mostrar el nombre; si no hay, el nombre de usuario; si no, el correo.
   const mostrar = nombreUsuario || usernameUsuario || email

@@ -37,8 +37,8 @@ export default function Empresas() {
   const [activarDominio, setActivarDominio] = useState(null)
 
   // Ingresar a la plataforma de una empresa (cambia la empresa activa y va al inicio).
-  function ingresar(e) { cambiarEmpresa?.(e.id); navigate('/') }
-  function volverAMovtek() { irAMovtek?.(); navigate('/') }
+  function ingresar(e) { cambiarEmpresa?.(e.id); navigate('/inicio') }
+  function volverAMovtek() { irAMovtek?.(); navigate('/inicio') }
 
   async function copiarLink(link, id) {
     try { await navigator.clipboard.writeText(link); setCopiado(id); setTimeout(() => setCopiado(''), 1800) }
