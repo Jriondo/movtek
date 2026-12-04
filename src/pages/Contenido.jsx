@@ -227,6 +227,20 @@ export default function Contenido() {
     setGuardando(false)
   }
 
+  // Mostrar / ocultar una sección en la página pública (se guarda de inmediato).
+  async function toggleVisible(sec) {
+    const actual = cont.visibilidad || {}
+    const visibleAhora = actual[sec] !== false
+    const nuevo = { ...actual, [sec]: !visibleAhora }
+    setCont((c) => ({ ...c, visibilidad: nuevo }))
+    setGuardando(true); setMsg('')
+    try {
+      await saveSiteContent('visibilidad', nuevo, empresaId)
+      setMsg(visibleAhora ? '🙈 Sección oculta. Ya no se muestra en la página.' : '👁️ Sección visible. Ya se muestra en la página.')
+    } catch (e) { setMsg('⚠️ No se pudo guardar: ' + (e?.message || e)) }
+    setGuardando(false)
+  }
+
   if (!esAdmin) {
     return (
       <div className="card p-8 text-center">
@@ -236,8 +250,8 @@ export default function Contenido() {
     )
   }
 
-  const tabsLanding = [['textos', '📝 Textos'], ['secciones', '🧩 Secciones'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
-  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
+  const tabsLanding = [['textos', '📝 Textos'], ['secciones', '🧩 Secciones'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos'], ['clientes', '🤝 Clientes / Aliados']]
+  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['mvv', '🎯 Misión y valores'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos'], ['clientes', '🤝 Clientes / Aliados']]
   const tabs = esLanding ? tabsLanding : tabsEmpresa
   const hero = cont.hero || {}
   const contacto = cont.contacto || {}
@@ -246,6 +260,18 @@ export default function Contenido() {
   const pasos = cont.pasos || DEF_PASOS
   const cta = cont.cta || DEF_CTA
   const mvv = cont.mvv || {}
+  const vis = cont.visibilidad || {}
+  const esVisible = (sec) => vis[sec] !== false
+  // Botón para mostrar u ocultar una sección en la página pública.
+  const barraVis = (sec) => (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cloud-line bg-cloud/50 px-3.5 py-2.5">
+      <span className="text-sm font-semibold text-ink-soft">👁️ Mostrar esta sección en la página pública</span>
+      <button onClick={() => toggleVisible(sec)} disabled={guardando}
+        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-extrabold transition ${esVisible(sec) ? 'bg-brand-500 text-white shadow-glow' : 'border border-cloud-line bg-white text-ink-soft'}`}>
+        {esVisible(sec) ? 'Visible · clic para ocultar' : 'Oculta · clic para mostrar'}
+      </button>
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-5">
@@ -370,6 +396,7 @@ export default function Contenido() {
           {/* MISIÓN, VISIÓN Y VALORES (página principal o empresa) */}
           {tab === 'mvv' && (
             <div className="flex flex-col gap-4">
+              {barraVis('mvv')}
               <p className="text-sm text-ink-soft">Aparecen en {esLanding ? 'la página principal' : 'la portada de esta empresa'}. Deja en blanco lo que no quieras mostrar.</p>
               <Campo label="Misión" area valor={mvv.mision} ph="¿Para qué existe la empresa? Ej. Prestar un servicio de transporte seguro y puntual…" onChange={(v) => set('mvv', 'mision', v)} />
               <Campo label="Visión" area valor={mvv.vision} ph="¿A dónde quiere llegar? Ej. Ser la empresa líder en transporte especial de la región…" onChange={(v) => set('mvv', 'vision', v)} />
@@ -381,6 +408,7 @@ export default function Contenido() {
           {/* CONTACTO (página principal o empresa) */}
           {tab === 'contacto' && (
             <div className="flex flex-col gap-4">
+              {barraVis('contacto')}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de {esLanding ? 'la página principal' : 'la portada de esta empresa'}.</p>
                 {!esLanding && <button className="btn-ghost text-sm" onClick={usarEjemploContacto}>✨ Usar ejemplo</button>}
@@ -412,6 +440,7 @@ export default function Contenido() {
           {/* GALERÍA */}
           {tab === 'galeria' && (
             <div className="flex flex-col gap-3">
+              {barraVis('galeria')}
               <p className="text-sm text-ink-soft">Fotos y videos que se mostrarán {esLanding ? 'en la página principal' : 'en la página de esta empresa'}.</p>
               <Medios empresaId={empresaId} seccion="galeria" />
             </div>
@@ -420,8 +449,19 @@ export default function Contenido() {
           {/* DOCUMENTOS */}
           {tab === 'documentos' && (
             <div className="flex flex-col gap-3">
+              {barraVis('documentos')}
               <p className="text-sm text-ink-soft">Archivos que los visitantes podrán descargar (folletos, formatos, tarifas, etc.).</p>
               <Medios empresaId={empresaId} seccion="documento" soloDocumentos />
+            </div>
+          )}
+
+          {/* CLIENTES / ALIADOS: logos de las empresas con las que trabajas */}
+          {tab === 'clientes' && (
+            <div className="flex flex-col gap-3">
+              {barraVis('clientes')}
+              <p className="text-sm text-ink-soft">Sube el logo de cada empresa o entidad con la que trabajas. Se verán en una franja de “Clientes y aliados” {esLanding ? 'en la página principal' : 'en la portada de esta empresa'}.</p>
+              <p className="text-xs text-ink-faint">💡 Recomendación: usa logos en PNG con fondo transparente para que se vean parejos.</p>
+              <Medios empresaId={empresaId} seccion="clientes" />
             </div>
           )}
         </div>

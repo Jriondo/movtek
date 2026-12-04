@@ -15,8 +15,10 @@ export default function EmpresaPublica() {
   const [desc, setDesc] = useState({})
   const [contacto, setContacto] = useState({})
   const [mvv, setMvv] = useState({})
+  const [vis, setVis] = useState({})
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
+  const [clientes, setClientes] = useState([])
 
   useEffect(() => {
     let vivo = true
@@ -26,9 +28,10 @@ export default function EmpresaPublica() {
       if (e?.color_primario) applyTheme({ primary: e.color_primario, accent: e.color_acento })
       if (e) entrarAEmpresa?.(e)   // deja fijada la empresa para que el login sea el suyo
       if (e?.id) {
-        getSiteContent(e.id).then((c) => { if (vivo) { setDesc(c?.descripcion || {}); setContacto(c?.contacto || {}); setMvv(c?.mvv || {}) } }).catch(() => {})
+        getSiteContent(e.id).then((c) => { if (vivo) { setDesc(c?.descripcion || {}); setContacto(c?.contacto || {}); setMvv(c?.mvv || {}); setVis(c?.visibilidad || {}) } }).catch(() => {})
         listSiteMedia({ empresaId: e.id, seccion: 'galeria' }).then((g) => vivo && setGaleria(g || [])).catch(() => {})
         listSiteMedia({ empresaId: e.id, seccion: 'documento' }).then((d) => vivo && setDocumentos(d || [])).catch(() => {})
+        listSiteMedia({ empresaId: e.id, seccion: 'clientes' }).then((x) => vivo && setClientes(x || [])).catch(() => {})
       }
     }).catch(() => vivo && setEmpresa(null))
     return () => { vivo = false }
@@ -49,19 +52,25 @@ export default function EmpresaPublica() {
   const titulo = (desc.titulo || '').trim() || nombre
   const texto = (desc.texto || '').trim() || 'Transporte especial de pasajeros. Ingresa con tu usuario para gestionar tu operación: FUEC, preoperacionales y flota.'
 
+  // ¿La empresa dejó visible esta sección? (por defecto sí, salvo que la oculte)
+  const ver = (sec) => vis[sec] !== false
+
   // Datos de contacto (solo se muestran los que la empresa haya cargado).
   const val = (s) => (s == null ? '' : String(s).trim())
   const cWa = val(contacto.whatsapp), cCorreo = val(contacto.correo), cTel = val(contacto.telefono)
   const cCiudad = val(contacto.ciudad), cHorario = val(contacto.horario)
   const waLink = cWa ? `https://wa.me/${cWa.replace(/\D/g, '')}` : ''
   const telLink = cTel ? `tel:${cTel.replace(/[^\d+]/g, '')}` : ''
-  const hayContacto = !!(cWa || cCorreo || cTel || cCiudad || cHorario)
+  const hayContacto = !!(cWa || cCorreo || cTel || cCiudad || cHorario) && ver('contacto')
   const marca = empresa.color_primario || '#16a34a'
 
   // Misión, visión y valores (solo se muestran si tienen contenido).
   const mMision = val(mvv.mision), mVision = val(mvv.vision)
   const mValores = val(mvv.valores).split('\n').map((s) => s.trim()).filter(Boolean)
-  const hayMvv = !!(mMision || mVision || mValores.length)
+  const hayMvv = !!(mMision || mVision || mValores.length) && ver('mvv')
+  const hayGaleria = galeria.length > 0 && ver('galeria')
+  const hayDocumentos = documentos.length > 0 && ver('documentos')
+  const hayClientes = clientes.length > 0 && ver('clientes')
 
   return (
     <div className="min-h-screen bg-white text-ink">
@@ -75,8 +84,9 @@ export default function EmpresaPublica() {
           </div>
           <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
             {hayMvv && <a href="#nosotros" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Nosotros</a>}
-            {galeria.length > 0 && <a href="#galeria" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Galería</a>}
-            {documentos.length > 0 && <a href="#documentos" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Documentación</a>}
+            {hayClientes && <a href="#clientes" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Clientes</a>}
+            {hayGaleria && <a href="#galeria" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Galería</a>}
+            {hayDocumentos && <a href="#documentos" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Documentación</a>}
             {hayContacto && <a href="#contacto" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Contáctanos</a>}
             <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
@@ -140,8 +150,26 @@ export default function EmpresaPublica() {
         </section>
       )}
 
+      {/* Clientes / Aliados */}
+      {hayClientes && (
+        <section id="clientes" className="border-y border-cloud-line bg-cloud/40">
+          <div className="mx-auto max-w-5xl px-4 py-12 sm:px-5 sm:py-16">
+            <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Clientes y aliados</h2>
+            <p className="mx-auto mt-3 max-w-xl text-center text-sm text-ink-soft">Empresas y entidades que confían en nosotros.</p>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-5 sm:gap-8">
+              {clientes.map((m) => (
+                <div key={m.id} title={m.titulo || ''}
+                  className="grid h-20 w-36 place-items-center rounded-xl border border-cloud-line bg-white p-3 shadow-sm transition hover:shadow-card">
+                  <img src={m.url} alt={m.titulo || 'Cliente'} loading="lazy" className="max-h-full max-w-full object-contain" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Galería */}
-      {galeria.length > 0 && (
+      {hayGaleria && (
         <section id="galeria" className="mx-auto max-w-5xl px-4 py-14 sm:px-5 sm:py-20">
           <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Galería</h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -158,7 +186,7 @@ export default function EmpresaPublica() {
       )}
 
       {/* Documentos */}
-      {documentos.length > 0 && (
+      {hayDocumentos && (
         <section id="documentos" className="border-y border-cloud-line bg-cloud/40">
           <div className="mx-auto max-w-3xl px-4 py-14 sm:px-5 sm:py-16">
             <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Documentación</h2>

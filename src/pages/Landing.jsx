@@ -67,8 +67,10 @@ export default function Landing() {
   const [pasos, setPasos] = useState(DEF_PASOS)
   const [cta, setCta] = useState(DEF_CTA)
   const [mvv, setMvv] = useState({})
+  const [vis, setVis] = useState({})
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
+  const [clientes, setClientes] = useState([])
 
   useEffect(() => {
     let vivo = true
@@ -88,17 +90,20 @@ export default function Landing() {
         if (c?.pasos?.items?.length) setPasos({ ...DEF_PASOS, ...c.pasos })
         if (c?.cta) setCta({ ...DEF_CTA, ...c.cta })
         if (c?.mvv) setMvv(c.mvv)
+        if (c?.visibilidad) setVis(c.visibilidad)
       } catch { /* si falla, quedan los valores por defecto */ }
     })()
     ;(async () => {
       try {
-        const [g, d] = await Promise.all([
+        const [g, d, cl] = await Promise.all([
           listSiteMedia({ empresaId: null, seccion: 'galeria' }),
           listSiteMedia({ empresaId: null, seccion: 'documento' }),
+          listSiteMedia({ empresaId: null, seccion: 'clientes' }),
         ])
         if (!vivo) return
         setGaleria(g || [])
         setDocumentos(d || [])
+        setClientes(cl || [])
       } catch { /* sin medios: no se muestran esas secciones */ }
     })()
     return () => { vivo = false }
@@ -110,10 +115,16 @@ export default function Landing() {
   const telLink = `tel:${pick(contacto.telefono, DEF_CONTACTO.telefono).replace(/[^\d+]/g, '')}`
   const correo = pick(contacto.correo, DEF_CONTACTO.correo)
 
+  // ¿Está visible esta sección? (por defecto sí, salvo que se oculte desde "Contenido del sitio")
+  const ver = (sec) => vis[sec] !== false
+
   // Misión, visión y valores (solo se muestran si hay contenido).
   const mMision = (mvv.mision || '').trim(), mVision = (mvv.vision || '').trim()
   const mValores = (mvv.valores || '').split('\n').map((s) => s.trim()).filter(Boolean)
-  const hayMvv = !!(mMision || mVision || mValores.length)
+  const hayMvv = !!(mMision || mVision || mValores.length) && ver('mvv')
+  const hayGaleria = galeria.length > 0 && ver('galeria')
+  const hayDocumentos = documentos.length > 0 && ver('documentos')
+  const hayClientes = clientes.length > 0 && ver('clientes')
 
   // Para la franja en movimiento necesitamos al menos unas pocas; la duplicamos para que corra sin cortes.
   const marquee = empresas.length ? [...empresas, ...empresas] : []
@@ -306,8 +317,28 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Clientes y aliados (logos, editable desde "Contenido del sitio") */}
+      {hayClientes && (
+        <section id="clientes" className="border-y border-cloud-line bg-cloud/40">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-5 sm:py-20">
+            <div className="mx-auto max-w-2xl text-center">
+              <span className="pill bg-brand-50 text-brand-600">Clientes y aliados</span>
+              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Empresas que confían en nosotros</h2>
+            </div>
+            <div className="mt-12 flex flex-wrap items-center justify-center gap-5 sm:gap-8">
+              {clientes.map((m) => (
+                <div key={m.id} title={m.titulo || ''}
+                  className="grid h-20 w-36 place-items-center rounded-xl border border-cloud-line bg-white p-3 shadow-sm transition hover:shadow-card">
+                  <img src={m.url} alt={m.titulo || 'Cliente'} loading="lazy" className="max-h-full max-w-full object-contain" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Galería de fotos y videos (editable desde "Contenido del sitio") */}
-      {galeria.length > 0 && (
+      {hayGaleria && (
         <section id="galeria" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="pill bg-brand-50 text-brand-600">Galería</span>
@@ -327,7 +358,7 @@ export default function Landing() {
       )}
 
       {/* Documentos descargables (editable desde "Contenido del sitio") */}
-      {documentos.length > 0 && (
+      {hayDocumentos && (
         <section id="documentos" className="border-y border-cloud-line bg-cloud/40">
           <div className="mx-auto max-w-4xl px-4 py-16 sm:px-5 sm:py-20">
             <div className="mx-auto max-w-2xl text-center">
