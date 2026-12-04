@@ -150,10 +150,16 @@ export default function EmpresaPublica() {
   const marca = empresa.color_primario || '#16a34a'
   const heroBadge = cCiudad ? `Transporte especial · ${cCiudad}` : 'Transporte especial de pasajeros'
 
-  // Misión, visión y valores (solo se muestran si tienen contenido).
-  const mMision = val(mvv.mision), mVision = val(mvv.vision)
-  const mValores = val(mvv.valores).split('\n').map((s) => s.trim()).filter(Boolean)
-  const hayMvv = !!(mMision || mVision || mValores.length) && ver('mvv')
+  // Misión, visión y valores: si la empresa aún no los ha escrito, se muestra un
+  // texto profesional por defecto (con el nombre de la empresa) para que la sección
+  // "Quiénes somos" NUNCA quede vacía. Lo que escriba en el módulo manda.
+  const DEF_MISION = `En ${nombre} prestamos servicio de transporte especial de pasajeros con seguridad, puntualidad y cumplimiento, cuidando cada viaje y a cada persona que transportamos.`
+  const DEF_VISION = 'Ser una empresa de transporte especial reconocida por su confiabilidad, su flota en regla y su atención cercana, creciendo de la mano de nuestros clientes y aliados.'
+  const DEF_VALORES = ['Seguridad', 'Puntualidad', 'Cumplimiento', 'Respeto', 'Responsabilidad']
+  const mMision = val(mvv.mision) || DEF_MISION
+  const mVision = val(mvv.vision) || DEF_VISION
+  const mValores = val(mvv.valores) ? val(mvv.valores).split('\n').map((s) => s.trim()).filter(Boolean) : DEF_VALORES
+  const hayMvv = ver('mvv')
   const hayGaleria = galeria.length > 0 && ver('galeria')
   const hayDocumentos = documentos.length > 0 && ver('documentos')
   const hayClientes = clientes.length > 0 && ver('clientes')
