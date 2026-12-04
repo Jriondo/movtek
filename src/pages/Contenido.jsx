@@ -24,6 +24,19 @@ const tipoDeArchivo = (file) => {
 }
 const MB = (n) => (n / (1024 * 1024)).toFixed(1)
 
+// Ejemplos predeterminados para la página de una empresa (se cargan con un botón).
+const ejemploDescripcion = (nombre) => ({
+  titulo: nombre || 'Transporte Especial',
+  texto: 'Somos una empresa de transporte especial de pasajeros comprometida con la seguridad y el cumplimiento. Prestamos servicio a empresas, colegios y grupos, con conductores certificados, vehículos al día y todos los documentos en regla (FUEC, preoperacionales y mantenimiento).',
+})
+const EJEMPLO_CONTACTO = {
+  whatsapp: '573001112233',
+  correo: 'contacto@tuempresa.co',
+  telefono: '+57 300 111 2233',
+  ciudad: 'Bogotá, Colombia',
+  horario: 'Lun a Vie 7:00 a. m. – 6:00 p. m.',
+}
+
 // Emojis sugeridos para los iconos de las funciones (transporte/logística).
 const EMOJIS = ['📄', '✅', '🚐', '🚌', '🚍', '🛣️', '🗺️', '📍', '👥', '🧑‍✈️', '📊', '📈', '📱', '💻', '🔧', '🛠️', '🧾', '📋', '🛡️', '⛽', '📅', '🔔', '💳', '📦', '🏢', '🔒', '⭐', '🧭']
 
@@ -157,6 +170,11 @@ export default function Contenido() {
 
   const empresaId = ambito === 'landing' ? null : ambito
   const esLanding = ambito === 'landing'
+  const empresaSel = empresas.find((e) => String(e.id) === String(ambito))
+
+  // Rellena los campos con un ejemplo predeterminado (reemplaza lo que haya).
+  const usarEjemploDescripcion = () => setCont((c) => ({ ...c, descripcion: ejemploDescripcion(empresaSel?.nombre) }))
+  const usarEjemploContacto = () => setCont((c) => ({ ...c, contacto: { ...EJEMPLO_CONTACTO } }))
 
   useEffect(() => {
     listEmpresas().then((e) => setEmpresas((e || []).filter((x) => !(x.es_maestra || x.id === 'movtek' || (x.nombre || '').toLowerCase() === 'movtek')))).catch(() => {})
@@ -332,7 +350,10 @@ export default function Contenido() {
           {/* CONTACTO (página principal o empresa) */}
           {tab === 'contacto' && (
             <div className="flex flex-col gap-4">
-              <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de {esLanding ? 'la página principal' : 'la portada de esta empresa'}.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de {esLanding ? 'la página principal' : 'la portada de esta empresa'}.</p>
+                {!esLanding && <button className="btn-ghost text-sm" onClick={usarEjemploContacto}>✨ Usar ejemplo</button>}
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Campo label="WhatsApp (solo números, con indicativo)" valor={contacto.whatsapp} ph="573001112233" onChange={(v) => set('contacto', 'whatsapp', v)} />
                 <Campo label="Teléfono fijo / celular" valor={contacto.telefono} ph="+57 300 111 2233" onChange={(v) => set('contacto', 'telefono', v)} />
@@ -347,7 +368,10 @@ export default function Contenido() {
           {/* DESCRIPCIÓN (solo empresa) */}
           {tab === 'descripcion' && !esLanding && (
             <div className="flex flex-col gap-4">
-              <p className="text-sm text-ink-soft">Texto de presentación de esta empresa.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-ink-soft">Texto de presentación de esta empresa.</p>
+                <button className="btn-ghost text-sm" onClick={usarEjemploDescripcion}>✨ Usar ejemplo</button>
+              </div>
               <Campo label="Título" valor={desc.titulo} ph="Nombre o eslogan de la empresa" onChange={(v) => set('descripcion', 'titulo', v)} />
               <Campo label="Descripción" area valor={desc.texto} ph="Cuenta quiénes son y qué servicios prestan." onChange={(v) => set('descripcion', 'texto', v)} />
               <div><button className="btn-primary" disabled={guardando} onClick={() => guardar('descripcion')}>{guardando ? 'Guardando…' : 'Guardar descripción'}</button></div>
