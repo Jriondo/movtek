@@ -160,14 +160,10 @@ export function DocsPendientes({ empresa, revisor, onCambio }) {
   useEffect(() => { cargar() }, [empresa?.id])
 
   async function aprobar(d) {
-    const def = TIPOS_DOC_VEHICULO.find((t) => t.tipo === d.tipo)
-    let vence = d.vence || null
-    if (def?.vence && !vence) {
-      const r = prompt(`Fecha de vencimiento de ${docTipoLabel(d.tipo)} (${d.placa}).\nFormato AAAA-MM-DD (deja vacío si no aplica):`)
-      if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.trim())) vence = r.trim()
-    }
+    // La fecha de vencimiento la indica quien sube el documento, así que
+    // aquí solo se aprueba directamente (sin volver a preguntarla).
     setBusyId(d.id)
-    await aprobarDocVehiculo({ ...d, vence }, revisor).catch(() => {})
+    await aprobarDocVehiculo({ ...d, vence: d.vence || null }, revisor).catch(() => {})
     setBusyId(''); cargar(); onCambio?.()
   }
   async function rechazar(d) {
@@ -189,7 +185,7 @@ export function DocsPendientes({ empresa, revisor, onCambio }) {
           <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-cloud-line p-3">
             <div className="min-w-0">
               <p className="text-sm font-bold text-ink">{d.placa} · {docTipoLabel(d.tipo)}</p>
-              <p className="text-xs text-ink-soft">{d.subido_por || '—'} · {fmt(d.created_at)}</p>
+              <p className="text-xs text-ink-soft">{d.subido_por || '—'} · {fmt(d.created_at)}{d.vence ? ` · vence ${fmt(d.vence)}` : ''}</p>
             </div>
             <a href={d.archivo_url} target="_blank" rel="noreferrer" className="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-600">{d.formato === 'img' ? '🖼️ Ver' : '📄 Ver'}</a>
             <div className="ml-auto flex gap-2">
