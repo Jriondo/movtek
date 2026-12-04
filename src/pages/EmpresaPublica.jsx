@@ -22,10 +22,10 @@ function TemaSwitch() {
   const cambiar = (v) => { setT(v); setTema(v) }
   const opc = [['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Auto']]
   return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-cloud-line bg-cloud/50 p-0.5 text-[11px]">
+    <div className="inline-flex items-center gap-1 rounded-full border border-cloud-line bg-cloud p-0.5 text-[11px]">
       {opc.map(([v, lbl]) => (
         <button key={v} onClick={() => cambiar(v)} title={`Ver en modo ${lbl}`} aria-label={`Ver en modo ${lbl}`}
-          className={`rounded-full px-2.5 py-1 font-semibold transition ${t === v ? 'bg-white text-ink shadow-sm' : 'text-ink-faint hover:text-ink-soft'}`}>
+          className={`rounded-full px-2.5 py-1 font-semibold transition ${t === v ? 'bg-brand-500 text-white shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
           {lbl}
         </button>
       ))}
@@ -34,41 +34,42 @@ function TemaSwitch() {
 }
 
 // Vistazo a la plataforma (solo CSS/SVG), para que el hero se sienta real y profesional.
+// Usa colores FIJOS (slate) para que se vea igual de bien en modo claro y oscuro.
 function Mockup({ dominio }) {
   return (
     <div className="relative mx-auto w-full max-w-md lg:mx-0">
-      <div className="animate-[flota_6s_ease-in-out_infinite] rounded-3xl border border-white/10 bg-white/95 p-4 shadow-2xl backdrop-blur">
-        <div className="flex items-center gap-2 border-b border-cloud-line pb-3">
+      <div className="animate-[flota_6s_ease-in-out_infinite] rounded-3xl border border-black/5 bg-white/95 p-4 shadow-2xl backdrop-blur">
+        <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
           <span className="h-2.5 w-2.5 rounded-full bg-coral-400" />
           <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
           <span className="h-2.5 w-2.5 rounded-full bg-mint-500" />
-          <span className="ml-2 truncate text-xs font-bold text-ink-soft">{dominio}</span>
+          <span className="ml-2 truncate text-xs font-bold text-slate-500">{dominio}</span>
         </div>
         <div className="mt-3 flex items-center justify-between">
           <div>
-            <p className="font-display text-sm font-extrabold text-ink">Preoperacional de hoy</p>
-            <p className="text-[11px] text-ink-faint">Vehículo PBA-471 · Conductor en ruta</p>
+            <p className="font-display text-sm font-extrabold text-slate-900">Preoperacional de hoy</p>
+            <p className="text-[11px] text-slate-400">Vehículo PBA-471 · Conductor en ruta</p>
           </div>
           <span className="rounded-full bg-mint-500/15 px-2.5 py-1 text-[11px] font-bold text-mint-600">Al día</span>
         </div>
         <div className="mt-3 space-y-2">
           {['Frenos y luces', 'Llantas y presión', 'Niveles y fugas', 'Documentos vigentes'].map((x) => (
-            <div key={x} className="flex items-center gap-2 rounded-xl bg-cloud px-3 py-2">
+            <div key={x} className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2">
               <span className="grid h-5 w-5 place-items-center rounded-full bg-mint-500 text-[11px] font-bold text-white">✓</span>
-              <span className="text-xs font-semibold text-ink">{x}</span>
+              <span className="text-xs font-semibold text-slate-800">{x}</span>
             </div>
           ))}
         </div>
         <div className="mt-3 h-9 rounded-xl bg-brand-500 shadow-glow" />
       </div>
 
-      <div className="absolute -bottom-6 -left-4 w-44 animate-[flota_6s_ease-in-out_infinite_0.8s] rounded-2xl border border-cloud-line bg-white p-3 shadow-2xl sm:-left-10">
+      <div className="absolute -bottom-6 -left-4 w-44 animate-[flota_6s_ease-in-out_infinite_0.8s] rounded-2xl border border-black/5 bg-white p-3 shadow-2xl sm:-left-10">
         <div className="flex items-center gap-2">
-          <svg viewBox="0 0 24 24" className="h-9 w-9 flex-none text-ink" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-9 w-9 flex-none text-slate-900" aria-hidden="true">
             <path fill="currentColor" d="M3 3h8v8H3V3m2 2v4h4V5H5m8-2h8v8h-8V3m2 2v4h4V5h-4M3 13h8v8H3v-8m2 2v4h4v-4H5m13-2h3v2h-3v-2m0 3h2v2h-2v-2m-3 0h2v2h-2v-2m3 3h3v3h-3v-3m-3 0h2v3h-2v-3Z" />
           </svg>
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-ink">FUEC verificado</p>
+            <p className="text-[11px] font-bold text-slate-900">FUEC verificado</p>
             <p className="text-[10px] font-semibold text-mint-600">✓ Válido por QR</p>
           </div>
         </div>

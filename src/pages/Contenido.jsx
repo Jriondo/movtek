@@ -240,9 +240,7 @@ export default function Contenido() {
     setVisBusy(sec); setMsg('')
     try {
       await saveSiteContent('visibilidad', nuevo, empresaId)
-      setMsg(visibleAhora
-        ? '🙈 Sección OCULTA. Abre la página pública y actualiza con Ctrl+Shift+R para verlo.'
-        : '👁️ Sección VISIBLE. Abre la página pública y actualiza con Ctrl+Shift+R para verlo.')
+      setMsg(visibleAhora ? '🙈 Sección oculta en la página pública.' : '👁️ Sección visible en la página pública.')
     } catch (e) {
       // Si falló el guardado, revertimos el cambio en pantalla.
       setCont((c) => ({ ...c, visibilidad: actual }))
