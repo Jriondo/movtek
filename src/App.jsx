@@ -72,14 +72,14 @@ function Cargando() {
 
 // Protege las rutas internas: si no hay sesión, manda al login.
 function Protected({ children }) {
-  const { user, loading, sinAcceso, empresaAjena, logout, esConductor, rolReal, empresaIdUsuario } = useAuth()
+  const { user, loading, sinAcceso, empresaAjena, logout, esConductor, esMantenimiento, rolReal, empresaIdUsuario } = useAuth()
   const { empresa } = useEmpresa() || {}
   // Tope de seguridad: aunque la empresa correcta tarde, renderizamos tras 2 s (no colgar).
   const [topeEmpresa, setTopeEmpresa] = useState(false)
   useEffect(() => { const t = setTimeout(() => setTopeEmpresa(true), 2000); return () => clearTimeout(t) }, [])
   if (loading) return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
-  // El conductor solo usa la app de preoperacional (no la plataforma administrativa).
-  if (user && esConductor && (empresa || SLUG_EMPRESA)) {
+  // El conductor y el de mantenimiento usan la app simple (no la plataforma administrativa).
+  if (user && (esConductor || esMantenimiento) && (empresa || SLUG_EMPRESA)) {
     return <Navigate to="/app" replace />
   }
   if (!user) {

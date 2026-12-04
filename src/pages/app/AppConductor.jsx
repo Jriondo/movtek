@@ -105,10 +105,14 @@ export default function AppConductor() {
       </Pantalla>
     )
   }
-  // Administrativos (superadmin, admin de empresa, operativo y mantenimiento) → plataforma completa,
+  // Administrativos (superadmin, admin de empresa, operativo) → plataforma completa,
   // con los MISMOS módulos que en la web (ya es responsive y está organizada).
-  if (esAdmin || rol === 'admin_empresa' || esOperativo || esMantenimiento) {
+  if (esAdmin || rol === 'admin_empresa' || esOperativo) {
     return <Navigate to="/" replace />
+  }
+  // Mantenimiento → app simple: SOLO Preoperacional y Ficha de mantenimientos (todas las empresas).
+  if (esMantenimiento) {
+    return <HomeMantenimiento empresa={empresa} user={user} onLogout={logout} />
   }
   // Propietario → app de FUEC. Conductor → app de preoperacional.
   if (esPropietario) {
@@ -994,13 +998,17 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
   )
 }
 
-// App del usuario de MANTENIMIENTO: ve pendientes de todos los vehículos, quién hizo la
-// preoperacional del día y puede registrar un mantenimiento. Mismo diseño oscuro.
+// App del usuario de MANTENIMIENTO (todas las empresas): SOLO dos cosas →
+//   1) Preoperacional: hacer la revisión de un vehículo y ver quién la hizo hoy.
+//   2) Ficha de mantenimientos: registrar mantenimientos, ver pendientes y los últimos.
+// Mismo diseño oscuro que la app del conductor.
 function HomeMantenimiento({ empresa, user, onLogout }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
   const primary = empresa?.color_primario || '#16a34a'
   const hoy = fechaLocalISO()
-  const [seccion, setSeccion] = useState('mant')   // mant | preop
+  const [pantalla, setPantalla] = useState('home')   // home | preop | preopCaptura | ficha
+  const [seccion, setSeccion] = useState('pend')      // (dentro de ficha) pend | ultimos
+  const [vehSel, setVehSel] = useState(null)
   const [vehiculos, setVehiculos] = useState([])
   const [planes, setPlanes] = useState([])
   const [registros, setRegistros] = useState([])
@@ -1010,6 +1018,9 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
   const [cargando, setCargando] = useState(true)
   const [modalReg, setModalReg] = useState(null)
   const [modal, setModal] = useState('')
+
+  // El usuario de mantenimiento firma la preoperacional como revisor (no necesita ficha de conductor).
+  const revisor = { id: null, nombres: nombreUsuario || 'Mantenimiento', apellidos: '', documento: '' }
 
   async function cargar() {
     setCargando(true)
@@ -1066,119 +1077,187 @@ function HomeMantenimiento({ empresa, user, onLogout }) {
 
   const nombreTipoPreop = (t) => t === TIPO.TALLER ? '🔧 En taller' : t === TIPO.DESCANSO ? '🛌 En descanso' : '📋 Preoperacional'
 
-  return (
-    <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
-      <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
-        style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, rgb(var(--brand-600)) 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px rgb(var(--brand-600))' }}>
-        {empresa?.logo_url
+  const Header = ({ atras }) => (
+    <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
+      style={{ background: `linear-gradient(135deg, ${primary} 0%, ${primary} 45%, rgb(var(--brand-600)) 100%)`, borderRadius: '0 0 24px 24px', boxShadow: '0 10px 30px -14px rgb(var(--brand-600))' }}>
+      {atras
+        ? <button onClick={() => setPantalla('home')} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">← Volver</button>
+        : empresa?.logo_url
           ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
           : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
-        <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
-        <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
-      </header>
+      <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
+      <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
+    </header>
+  )
 
-      <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
-        <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola,</p>
-        <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)', wordBreak: 'break-word' }}>{nombreUsuario || 'Mantenimiento'}</h1>
+  // --- Preoperacional: captura del vehículo elegido ---
+  if (pantalla === 'preopCaptura' && vehSel) {
+    return <PreoperacionalCaptura empresa={empresa} vehiculo={vehSel} conductor={revisor}
+      onCancel={() => setPantalla('preop')}
+      onDone={() => { setPantalla('preop'); cargar() }} />
+  }
 
-        <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: vehiculos[0]?.id || '' })}
-          className="mt-4 w-full rounded-2xl px-5 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
-          <span className="block font-display text-lg font-extrabold">🔧 Registrar mantenimiento</span>
-          <span className="block text-sm text-white/85">Anota un mantenimiento hecho a un vehículo</span>
-        </button>
+  // --- Preoperacional: elegir vehículo + estado del día ---
+  if (pantalla === 'preop') {
+    return (
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
+        <Header atras />
+        <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
+          <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>📋 Preoperacional</h1>
+          <p className="mt-1 text-sm" style={{ color: 'var(--app-text-soft)' }}>Elige el vehículo para hacer la revisión.</p>
 
-        {/* Pestañas */}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <button onClick={() => setSeccion('mant')} className="rounded-xl py-2.5 text-sm font-extrabold"
-            style={seccion === 'mant' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
-            🔧 Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
-          </button>
-          <button onClick={() => setSeccion('preop')} className="rounded-xl py-2.5 text-sm font-extrabold"
-            style={seccion === 'preop' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
-            📋 Preop. de hoy
-          </button>
-        </div>
-
-        {cargando ? (
-          <p className="mt-5 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
-        ) : seccion === 'mant' ? (
-          <div className="mt-4 flex flex-col gap-2">
-            {pendientes.length === 0 ? (
-              <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ No hay mantenimientos pendientes. Todo al día.</p>
-            ) : pendientes.map(({ plan, veh, est, km }) => (
-              <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{veh?.placa || plan.placa || '—'}</span>
-                  <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {veh?.numero_interno || '—'}</span>
-                  <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: EST[est].bg, color: EST[est].color }}>{EST[est].label}</span>
-                </div>
-                <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>{plan.tipo}</p>
-                <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>
-                  Próximo: {plan.proxima_fecha ? <b style={{ color: 'var(--app-text)' }}>{plan.proxima_fecha}</b> : '—'}
-                  {plan.proximo_km ? <> · <b style={{ color: 'var(--app-text)' }}>{Number(plan.proximo_km).toLocaleString()} km</b></> : ''}
-                  {km !== '' ? <> · actual {Number(km).toLocaleString()} km</> : ''}
-                </p>
-                <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: plan.vehiculo_id, plan_id: plan.id, tipo: plan.tipo, km })}
-                  className="mt-2 w-full rounded-lg px-3 py-2 text-xs font-extrabold" style={{ background: primary, color: '#042012' }}>✓ Registrar este mantenimiento</button>
+          {cargando ? (
+            <p className="mt-5 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
+          ) : (
+            <>
+              <div className="mt-4 flex flex-col gap-2">
+                {vehiculos.length === 0 ? (
+                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay vehículos registrados.</p>
+                ) : vehiculos.map((v) => {
+                  const hecha = vehConPreop.has(String(v.id))
+                  return (
+                    <button key={v.id} onClick={() => { setVehSel(v); setPantalla('preopCaptura') }}
+                      className="flex items-center gap-3 rounded-xl border px-4 py-3 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                      <span className="min-w-0">
+                        <span className="block font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{v.placa}</span>
+                        <span className="block text-xs" style={{ color: 'var(--app-text-soft)' }}>{v.marca} {v.modelo} · Móvil {v.numero_interno || '—'}</span>
+                      </span>
+                      <span className="ml-auto rounded-full px-2.5 py-1 text-[11px] font-bold" style={hecha ? { background: 'var(--app-surface-2)', color: '#9ff0c2' } : { background: '#33280d', color: '#ffd98a' }}>
+                        {hecha ? '✅ Hecha hoy' : '⏳ Pendiente'}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="mt-4 flex flex-col gap-3">
-            <div>
-              <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#9ff0c2' }}>✅ Ya hicieron la del día ({preopsHoy.length})</p>
-              {preopsHoy.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Nadie ha registrado el día todavía.</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {preopsHoy.map((r) => (
-                    <div key={r.id} className="flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'} · {r.conductor_nombre || '—'}</p>
-                        <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{nombreTipoPreop(r.tipo)} · {r.hora || ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
-                      </div>
-                      {(!r.tipo || r.tipo === TIPO.PREOP) && r.estado_general === 'novedad' && (
-                        <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#3a1510', color: '#ffb4a2' }}>⚠️ Novedad</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div>
-              <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#ffd98a' }}>⏳ Falta la del día ({sinPreop.length})</p>
-              {sinPreop.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>Todos los vehículos registraron el día. 👏</p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {sinPreop.map((v) => (
-                    <span key={v.id} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)', border: '1px solid var(--app-line)' }}>{v.placa}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* Últimos mantenimientos registrados */}
-        {seccion === 'mant' && !cargando && registros.length > 0 && (
-          <div className="mt-6">
-            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--app-text-soft)' }}>Últimos registrados</p>
-            <div className="flex flex-col gap-2">
-              {registros.slice(0, 10).map((r) => (
+              {/* Quién hizo la del día */}
+              {preopsHoy.length > 0 && (
+                <div className="mt-6">
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#9ff0c2' }}>✅ Ya hicieron la del día ({preopsHoy.length})</p>
+                  <div className="flex flex-col gap-2">
+                    {preopsHoy.map((r) => (
+                      <div key={r.id} className="flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'} · {r.conductor_nombre || '—'}</p>
+                          <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{nombreTipoPreop(r.tipo)} · {r.hora || ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
+                        </div>
+                        {(!r.tipo || r.tipo === TIPO.PREOP) && r.estado_general === 'novedad' && (
+                          <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#3a1510', color: '#ffb4a2' }}>⚠️ Novedad</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
+      </div>
+    )
+  }
+
+  // --- Ficha de mantenimientos: registrar + pendientes + últimos ---
+  if (pantalla === 'ficha') {
+    return (
+      <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
+        <Header atras />
+        <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
+          <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>🔧 Ficha de mantenimientos</h1>
+
+          <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: vehiculos[0]?.id || '' })}
+            className="mt-4 w-full rounded-2xl px-5 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
+            <span className="block font-display text-lg font-extrabold">➕ Registrar mantenimiento</span>
+            <span className="block text-sm text-white/85">Anota un mantenimiento hecho a un vehículo</span>
+          </button>
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button onClick={() => setSeccion('pend')} className="rounded-xl py-2.5 text-sm font-extrabold"
+              style={seccion === 'pend' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+              🔧 Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
+            </button>
+            <button onClick={() => setSeccion('ultimos')} className="rounded-xl py-2.5 text-sm font-extrabold"
+              style={seccion === 'ultimos' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+              🗂️ Últimos
+            </button>
+          </div>
+
+          {cargando ? (
+            <p className="mt-5 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
+          ) : seccion === 'pend' ? (
+            <div className="mt-4 flex flex-col gap-2">
+              {pendientes.length === 0 ? (
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ No hay mantenimientos pendientes. Todo al día.</p>
+              ) : pendientes.map(({ plan, veh, est, km }) => (
+                <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{veh?.placa || plan.placa || '—'}</span>
+                    <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {veh?.numero_interno || '—'}</span>
+                    <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: EST[est].bg, color: EST[est].color }}>{EST[est].label}</span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>{plan.tipo}</p>
+                  <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>
+                    Próximo: {plan.proxima_fecha ? <b style={{ color: 'var(--app-text)' }}>{plan.proxima_fecha}</b> : '—'}
+                    {plan.proximo_km ? <> · <b style={{ color: 'var(--app-text)' }}>{Number(plan.proximo_km).toLocaleString()} km</b></> : ''}
+                    {km !== '' ? <> · actual {Number(km).toLocaleString()} km</> : ''}
+                  </p>
+                  <button onClick={() => setModalReg({ fecha: hoy, vehiculo_id: plan.vehiculo_id, plan_id: plan.id, tipo: plan.tipo, km })}
+                    className="mt-2 w-full rounded-lg px-3 py-2 text-xs font-extrabold" style={{ background: primary, color: '#042012' }}>✓ Registrar este mantenimiento</button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 flex flex-col gap-2">
+              {registros.length === 0 ? (
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Aún no hay mantenimientos registrados.</p>
+              ) : registros.slice(0, 15).map((r) => (
                 <div key={r.id} className="rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                   <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'} · {r.tipo || '—'}</p>
                   <p className="truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.fecha}{r.km ? ` · ${Number(r.km).toLocaleString()} km` : ''}{r.taller ? ` · ${r.taller}` : ''}{r.descripcion ? ` · ${r.descripcion}` : ''}</p>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
+        {modalReg && <ModalMantApp base={modalReg} vehiculos={vehiculos} tipos={tipos} onClose={() => setModalReg(null)} onSave={guardarRegistro} />}
+        {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
+      </div>
+    )
+  }
+
+  // --- HOME: solo dos opciones ---
+  const nVenc = pendientes.filter((p) => p.est === 'vencido').length
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
+      <Header />
+      <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
+        <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola,</p>
+        <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)', wordBreak: 'break-word' }}>{nombreUsuario || 'Mantenimiento'}</h1>
+
+        <div className="mt-5 flex flex-col gap-3">
+          <button onClick={() => setPantalla('preop')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+            style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+            <span className="text-3xl">📋</span>
+            <span>
+              <span className="block font-display text-lg font-extrabold">Preoperacional</span>
+              <span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Revisar un vehículo y ver las del día</span>
+            </span>
+            {sinPreop.length > 0 && !cargando && <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white" style={{ background: '#d97706' }}>{sinPreop.length}</span>}
+          </button>
+
+          <button onClick={() => setPantalla('ficha')} className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left text-white shadow-glow" style={{ background: primary }}>
+            <span className="text-3xl">🔧</span>
+            <span>
+              <span className="block font-display text-lg font-extrabold">Ficha de mantenimientos</span>
+              <span className="block text-sm text-white/85">Registrar y ver pendientes</span>
+            </span>
+            {nVenc > 0 && !cargando && <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nVenc}</span>}
+          </button>
+        </div>
 
         <div className="mt-6"><SelectorTema /></div>
       </div>
 
-      {modalReg && <ModalMantApp base={modalReg} vehiculos={vehiculos} tipos={tipos} onClose={() => setModalReg(null)} onSave={guardarRegistro} />}
       {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
     </div>
   )
