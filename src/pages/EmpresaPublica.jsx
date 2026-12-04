@@ -234,15 +234,6 @@ export default function EmpresaPublica() {
         </section>
       )}
 
-      {/* Llamado a ingresar */}
-      <section className="mx-auto max-w-5xl px-4 py-14 text-center sm:px-5 sm:py-20">
-        <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">¿Ya tienes tu usuario?</h2>
-        <p className="mx-auto mt-2 max-w-xl text-ink-soft">Ingresa para gestionar tu operación.</p>
-        <div className="mt-6 flex justify-center">
-          <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-7 py-3.5 text-base">Ingresar</a>
-        </div>
-      </section>
-
       {/* Pie */}
       <footer className="border-t border-cloud-line bg-white">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-2 px-4 py-8 sm:px-5">
