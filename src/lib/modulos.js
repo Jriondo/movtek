@@ -19,6 +19,7 @@ export const MODULOS_CONFIGURABLES = [
 export const ROLES_PERMISO = [
   { value: 'admin_empresa', label: 'Administrador de empresa' },
   { value: 'operativo', label: 'Operativo' },
+  { value: 'contabilidad', label: 'Contabilidad' },
   { value: 'propietario', label: 'Propietario' },
   { value: 'mantenimiento', label: 'Mantenimiento' },
 ]
@@ -30,6 +31,7 @@ export const esConfigurable = (to) => CONF_SET.has(to)
 const DEFAULTS = {
   admin_empresa: ['/clientes', '/conductores', '/propietarios', '/transportadoras', '/vehiculos', '/destinos', '/fuec', '/preoperacionales', '/rodamiento', '/mantenimiento', '/cobros', '/reportes'],
   operativo: ['/clientes', '/conductores', '/propietarios', '/transportadoras', '/vehiculos', '/destinos', '/fuec', '/preoperacionales', '/rodamiento', '/mantenimiento', '/reportes'],
+  contabilidad: ['/cobros'],
   propietario: ['/conductores', '/vehiculos', '/fuec', '/preoperacionales', '/rodamiento', '/cobros'],
   mantenimiento: ['/vehiculos', '/preoperacionales', '/mantenimiento'],
 }

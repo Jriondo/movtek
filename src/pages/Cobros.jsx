@@ -15,8 +15,12 @@ const METODOS = ['Efectivo', 'Transferencia', 'Nequi', 'Daviplata', 'Otro']
 
 export default function Cobros() {
   const { empresa, recargarEmpresas } = useEmpresa() || {}
-  const { esAdmin, rol, esPropietario, propietarioId } = useAuth()
+  const { esAdmin, rol, esPropietario, esContabilidad, propietarioId } = useAuth()
+  // Gestionar = editar/eliminar/generar/bloqueo: SOLO superadmin y administrador.
   const puedeGestionar = esAdmin || rol === 'admin_empresa'
+  // Registrar (subir) un pago: superadmin, administrador y contabilidad.
+  // Contabilidad solo puede subir pagos; no edita ni elimina.
+  const puedeRegistrarPago = puedeGestionar || esContabilidad
   const [modoBloqueo, setModoBloqueo] = useState(empresa?.fuec_bloqueo_modo || 'off')
   useEffect(() => { setModoBloqueo(empresa?.fuec_bloqueo_modo || 'off') }, [empresa?.fuec_bloqueo_modo])
 
@@ -96,14 +100,6 @@ export default function Cobros() {
     else setMsg('⚠️ No se pudieron generar los cobros.')
   }
 
-  async function marcarPagado(c) {
-    await saveCobro({ ...c, estado: 'pagado', fecha_pago: c.fecha_pago || fechaLocalISO() }).catch(() => {})
-    cargar()
-  }
-  async function marcarPendiente(c) {
-    await saveCobro({ ...c, estado: 'pendiente', fecha_pago: null }).catch(() => {})
-    cargar()
-  }
   async function borrar(c) {
     if (!confirm(`¿Eliminar el cobro de ${c.placa} (${periodoLabel(c.periodo)})?`)) return
     await deleteCobro(c.id); cargar()
@@ -135,10 +131,14 @@ export default function Cobros() {
     setModal(null); cargar()
   }
 
+  // Badge de estado: todos con el MISMO formato (punto + texto), para que se vean parejos.
+  const Punto = ({ color }) => <span className="h-2 w-2 flex-none rounded-full" style={{ background: color }} />
   const estadoBadge = (c) => {
-    if ((c.estado || 'pendiente') === 'pagado') return <span className="rounded-full bg-mint-500/15 px-2.5 py-1 text-xs font-bold text-mint-600">🟢 Pagado</span>
-    if (cobroVencido(c)) return <span className="rounded-full bg-coral-400/15 px-2.5 py-1 text-xs font-bold text-coral-500">🔴 Vencido</span>
-    return <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">🟠 Pendiente</span>
+    if ((c.estado || 'pendiente') === 'pagado')
+      return <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-500/15 px-2.5 py-1 text-xs font-bold text-mint-600"><Punto color="#16a34a" />Pagado</span>
+    if (cobroVencido(c))
+      return <span className="inline-flex items-center gap-1.5 rounded-full bg-coral-400/15 px-2.5 py-1 text-xs font-bold text-coral-500"><Punto color="#ef4444" />Vencido</span>
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700"><Punto color="#f59e0b" />Pendiente</span>
   }
 
   return (
@@ -243,14 +243,14 @@ export default function Cobros() {
               <th className="px-3 py-2.5">Monto</th>
               <th className="px-3 py-2.5">Estado</th>
               <th className="px-3 py-2.5">Pago</th>
-              {puedeGestionar && <th className="px-3 py-2.5"></th>}
+              {puedeRegistrarPago && <th className="px-3 py-2.5"></th>}
             </tr>
           </thead>
           <tbody>
             {cargando ? (
-              <tr><td colSpan={puedeGestionar ? 8 : 7} className="px-3 py-8 text-center text-ink-faint">Cargando…</td></tr>
+              <tr><td colSpan={puedeRegistrarPago ? 8 : 7} className="px-3 py-8 text-center text-ink-faint">Cargando…</td></tr>
             ) : filtrados.length === 0 ? (
-              <tr><td colSpan={puedeGestionar ? 8 : 7} className="px-3 py-8 text-center text-ink-faint">{qPlaca ? `Ningún cobro coincide con “${qPlaca}”.` : `No hay cobros en ${vista === 'anio' ? `el año ${anio}` : periodoLabel(periodo)}.`}</td></tr>
+              <tr><td colSpan={puedeRegistrarPago ? 8 : 7} className="px-3 py-8 text-center text-ink-faint">{qPlaca ? `Ningún cobro coincide con “${qPlaca}”.` : `No hay cobros en ${vista === 'anio' ? `el año ${anio}` : periodoLabel(periodo)}.`}</td></tr>
             ) : filtrados.map((c) => (
               <tr key={c.id} className="border-t border-cloud-line">
                 <td className="px-3 py-2.5 font-semibold">{c.placa || '—'}</td>
@@ -262,13 +262,13 @@ export default function Cobros() {
                 <td className="whitespace-nowrap px-3 py-2.5 text-ink-soft">{c.estado === 'pagado'
                   ? <span className="inline-flex items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, c, nombreProp(c.propietario_id))} title="Descargar comprobante" className="font-bold text-brand-600 hover:underline">🧾</button></span>
                   : '—'}</td>
-                {puedeGestionar && (
+                {puedeRegistrarPago && (
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                    {(c.estado || 'pendiente') === 'pagado'
-                      ? <button onClick={() => marcarPendiente(c)} className="mr-2 text-xs font-bold text-amber-600">Marcar pendiente</button>
-                      : <button onClick={() => setModal(c)} className="mr-2 text-xs font-bold text-mint-600">✓ Registrar pago</button>}
-                    <button onClick={() => setModal(c)} className="mr-2 text-xs font-bold text-brand-600">Editar</button>
-                    <button onClick={() => borrar(c)} className="text-xs font-bold text-coral-500">✕</button>
+                    {(c.estado || 'pendiente') !== 'pagado' && (
+                      <button onClick={() => setModal({ ...c, _soloPago: !puedeGestionar })} className="mr-2 text-xs font-bold text-mint-600">✓ Registrar pago</button>
+                    )}
+                    {puedeGestionar && <button onClick={() => setModal(c)} className="mr-2 text-xs font-bold text-brand-600">Editar</button>}
+                    {puedeGestionar && <button onClick={() => borrar(c)} className="text-xs font-bold text-coral-500">✕</button>}
                   </td>
                 )}
               </tr>
@@ -277,19 +277,19 @@ export default function Cobros() {
         </table>
       </div>
 
-      {modal && puedeGestionar && (
-        <ModalCobro base={modal} vehiculos={vehiculos} propietarios={propietarios} nombreProp={nombreProp} onClose={() => setModal(null)} onSave={guardar} />
+      {modal && puedeRegistrarPago && (
+        <ModalCobro base={modal} soloPago={!!modal._soloPago} vehiculos={vehiculos} propietarios={propietarios} nombreProp={nombreProp} onClose={() => setModal(null)} onSave={guardar} />
       )}
     </div>
   )
 }
 
-function ModalCobro({ base, vehiculos, propietarios, nombreProp, onClose, onSave }) {
+function ModalCobro({ base, soloPago = false, vehiculos, propietarios, nombreProp, onClose, onSave }) {
   const [f, setF] = useState({
     id: base.id, vehiculo_id: base.vehiculo_id || '', placa: base.placa || '',
     propietario_id: base.propietario_id || '', tenedor_id: base.tenedor_id || '',
     periodo: base.periodo || periodoActual(), concepto: base.concepto || 'Mensualidad',
-    monto: base.monto || '', estado: base.estado || 'pendiente',
+    monto: base.monto || '', estado: soloPago ? 'pagado' : (base.estado || 'pendiente'),
     fecha_pago: base.fecha_pago || fechaLocalISO(), metodo: base.metodo || 'Efectivo', nota: base.nota || '',
   })
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
@@ -297,30 +297,42 @@ function ModalCobro({ base, vehiculos, propietarios, nombreProp, onClose, onSave
     const v = vehiculos.find((x) => String(x.id) === String(id))
     setF((o) => ({ ...o, vehiculo_id: id, placa: v?.placa || '', propietario_id: v?.propietario_id || '', tenedor_id: v?.tenedor_id || '', monto: o.monto || v?.valor_cobro || '' }))
   }
-  const puede = f.vehiculo_id && f.periodo && (Number(f.monto) >= 0)
+  const mostrarPago = soloPago || f.estado === 'pagado'
+  const puede = soloPago ? !!f.fecha_pago : (f.vehiculo_id && f.periodo && (Number(f.monto) >= 0))
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
       <div className="card max-h-[88vh] w-full max-w-sm overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-extrabold text-ink">{base.id ? 'Editar cobro' : 'Nuevo cobro'}</h2>
+        <h2 className="font-display text-lg font-extrabold text-ink">{soloPago ? 'Registrar pago' : base.id ? 'Editar cobro' : 'Nuevo cobro'}</h2>
         <div className="mt-3 flex flex-col gap-3">
-          <div><label className="label">Vehículo</label>
-            <select className="input mt-1" value={f.vehiculo_id} onChange={(e) => elegirVehiculo(e.target.value)}>
-              <option value="">Elige…</option>
-              {vehiculos.map((v) => <option key={v.id} value={v.id}>{v.placa} · {nombreProp(v.propietario_id)}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Mes</label><input type="month" className="input mt-1" value={f.periodo} onChange={(e) => set('periodo', e.target.value)} /></div>
-            <div><label className="label">Monto</label><input inputMode="numeric" className="input mt-1" value={f.monto} onChange={(e) => set('monto', e.target.value.replace(/[^\d]/g, ''))} /></div>
-          </div>
-          <div><label className="label">Concepto</label><input className="input mt-1" value={f.concepto} onChange={(e) => set('concepto', e.target.value)} /></div>
-          <div><label className="label">Estado</label>
-            <select className="input mt-1" value={f.estado} onChange={(e) => set('estado', e.target.value)}>
-              <option value="pendiente">Pendiente</option>
-              <option value="pagado">Pagado</option>
-            </select>
-          </div>
-          {f.estado === 'pagado' && (
+          {soloPago ? (
+            // Contabilidad: solo sube el pago. Los datos del cobro no se editan.
+            <div className="rounded-xl border border-cloud-line bg-cloud/50 p-3 text-sm">
+              <p className="font-bold text-ink">{f.placa || '—'} · {nombreProp(f.propietario_id)}</p>
+              <p className="text-ink-soft">{periodoLabel(f.periodo)} · {f.concepto || 'Mensualidad'} · <b className="text-ink">{money(f.monto)}</b></p>
+              <p className="mt-1 text-xs text-ink-faint">Si algún dato está mal, pídele el cambio al administrador.</p>
+            </div>
+          ) : (
+            <>
+              <div><label className="label">Vehículo</label>
+                <select className="input mt-1" value={f.vehiculo_id} onChange={(e) => elegirVehiculo(e.target.value)}>
+                  <option value="">Elige…</option>
+                  {vehiculos.map((v) => <option key={v.id} value={v.id}>{v.placa} · {nombreProp(v.propietario_id)}</option>)}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="label">Mes</label><input type="month" className="input mt-1" value={f.periodo} onChange={(e) => set('periodo', e.target.value)} /></div>
+                <div><label className="label">Monto</label><input inputMode="numeric" className="input mt-1" value={f.monto} onChange={(e) => set('monto', e.target.value.replace(/[^\d]/g, ''))} /></div>
+              </div>
+              <div><label className="label">Concepto</label><input className="input mt-1" value={f.concepto} onChange={(e) => set('concepto', e.target.value)} /></div>
+              <div><label className="label">Estado</label>
+                <select className="input mt-1" value={f.estado} onChange={(e) => set('estado', e.target.value)}>
+                  <option value="pendiente">Pendiente</option>
+                  <option value="pagado">Pagado</option>
+                </select>
+              </div>
+            </>
+          )}
+          {mostrarPago && (
             <div className="grid grid-cols-2 gap-3">
               <div><label className="label">Fecha de pago</label><input type="date" className="input mt-1" value={f.fecha_pago} onChange={(e) => set('fecha_pago', e.target.value)} /></div>
               <div><label className="label">Método</label>
@@ -332,7 +344,7 @@ function ModalCobro({ base, vehiculos, propietarios, nombreProp, onClose, onSave
         </div>
         <div className="mt-4 flex gap-2">
           <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
-          <button onClick={() => puede && onSave({ ...f, fecha_pago: f.estado === 'pagado' ? f.fecha_pago : null })} disabled={!puede} className="btn-primary">Guardar</button>
+          <button onClick={() => puede && onSave({ ...f, estado: soloPago ? 'pagado' : f.estado, fecha_pago: mostrarPago ? f.fecha_pago : null })} disabled={!puede} className="btn-primary">{soloPago ? 'Registrar pago' : 'Guardar'}</button>
         </div>
       </div>
     </div>

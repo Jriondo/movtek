@@ -11,21 +11,34 @@ function hexRgb(hex, def = [22, 163, 74]) {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
 }
 
-// Carga una imagen (URL pública o dataURL) y devuelve { dataUrl, formato, ratio } o null.
+// Carga una imagen (URL pública o dataURL) y la devuelve SIEMPRE como PNG nítido
+// { dataUrl, formato:'PNG', ratio }. Redibujarla en un canvas normaliza el formato
+// (incluye WEBP, que jsPDF no dibuja bien) y mejora la nitidez del logo.
 async function cargarImagen(url) {
   if (!url) return null
   try {
-    let dataUrl = url
+    let src = url
     if (!/^data:/.test(url)) {
       const resp = await fetch(url, { mode: 'cors' })
       const blob = await resp.blob()
-      dataUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob) })
+      src = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob) })
     }
-    const head = dataUrl.slice(0, 40).toLowerCase()
-    const formato = head.includes('png') ? 'PNG' : (head.includes('jpeg') || head.includes('jpg')) ? 'JPEG' : head.includes('webp') ? 'WEBP' : ''
-    if (!formato) return null
-    const ratio = await new Promise((res) => { const im = new Image(); im.onload = () => res((im.naturalWidth / im.naturalHeight) || 1); im.onerror = () => res(1); im.src = dataUrl })
-    return { dataUrl, formato, ratio }
+    const img = await new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = rej; im.src = src })
+    const ratio = (img.naturalWidth / img.naturalHeight) || 1
+    try {
+      const maxPx = 640
+      let w = img.naturalWidth || 256, h = img.naturalHeight || 256
+      const sc = Math.min(1, maxPx / Math.max(w, h))
+      w = Math.max(1, Math.round(w * sc)); h = Math.max(1, Math.round(h * sc))
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h
+      const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, w, h)
+      return { dataUrl: cv.toDataURL('image/png'), formato: 'PNG', ratio }
+    } catch {
+      // Si el canvas queda "manchado" por CORS, usamos la imagen tal cual (según su formato).
+      const head = src.slice(0, 40).toLowerCase()
+      const formato = head.includes('png') ? 'PNG' : (head.includes('jpeg') || head.includes('jpg')) ? 'JPEG' : head.includes('webp') ? 'WEBP' : 'PNG'
+      return { dataUrl: src, formato, ratio }
+    }
   } catch { return null }
 }
 
@@ -50,13 +63,14 @@ export async function descargarComprobanteCobro(empresa, c, propNombre = '') {
 
   let hx = M
   if (logo) {
-    // Logo dentro de un círculo blanco, a la izquierda.
-    const d = 24, cx = M + d / 2, cy = headH / 2
-    doc.setFillColor(255, 255, 255); doc.circle(cx, cy, d / 2 + 1.5, 'F')
-    let iw = d, ih = d
-    if (logo.ratio >= 1) ih = d / logo.ratio; else iw = d * logo.ratio
-    try { doc.addImage(logo.dataUrl, logo.formato, cx - iw / 2, cy - ih / 2, iw, ih) } catch {}
-    hx = M + d + 6
+    // Logo dentro de una tarjeta blanca redondeada (sirve para logos cuadrados o anchos).
+    const box = 27, bx = M, by = (headH - box) / 2
+    doc.setFillColor(255, 255, 255); doc.roundedRect(bx, by, box, box, 4.5, 4.5, 'F')
+    const pad = 3.5, maxW = box - pad * 2, maxH = box - pad * 2
+    let iw = maxW, ih = maxW / logo.ratio
+    if (ih > maxH) { ih = maxH; iw = maxH * logo.ratio }
+    try { doc.addImage(logo.dataUrl, logo.formato, bx + (box - iw) / 2, by + (box - ih) / 2, iw, ih) } catch {}
+    hx = M + box + 7
   }
 
   // Nombre y datos de la empresa (texto blanco).

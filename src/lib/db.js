@@ -1201,7 +1201,7 @@ export async function getUsuario(id) {
 function mejorUsuario(rows) {
   // Peso DISTINTO por rol (antes propietario y conductor empataban → el usuario "cambiaba"
   // de rol al azar). Desempate estable por id para que SIEMPRE gane la misma ficha.
-  const rango = { admin: 6, admin_empresa: 5, operativo: 4, mantenimiento: 3, propietario: 2, conductor: 1 }
+  const rango = { admin: 7, admin_empresa: 6, operativo: 5, contabilidad: 4, mantenimiento: 3, propietario: 2, conductor: 1 }
   const peso = (u) => (rango[u.rol] || 1) + (u.estado !== 'inactivo' ? 0.5 : 0)
   return [...rows].sort((a, b) => (peso(b) - peso(a)) || String(a.id).localeCompare(String(b.id)))[0] || null
 }
@@ -1294,6 +1294,7 @@ export const ROLES = [
   { value: 'admin', label: 'Superadministrador' },
   { value: 'admin_empresa', label: 'Administrador' },
   { value: 'operativo', label: 'Operativo' },
+  { value: 'contabilidad', label: 'Contabilidad' },
   { value: 'propietario', label: 'Propietario' },
   { value: 'mantenimiento', label: 'Mantenimiento' },
   { value: 'conductor', label: 'Conductor (app preoperacional)' },

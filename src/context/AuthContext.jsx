@@ -258,11 +258,12 @@ export function AuthProvider({ children }) {
   const esPropietario = rol === 'propietario'
   const esConductor = rol === 'conductor'
   const esMantenimiento = rol === 'mantenimiento'
+  const esContabilidad = rol === 'contabilidad'
 
   return (
     <AuthContext.Provider value={{
       user, loading, login, logout, registrar, registrarConductor, recuperarPassword, actualizarPassword, crearAccesoUsuario, demo: !isSupabaseConfigured,
-      rol, rolReal, esAdmin, esOperativo, esPropietario, esConductor, esMantenimiento, propietarioId, conductorId, empresaIdUsuario, empresasUsuario, sinAcceso, empresaAjena,
+      rol, rolReal, esAdmin, esOperativo, esPropietario, esConductor, esMantenimiento, esContabilidad, propietarioId, conductorId, empresaIdUsuario, empresasUsuario, sinAcceso, empresaAjena,
       nombreUsuario, usernameUsuario,
       verComo, setVerComo,
     }}>
