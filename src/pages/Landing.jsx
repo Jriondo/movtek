@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { listEmpresasPublicas, getSiteContent, listSiteMedia } from '../lib/db'
 import { linkEmpresa } from '../lib/baseUrl'
 import { DEF_HERO, DEF_CONTACTO, DEF_FUNCIONES, DEF_PASOS, DEF_CTA, pick } from '../lib/contenidoDefaults'
+import { setSEO } from '../lib/seo'
 import movtekLogo from '../assets/movtek-logo.webp'
 
 // Página pública de Movtek (movtek.co, sin subdominio y sin sesión).
@@ -71,6 +72,15 @@ export default function Landing() {
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
   const [clientes, setClientes] = useState([])
+
+  // SEO de la página principal de Movtek.
+  useEffect(() => {
+    setSEO({
+      title: 'Movtek · Software para transporte especial de pasajeros',
+      description: 'Plataforma para empresas de transporte especial en Colombia: FUEC en línea, preoperacionales, plan de rodamiento, mantenimiento y gestión de flota.',
+      url: typeof window !== 'undefined' ? window.location.origin + '/' : undefined,
+    })
+  }, [])
 
   useEffect(() => {
     let vivo = true

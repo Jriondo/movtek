@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getEmpresaPorSlug, getSiteContent, listSiteMedia } from '../lib/db'
 import { SLUG_EMPRESA } from '../lib/baseUrl'
 import { applyTheme } from '../lib/theme'
+import { setSEO } from '../lib/seo'
 import { useEmpresa } from '../context/EmpresaContext'
 import movtekLogo from '../assets/movtek-logo.webp'
 
@@ -36,6 +37,20 @@ export default function EmpresaPublica() {
     }).catch(() => vivo && setEmpresa(null))
     return () => { vivo = false }
   }, [slug])
+
+  // SEO: título y descripción propios de esta empresa (para Google y al compartir).
+  useEffect(() => {
+    if (!empresa) return
+    const n = empresa.nombre || 'Empresa de transporte'
+    const d = ((desc.texto || '').trim()) ||
+      `${n}: transporte especial de pasajeros. FUEC, preoperacionales y gestión de flota.`
+    setSEO({
+      title: `${n} · Transporte especial de pasajeros`,
+      description: d.slice(0, 160),
+      image: empresa.logo_url || undefined,
+      url: typeof window !== 'undefined' ? window.location.origin + '/' : undefined,
+    })
+  }, [empresa, desc])
 
   if (empresa === undefined) return <div className="grid min-h-screen place-items-center text-ink-faint">Cargando…</div>
   if (empresa === null) return (

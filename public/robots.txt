@@ -1,0 +1,13 @@
+# Movtek — reglas para los buscadores (Google, Bing, etc.)
+User-agent: *
+Allow: /
+
+# No indexar la parte privada (plataforma interna y app de conductores)
+Disallow: /app
+Disallow: /login
+Disallow: /ingresar
+Disallow: /inicio
+Disallow: /nueva-password
+
+# Mapa del sitio (lista de páginas públicas)
+Sitemap: https://movtek.co/sitemap.xml
