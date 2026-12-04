@@ -2216,3 +2216,93 @@ export async function crearSubdominioEmpresa(slug) {
     return await r.json()
   } catch (e) { return { ok: false, error: e?.message || 'red' } }
 }
+
+// ================================================================================
+//  CONTENIDO EDITABLE DEL SITIO (lo maneja el superadministrador)
+//  empresaId = null  -> contenido de la página principal (landing)
+//  empresaId = <id>  -> contenido propio de esa empresa
+// ================================================================================
+const LS_CONTENT = 'movtek_site_content'
+const LS_MEDIA = 'movtek_site_media'
+
+// Devuelve un objeto { clave: valor } con todos los textos/datos de ese ámbito.
+export async function getSiteContent(empresaId = null) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('site_content').select('clave,valor')
+    q = empresaId ? q.eq('empresa_id', empresaId) : q.is('empresa_id', null)
+    const { data } = await q
+    const out = {}
+    for (const r of (data || [])) out[r.clave] = r.valor
+    return out
+  }
+  try {
+    const all = JSON.parse(localStorage.getItem(LS_CONTENT) || '{}')
+    return all[empresaId || 'landing'] || {}
+  } catch { return {} }
+}
+
+// Guarda (crea o actualiza) un bloque de contenido por clave.
+export async function saveSiteContent(clave, valor, empresaId = null) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('site_content').select('id').eq('clave', clave)
+    q = empresaId ? q.eq('empresa_id', empresaId) : q.is('empresa_id', null)
+    const { data } = await q.limit(1)
+    const fila = { clave, valor, empresa_id: empresaId || null, updated_at: new Date().toISOString() }
+    if (data?.[0]?.id) {
+      const { error } = await supabase.from('site_content').update(fila).eq('id', data[0].id)
+      if (error) throw error
+    } else {
+      const { error } = await supabase.from('site_content').insert(fila)
+      if (error) throw error
+    }
+    return true
+  }
+  const all = (() => { try { return JSON.parse(localStorage.getItem(LS_CONTENT) || '{}') } catch { return {} } })()
+  const k = empresaId || 'landing'
+  all[k] = all[k] || {}
+  all[k][clave] = valor
+  try { localStorage.setItem(LS_CONTENT, JSON.stringify(all)) } catch {}
+  return true
+}
+
+// Lista imágenes / videos / documentos subidos para ese ámbito (y sección opcional).
+export async function listSiteMedia({ empresaId = null, seccion = '' } = {}) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('site_media').select('*')
+      .order('orden', { ascending: true }).order('created_at', { ascending: true })
+    q = empresaId ? q.eq('empresa_id', empresaId) : q.is('empresa_id', null)
+    if (seccion) q = q.eq('seccion', seccion)
+    const { data } = await q
+    return data || []
+  }
+  try {
+    const all = JSON.parse(localStorage.getItem(LS_MEDIA) || '[]')
+    return all.filter((m) => (empresaId ? m.empresa_id === empresaId : !m.empresa_id) && (!seccion || m.seccion === seccion))
+  } catch { return [] }
+}
+
+export async function addSiteMedia({ empresaId = null, seccion = 'galeria', tipo = 'imagen', url, titulo = '', orden = 0 }) {
+  if (!url) throw new Error('Falta el archivo.')
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('site_media')
+      .insert({ empresa_id: empresaId || null, seccion, tipo, url, titulo, orden }).select().single()
+    if (error) throw error
+    return data
+  }
+  const all = (() => { try { return JSON.parse(localStorage.getItem(LS_MEDIA) || '[]') } catch { return [] } })()
+  const fila = { id: newId(), empresa_id: empresaId || null, seccion, tipo, url, titulo, orden }
+  all.push(fila)
+  try { localStorage.setItem(LS_MEDIA, JSON.stringify(all)) } catch {}
+  return fila
+}
+
+export async function deleteSiteMedia(id) {
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('site_media').delete().eq('id', id)
+    if (error) throw error
+    return true
+  }
+  const all = (() => { try { return JSON.parse(localStorage.getItem(LS_MEDIA) || '[]') } catch { return [] } })()
+  try { localStorage.setItem(LS_MEDIA, JSON.stringify(all.filter((m) => m.id !== id))) } catch {}
+  return true
+}

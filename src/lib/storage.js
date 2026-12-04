@@ -43,3 +43,24 @@ export function subirDocumentoVehiculo(dataUrl, empresaId) {
   const ext = /application\/pdf/.test(dataUrl.slice(0, 40)) ? 'pdf' : (/(jpe?g)/i.test(dataUrl.slice(0, 30)) ? 'jpg' : 'png')
   return subirDataUrl(dataUrl, `documentos/${empresaId || 'gen'}/${rid()}.${ext}`)
 }
+
+// Contenido del sitio (imágenes, videos o documentos) que sube el superadministrador.
+// Detecta la extensión a partir del dataURL para que el archivo quede con su tipo correcto.
+function extDeDataUrl(dataUrl) {
+  const head = String(dataUrl || '').slice(0, 70).toLowerCase()
+  if (head.includes('application/pdf')) return 'pdf'
+  if (head.includes('image/png')) return 'png'
+  if (head.includes('image/jpeg') || head.includes('image/jpg')) return 'jpg'
+  if (head.includes('image/webp')) return 'webp'
+  if (head.includes('image/gif')) return 'gif'
+  if (head.includes('image/svg')) return 'svg'
+  if (head.includes('video/mp4')) return 'mp4'
+  if (head.includes('video/webm')) return 'webm'
+  if (head.includes('video/quicktime')) return 'mov'
+  if (head.includes('msword') || head.includes('wordprocessingml')) return 'docx'
+  return 'bin'
+}
+export function subirMedia(dataUrl, empresaId) {
+  const ext = extDeDataUrl(dataUrl)
+  return subirDataUrl(dataUrl, `sitio/${empresaId || 'landing'}/${rid()}.${ext}`)
+}

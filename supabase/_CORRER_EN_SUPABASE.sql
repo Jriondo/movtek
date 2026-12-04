@@ -363,6 +363,48 @@ $$;
 grant execute on function public.registrar_conductor_auto(uuid, text, text) to anon, authenticated;
 
 -- ================================================================================
+--  CONTENIDO EDITABLE DEL SITIO (lo maneja el superadministrador desde la web)
+--  --------------------------------------------------------------------------------
+--  Permite cambiar textos, datos de contacto, imágenes, videos y documentos de la
+--  página principal y de cada empresa SIN tocar el código.
+--    · site_content -> textos y datos (hero, contacto, descripción, etc.)
+--    · site_media   -> imágenes / videos / documentos subidos
+--  Lectura pública (para que la página los muestre a cualquier visitante) y
+--  escritura solo para usuarios conectados (la app exige que sea superadmin).
+-- ================================================================================
+create table if not exists site_content (
+  id uuid primary key default gen_random_uuid(),
+  clave text not null,
+  empresa_id uuid,
+  valor jsonb default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+-- empresa_id nulo = contenido de la página principal (landing).
+create unique index if not exists uq_site_content on site_content (clave, coalesce(empresa_id::text, ''));
+alter table site_content enable row level security;
+drop policy if exists "site_content_read" on site_content;
+create policy "site_content_read" on site_content for select to anon, authenticated using (true);
+drop policy if exists "site_content_write" on site_content;
+create policy "site_content_write" on site_content for all to authenticated using (true) with check (true);
+
+create table if not exists site_media (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid,
+  seccion text default 'galeria',   -- galeria | documento
+  tipo text default 'imagen',       -- imagen | video | documento
+  url text not null,
+  titulo text default '',
+  orden int default 0,
+  created_at timestamptz default now()
+);
+create index if not exists idx_site_media_emp on site_media (empresa_id);
+alter table site_media enable row level security;
+drop policy if exists "site_media_read" on site_media;
+create policy "site_media_read" on site_media for select to anon, authenticated using (true);
+drop policy if exists "site_media_write" on site_media;
+create policy "site_media_write" on site_media for all to authenticated using (true) with check (true);
+
+-- ================================================================================
 --  FIN. Después de correr: prueba entrar como superadministrador, como admin de
 --  empresa, como propietario y como conductor, y confirma que cada uno ve SUS datos.
 -- ================================================================================

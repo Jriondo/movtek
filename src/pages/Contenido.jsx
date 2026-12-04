@@ -1,0 +1,269 @@
+import { useEffect, useRef, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import {
+  listEmpresas, getSiteContent, saveSiteContent,
+  listSiteMedia, addSiteMedia, deleteSiteMedia,
+} from '../lib/db'
+import { subirMedia } from '../lib/storage'
+
+// Lee un archivo del computador y lo entrega como dataURL (para subirlo a Storage).
+function leerArchivo(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader()
+    fr.onload = () => res(fr.result)
+    fr.onerror = () => rej(new Error('No se pudo leer el archivo.'))
+    fr.readAsDataURL(file)
+  })
+}
+const tipoDeArchivo = (file) => {
+  const t = (file?.type || '').toLowerCase()
+  if (t.startsWith('image/')) return 'imagen'
+  if (t.startsWith('video/')) return 'video'
+  return 'documento'
+}
+const MB = (n) => (n / (1024 * 1024)).toFixed(1)
+
+// Campo de texto reutilizable (una línea o área).
+function Campo({ label, valor, onChange, area = false, ph = '' }) {
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      {area
+        ? <textarea className="input mt-1 min-h-[90px]" value={valor || ''} placeholder={ph} onChange={(e) => onChange(e.target.value)} />
+        : <input className="input mt-1" value={valor || ''} placeholder={ph} onChange={(e) => onChange(e.target.value)} />}
+    </label>
+  )
+}
+
+// ---------- Subir / listar / borrar archivos (galería o documentos) ----------
+function Medios({ empresaId, seccion, soloDocumentos = false }) {
+  const [items, setItems] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [subiendo, setSubiendo] = useState(false)
+  const [msg, setMsg] = useState('')
+  const inputRef = useRef(null)
+
+  async function cargar() {
+    setCargando(true)
+    setItems(await listSiteMedia({ empresaId, seccion }).catch(() => []))
+    setCargando(false)
+  }
+  useEffect(() => { cargar() }, [empresaId, seccion])
+
+  async function subir(e) {
+    const files = [...(e.target.files || [])]
+    if (inputRef.current) inputRef.current.value = ''
+    if (!files.length) return
+    setSubiendo(true); setMsg('')
+    let ok = 0, fail = 0
+    for (const file of files) {
+      try {
+        if (file.size > 48 * 1024 * 1024) { setMsg(`⚠️ "${file.name}" pesa ${MB(file.size)} MB; el máximo recomendado es 48 MB.`); fail++; continue }
+        const dataUrl = await leerArchivo(file)
+        const url = await subirMedia(dataUrl, empresaId)
+        await addSiteMedia({ empresaId, seccion, tipo: soloDocumentos ? 'documento' : tipoDeArchivo(file), url, titulo: file.name, orden: items.length + ok })
+        ok++
+      } catch (err) { fail++; console.warn(err) }
+    }
+    setSubiendo(false)
+    setMsg(`${ok} archivo(s) subido(s)${fail ? `, ${fail} con problema` : ''}.`)
+    cargar()
+  }
+
+  async function quitar(id) {
+    if (!window.confirm('¿Quitar este archivo del sitio? Dejará de mostrarse a los visitantes.')) return
+    await deleteSiteMedia(id).catch(() => {})
+    cargar()
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-primary" disabled={subiendo} onClick={() => inputRef.current?.click()}>
+          {subiendo ? 'Subiendo…' : (soloDocumentos ? '📄 Subir documentos' : '📷 Subir imágenes o videos')}
+        </button>
+        <input
+          ref={inputRef} type="file" multiple hidden onChange={subir}
+          accept={soloDocumentos ? '.pdf,.doc,.docx,application/pdf' : 'image/*,video/*'}
+        />
+        {msg && <span className="text-sm text-ink-soft">{msg}</span>}
+      </div>
+      <p className="text-xs text-ink-faint">
+        Puedes subir varios a la vez. {soloDocumentos ? 'Se recomienda PDF.' : 'Imágenes (JPG, PNG, WEBP) o videos (MP4, WEBM).'} Máximo 48 MB por archivo.
+      </p>
+
+      {cargando ? (
+        <p className="text-ink-faint">Cargando…</p>
+      ) : !items.length ? (
+        <div className="card p-6 text-sm text-ink-soft">Todavía no has subido nada aquí.</div>
+      ) : soloDocumentos ? (
+        <ul className="flex flex-col gap-2">
+          {items.map((m) => (
+            <li key={m.id} className="card flex items-center justify-between gap-3 p-3">
+              <a href={m.url} target="_blank" rel="noreferrer" className="truncate text-sm font-semibold text-ink hover:underline">📄 {m.titulo || 'Documento'}</a>
+              <button className="btn-ghost text-coral-500" onClick={() => quitar(m.id)}>Quitar</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {items.map((m) => (
+            <figure key={m.id} className="card overflow-hidden p-0">
+              {m.tipo === 'video'
+                ? <video src={m.url} controls className="h-36 w-full bg-black object-cover" />
+                : <img src={m.url} alt={m.titulo || ''} className="h-36 w-full object-cover" />}
+              <figcaption className="flex items-center justify-between gap-2 p-2">
+                <span className="truncate text-xs text-ink-soft">{m.titulo || ''}</span>
+                <button className="btn-ghost text-xs text-coral-500" onClick={() => quitar(m.id)}>Quitar</button>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Contenido() {
+  const { esAdmin } = useAuth()
+  const [empresas, setEmpresas] = useState([])
+  const [ambito, setAmbito] = useState('landing')   // 'landing' o el id de una empresa
+  const [tab, setTab] = useState('textos')
+  const [cont, setCont] = useState({})
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  const empresaId = ambito === 'landing' ? null : ambito
+  const esLanding = ambito === 'landing'
+
+  useEffect(() => {
+    listEmpresas().then((e) => setEmpresas((e || []).filter((x) => !(x.es_maestra || x.id === 'movtek' || (x.nombre || '').toLowerCase() === 'movtek')))).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    setCargando(true); setMsg('')
+    setTab(esLanding ? 'textos' : 'descripcion')
+    getSiteContent(empresaId).then((c) => setCont(c || {})).catch(() => setCont({})).finally(() => setCargando(false))
+  }, [ambito])
+
+  const set = (clave, campo, valor) => setCont((c) => ({ ...c, [clave]: { ...(c[clave] || {}), [campo]: valor } }))
+
+  async function guardar(clave) {
+    setGuardando(true); setMsg('')
+    try {
+      await saveSiteContent(clave, cont[clave] || {}, empresaId)
+      setMsg('✅ Guardado. Los cambios ya se ven en la página.')
+    } catch (e) {
+      setMsg('⚠️ No se pudo guardar: ' + (e?.message || e))
+    }
+    setGuardando(false)
+  }
+
+  if (!esAdmin) {
+    return (
+      <div className="card p-8 text-center">
+        <p className="text-sm font-semibold text-ink">Acceso restringido</p>
+        <p className="mt-1 text-sm text-ink-soft">Solo el administrador del sistema puede editar el contenido del sitio.</p>
+      </div>
+    )
+  }
+
+  const tabsLanding = [['textos', '📝 Textos'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
+  const tabsEmpresa = [['descripcion', '📝 Descripción'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
+  const tabs = esLanding ? tabsLanding : tabsEmpresa
+  const hero = cont.hero || {}
+  const contacto = cont.contacto || {}
+  const desc = cont.descripcion || {}
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="font-display text-2xl font-extrabold text-ink">🎨 Contenido del sitio</h1>
+        <p className="mt-1 text-sm text-ink-soft">Cambia textos, datos de contacto, imágenes, videos y documentos sin tocar el código. Lo que guardes aquí se ve de inmediato en la página.</p>
+      </div>
+
+      {/* Ámbito: página principal o una empresa */}
+      <label className="block max-w-sm">
+        <span className="label">¿Qué página quieres editar?</span>
+        <select className="input mt-1" value={ambito} onChange={(e) => setAmbito(e.target.value)}>
+          <option value="landing">Página principal (Movtek)</option>
+          {empresas.map((e) => <option key={e.id} value={e.id}>Empresa · {e.nombre}</option>)}
+        </select>
+      </label>
+
+      {/* Pestañas */}
+      <div className="flex flex-wrap gap-2">
+        {tabs.map(([k, t]) => (
+          <button key={k} onClick={() => setTab(k)}
+            className={tab === k ? 'btn-primary' : 'btn-ghost'}>{t}</button>
+        ))}
+      </div>
+
+      {msg && <div className="card p-3 text-sm text-ink">{msg}</div>}
+
+      {cargando ? (
+        <p className="text-ink-faint">Cargando…</p>
+      ) : (
+        <div className="card p-5">
+          {/* TEXTOS (solo landing) */}
+          {tab === 'textos' && esLanding && (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-ink-soft">Encabezado principal de la página de inicio.</p>
+              <Campo label="Etiqueta pequeña (arriba del título)" valor={hero.badge} ph="Plataforma para transporte especial" onChange={(v) => set('hero', 'badge', v)} />
+              <Campo label="Título" valor={hero.titulo} ph="El software que pone a rodar tu" onChange={(v) => set('hero', 'titulo', v)} />
+              <Campo label="Parte resaltada del título" valor={hero.destacado} ph="empresa de transporte" onChange={(v) => set('hero', 'destacado', v)} />
+              <Campo label="Texto debajo del título" area valor={hero.subtitulo} ph="Describe en una o dos frases qué ofreces." onChange={(v) => set('hero', 'subtitulo', v)} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Campo label="Texto del botón principal" valor={hero.btn1} ph="Ver empresas" onChange={(v) => set('hero', 'btn1', v)} />
+                <Campo label="Texto del botón secundario" valor={hero.btn2} ph="Conocer funciones" onChange={(v) => set('hero', 'btn2', v)} />
+              </div>
+              <div><button className="btn-primary" disabled={guardando} onClick={() => guardar('hero')}>{guardando ? 'Guardando…' : 'Guardar textos'}</button></div>
+            </div>
+          )}
+
+          {/* CONTACTO (solo landing) */}
+          {tab === 'contacto' && esLanding && (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-ink-soft">Estos datos aparecen en la sección “Contacto” de la página principal.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Campo label="WhatsApp (solo números, con indicativo)" valor={contacto.whatsapp} ph="573001112233" onChange={(v) => set('contacto', 'whatsapp', v)} />
+                <Campo label="Teléfono fijo / celular" valor={contacto.telefono} ph="+57 300 111 2233" onChange={(v) => set('contacto', 'telefono', v)} />
+                <Campo label="Correo" valor={contacto.correo} ph="contacto@tuempresa.co" onChange={(v) => set('contacto', 'correo', v)} />
+                <Campo label="Ciudad" valor={contacto.ciudad} ph="Bogotá, Colombia" onChange={(v) => set('contacto', 'ciudad', v)} />
+              </div>
+              <Campo label="Horario de atención" valor={contacto.horario} ph="Lun a Vie 8:00 a.m. – 6:00 p.m." onChange={(v) => set('contacto', 'horario', v)} />
+              <div><button className="btn-primary" disabled={guardando} onClick={() => guardar('contacto')}>{guardando ? 'Guardando…' : 'Guardar contacto'}</button></div>
+            </div>
+          )}
+
+          {/* DESCRIPCIÓN (solo empresa) */}
+          {tab === 'descripcion' && !esLanding && (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-ink-soft">Texto de presentación de esta empresa.</p>
+              <Campo label="Título" valor={desc.titulo} ph="Nombre o eslogan de la empresa" onChange={(v) => set('descripcion', 'titulo', v)} />
+              <Campo label="Descripción" area valor={desc.texto} ph="Cuenta quiénes son y qué servicios prestan." onChange={(v) => set('descripcion', 'texto', v)} />
+              <div><button className="btn-primary" disabled={guardando} onClick={() => guardar('descripcion')}>{guardando ? 'Guardando…' : 'Guardar descripción'}</button></div>
+            </div>
+          )}
+
+          {/* GALERÍA */}
+          {tab === 'galeria' && (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-ink-soft">Fotos y videos que se mostrarán {esLanding ? 'en la página principal' : 'en la página de esta empresa'}.</p>
+              <Medios empresaId={empresaId} seccion="galeria" />
+            </div>
+          )}
+
+          {/* DOCUMENTOS */}
+          {tab === 'documentos' && (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-ink-soft">Archivos que los visitantes podrán descargar (folletos, formatos, tarifas, etc.).</p>
+              <Medios empresaId={empresaId} seccion="documento" soloDocumentos />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

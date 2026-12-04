@@ -1,8 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listEmpresasPublicas } from '../lib/db'
+import { listEmpresasPublicas, getSiteContent, listSiteMedia } from '../lib/db'
 import { linkEmpresa } from '../lib/baseUrl'
 import movtekLogo from '../assets/movtek-logo.webp'
+
+// Valores por defecto: si el superadministrador aún no ha editado nada, la página
+// se ve igual que siempre (nunca queda en blanco).
+const DEF_HERO = {
+  badge: 'Transporte especial · Colombia',
+  titulo: 'El software que pone a rodar tu',
+  destacado: 'empresa de transporte',
+  subtitulo: 'FUEC electrónico, preoperacionales, flota, conductores y reportes en un solo lugar. Cada empresa con su propia marca y su propio acceso.',
+  btn1: 'Entra a tu empresa',
+  btn2: 'Ingresar a Movtek',
+}
+const DEF_CONTACTO = {
+  whatsapp: '573000000000',
+  correo: 'contacto@movtek.co',
+  telefono: '+57 (1) 600 0000',
+  ciudad: 'Bogotá, Colombia',
+  horario: 'Lun – Vie · 8:00 a. m. – 6:00 p. m.',
+}
+// Usa el valor guardado solo si no está vacío; si no, el de por defecto.
+const pick = (a, b) => (a == null || String(a).trim() === '' ? b : a)
 
 // Página pública de Movtek (movtek.co, sin subdominio y sin sesión).
 // Lee las empresas (función pública) para mostrar sus logos y enviar a cada
@@ -74,18 +94,46 @@ function Mockup() {
 
 export default function Landing() {
   const [empresas, setEmpresas] = useState([])
+  const [hero, setHero] = useState(DEF_HERO)
+  const [contacto, setContacto] = useState(DEF_CONTACTO)
+  const [galeria, setGaleria] = useState([])
+  const [documentos, setDocumentos] = useState([])
 
   useEffect(() => {
     let vivo = true
     ;(async () => {
       try {
         const data = await listEmpresasPublicas()
-        if (!vivo) return
-        setEmpresas(data || [])
+        if (vivo) setEmpresas(data || [])
       } catch { /* vista pública: si falla, se muestra vacío */ }
+    })()
+    ;(async () => {
+      try {
+        const c = await getSiteContent(null)
+        if (!vivo) return
+        if (c?.hero) setHero({ ...DEF_HERO, ...c.hero })
+        if (c?.contacto) setContacto({ ...DEF_CONTACTO, ...c.contacto })
+      } catch { /* si falla, quedan los valores por defecto */ }
+    })()
+    ;(async () => {
+      try {
+        const [g, d] = await Promise.all([
+          listSiteMedia({ empresaId: null, seccion: 'galeria' }),
+          listSiteMedia({ empresaId: null, seccion: 'documento' }),
+        ])
+        if (!vivo) return
+        setGaleria(g || [])
+        setDocumentos(d || [])
+      } catch { /* sin medios: no se muestran esas secciones */ }
     })()
     return () => { vivo = false }
   }, [])
+
+  // Enlaces de contacto derivados de los datos editables.
+  const waNum = pick(contacto.whatsapp, DEF_CONTACTO.whatsapp).replace(/\D/g, '')
+  const waLink = `https://wa.me/${waNum}`
+  const telLink = `tel:${pick(contacto.telefono, DEF_CONTACTO.telefono).replace(/[^\d+]/g, '')}`
+  const correo = pick(contacto.correo, DEF_CONTACTO.correo)
 
   // Para la franja en movimiento necesitamos al menos unas pocas; la duplicamos para que corra sin cortes.
   const marquee = empresas.length ? [...empresas, ...empresas] : []
@@ -128,19 +176,19 @@ export default function Landing() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint-500" />
-              Transporte especial · Colombia
+              {pick(hero.badge, DEF_HERO.badge)}
             </span>
             <h1 className="mt-5 max-w-xl font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-              El software que pone a rodar tu <span className="bg-gradient-to-r from-brand-400 to-mint-500 bg-clip-text text-transparent">empresa de transporte</span>
+              {pick(hero.titulo, DEF_HERO.titulo)}{' '}
+              <span className="bg-gradient-to-r from-brand-400 to-mint-500 bg-clip-text text-transparent">{pick(hero.destacado, DEF_HERO.destacado)}</span>
             </h1>
-            <p className="mt-5 max-w-xl text-base text-white/70 sm:text-lg">
-              FUEC electrónico, preoperacionales, flota, conductores y reportes en un solo lugar.
-              Cada empresa con su propia marca y su propio acceso.
+            <p className="mt-5 max-w-xl whitespace-pre-line text-base text-white/70 sm:text-lg">
+              {pick(hero.subtitulo, DEF_HERO.subtitulo)}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary px-6 py-3 text-base">Entra a tu empresa</a>
+              <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary px-6 py-3 text-base">{pick(hero.btn1, DEF_HERO.btn1)}</a>
               <Link to="/login" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/10">
-                Ingresar a Movtek
+                {pick(hero.btn2, DEF_HERO.btn2)}
               </Link>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2">
@@ -241,7 +289,53 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Comunícate con nosotros — OJO: DATOS DE EJEMPLO, reemplazar por los reales. */}
+      {/* Galería de fotos y videos (editable desde "Contenido del sitio") */}
+      {galeria.length > 0 && (
+        <section id="galeria" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="pill bg-brand-50 text-brand-600">Galería</span>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Nuestro trabajo en imágenes</h2>
+          </div>
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {galeria.map((m) => (
+              <figure key={m.id} className="overflow-hidden rounded-2xl border border-cloud-line bg-white shadow-card">
+                {m.tipo === 'video'
+                  ? <video src={m.url} controls className="h-56 w-full bg-black object-cover" />
+                  : <img src={m.url} alt={m.titulo || ''} loading="lazy" className="h-56 w-full object-cover" />}
+                {m.titulo && <figcaption className="px-3 py-2 text-xs text-ink-soft">{m.titulo}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Documentos descargables (editable desde "Contenido del sitio") */}
+      {documentos.length > 0 && (
+        <section id="documentos" className="border-y border-cloud-line bg-cloud/40">
+          <div className="mx-auto max-w-4xl px-4 py-16 sm:px-5 sm:py-20">
+            <div className="mx-auto max-w-2xl text-center">
+              <span className="pill bg-mint-500/15 text-mint-600">Descargas</span>
+              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Documentos y archivos</h2>
+            </div>
+            <ul className="mt-10 grid gap-3 sm:grid-cols-2">
+              {documentos.map((m) => (
+                <li key={m.id}>
+                  <a href={m.url} target="_blank" rel="noreferrer"
+                    className="flex items-center gap-3 rounded-2xl border border-cloud-line bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-glow">
+                    <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-xl text-white">📄</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-ink">{m.titulo || 'Documento'}</span>
+                      <span className="text-xs font-semibold text-brand-600">Descargar</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* Comunícate con nosotros (datos editables desde "Contenido del sitio") */}
       <section id="contacto" className="border-t border-cloud-line bg-cloud/40">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
@@ -252,48 +346,48 @@ export default function Landing() {
 
           <div className="mt-12 grid gap-5 sm:grid-cols-3">
             {/* WhatsApp */}
-            <a href="https://wa.me/573000000000" target="_blank" rel="noreferrer"
+            <a href={waLink} target="_blank" rel="noreferrer"
               className="group flex flex-col items-center rounded-2xl border border-cloud-line bg-white p-7 text-center shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow">
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#25D366] text-white shadow-md">
                 <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden="true"><path d="M.057 24l1.687-6.163a11.867 11.867 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 018.413 3.488 11.82 11.82 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 001.515 5.26l-.999 3.648 3.973-1.042zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.372-.025-.521-.074-.149-.669-1.611-.916-2.206-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/></svg>
               </span>
               <h3 className="mt-4 font-display text-lg font-bold text-ink">WhatsApp</h3>
               <p className="mt-1 text-sm text-ink-soft">Escríbenos directo</p>
-              <p className="mt-2 text-sm font-bold text-brand-600">+57 300 000 0000</p>
+              <p className="mt-2 text-sm font-bold text-brand-600">{pick(contacto.whatsapp, DEF_CONTACTO.whatsapp)}</p>
             </a>
 
             {/* Correo */}
-            <a href="mailto:contacto@movtek.co"
+            <a href={`mailto:${correo}`}
               className="group flex flex-col items-center rounded-2xl border border-cloud-line bg-white p-7 text-center shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow">
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-mint-500 text-white shadow-md">
                 <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
               </span>
               <h3 className="mt-4 font-display text-lg font-bold text-ink">Correo</h3>
               <p className="mt-1 text-sm text-ink-soft">Cuéntanos qué necesitas</p>
-              <p className="mt-2 text-sm font-bold text-brand-600">contacto@movtek.co</p>
+              <p className="mt-2 break-all text-sm font-bold text-brand-600">{correo}</p>
             </a>
 
             {/* Teléfono */}
-            <a href="tel:+5716000000"
+            <a href={telLink}
               className="group flex flex-col items-center rounded-2xl border border-cloud-line bg-white p-7 text-center shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow">
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ink text-white shadow-md">
                 <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
               </span>
               <h3 className="mt-4 font-display text-lg font-bold text-ink">Teléfono</h3>
               <p className="mt-1 text-sm text-ink-soft">Llámanos en horario de oficina</p>
-              <p className="mt-2 text-sm font-bold text-brand-600">+57 (1) 600 0000</p>
+              <p className="mt-2 text-sm font-bold text-brand-600">{pick(contacto.telefono, DEF_CONTACTO.telefono)}</p>
             </a>
           </div>
 
           {/* Ciudad y horario */}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-ink-soft">
-            <span className="inline-flex items-center gap-2">📍 Bogotá, Colombia</span>
-            <span className="inline-flex items-center gap-2">🕐 Lun – Vie · 8:00 a. m. – 6:00 p. m.</span>
+            <span className="inline-flex items-center gap-2">📍 {pick(contacto.ciudad, DEF_CONTACTO.ciudad)}</span>
+            <span className="inline-flex items-center gap-2">🕐 {pick(contacto.horario, DEF_CONTACTO.horario)}</span>
           </div>
 
           {/* Botón grande de WhatsApp */}
           <div className="mt-10 flex justify-center">
-            <a href="https://wa.me/573000000000" target="_blank" rel="noreferrer"
+            <a href={waLink} target="_blank" rel="noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-7 py-3.5 text-base font-bold text-white shadow-lg transition hover:brightness-95">
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M.057 24l1.687-6.163a11.867 11.867 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 018.413 3.488 11.82 11.82 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 001.515 5.26l-.999 3.648 3.973-1.042zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.372-.025-.521-.074-.149-.669-1.611-.916-2.206-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/></svg>
               Escríbenos por WhatsApp

@@ -64,6 +64,7 @@ const PreguntasPreop = lazyR(() => import('./pages/PreguntasPreop'))
 const PlanRodamiento = lazyR(() => import('./pages/PlanRodamiento'))
 const PlanMantenimiento = lazyR(() => import('./pages/PlanMantenimiento'))
 const Almacenamiento = lazyR(() => import('./pages/Almacenamiento'))
+const Contenido = lazyR(() => import('./pages/Contenido'))
 const Cobros = lazyR(() => import('./pages/Cobros'))
 
 function Cargando() {
@@ -181,6 +182,7 @@ export default function App() {
         <Route path="permisos" element={<Permisos />} />
         <Route path="reportes" element={<Reportes />} />
         <Route path="almacenamiento" element={<Almacenamiento />} />
+        <Route path="contenido" element={<Contenido />} />
         <Route path="empresas" element={<Empresas />} />
         <Route path="historial" element={<Historial />} />
       </Route>
