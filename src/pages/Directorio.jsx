@@ -57,16 +57,22 @@ export default function Directorio() {
   }, [empresas, q])
 
   return (
-    <div className="min-h-screen bg-cloud/40 text-ink">
+    <div className="relative min-h-screen overflow-hidden bg-gradient-to-b from-white via-cloud/40 to-brand-50/50 text-ink">
+      {/* Fondo decorativo: resplandores de marca + puntitos sutiles */}
+      <div className="pointer-events-none absolute -left-32 -top-32 h-[460px] w-[460px] rounded-full bg-brand-500/15 blur-[130px]" />
+      <div className="pointer-events-none absolute -right-28 top-32 h-[420px] w-[420px] rounded-full bg-mint-500/15 blur-[130px]" />
+      <div className="pointer-events-none absolute bottom-0 left-1/2 h-[360px] w-[620px] -translate-x-1/2 rounded-full bg-brand-400/10 blur-[130px]" />
+      <div className="pointer-events-none absolute inset-0 opacity-[0.035]" style={{ backgroundImage: 'radial-gradient(#1a1830 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
+
       {/* Barra superior con marca Movtek */}
-      <header className="sticky top-0 z-20 border-b border-cloud-line bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-cloud-line/70 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-5">
           <a href="/"><img src={movtekLogo} alt="Movtek" className="h-9 w-auto object-contain" /></a>
           <a href="/" className="text-sm font-semibold text-ink-soft hover:text-ink">← Volver</a>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-12 sm:px-5 sm:py-16">
+      <main className="relative mx-auto max-w-5xl px-4 py-12 sm:px-5 sm:py-16">
         <div className="mx-auto max-w-2xl text-center">
           <span className="pill bg-brand-50 text-brand-600">Directorio de empresas</span>
           <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Ingresa a tu empresa</h1>
@@ -95,7 +101,7 @@ export default function Directorio() {
         </div>
       </main>
 
-      <footer className="border-t border-cloud-line bg-white">
+      <footer className="relative border-t border-cloud-line/70">
         <p className="mx-auto max-w-5xl px-4 py-6 text-center text-xs text-ink-faint sm:px-5">© {new Date().getFullYear()} Movtek · movtek.co</p>
       </footer>
     </div>
