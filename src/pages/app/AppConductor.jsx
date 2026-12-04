@@ -8,7 +8,7 @@ const FuecImprimir = lazy(() => import('../FuecImprimir'))
 import { TIPO } from '../../lib/preoperacional'
 import { applyTheme } from '../../lib/theme'
 import { activarPwaEmpresa, esStandalone, esApk, abrirEnChrome } from '../../lib/pwa'
-import { activarPushConductor } from '../../lib/push'
+import { activarPushConductor, activarPushUsuario } from '../../lib/push'
 import InstalarApp from '../../components/InstalarApp'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -1079,7 +1079,26 @@ function FiltroFecha({ f, primary }) {
 // Se usa como app completa (solo mecánico) o embebido en la app del propietario/conductor
 // cuando el mecánico también tiene esa ficha. Si viene `onBack`, muestra "← Volver".
 function PanelMantenimiento({ empresa, onLogout, onBack }) {
-  const { actualizarPassword, nombreUsuario } = useAuth()
+  const { actualizarPassword, nombreUsuario, user } = useAuth()
+  const [avisoPush, setAvisoPush] = useState('')
+  // Activa las notificaciones push (llegan al teléfono aunque esté fuera de la app).
+  async function activarAvisos() {
+    setAvisoPush('⏳ Activando avisos…')
+    try {
+      if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        setAvisoPush('⚠️ Este navegador no soporta notificaciones aquí. En iPhone: Compartir → Agregar a inicio y abre desde el ícono.')
+        return
+      }
+      const r = await Promise.race([
+        activarPushUsuario({ empresa, email: user?.email }),
+        new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout' }), 20000)),
+      ])
+      if (r?.ok) setAvisoPush('✅ ¡Avisos activados! Te llegará una notificación cuando asignen un mantenimiento nuevo.')
+      else if (r?.motivo === 'sin-permiso') setAvisoPush('⚠️ Permiso bloqueado. Actívalo en los Ajustes del teléfono (esta app → Notificaciones) y vuelve a intentar.')
+      else if (r?.motivo === 'timeout') setAvisoPush('⚠️ Tardó demasiado. Si saliste del permiso, vuelve a tocar el botón.')
+      else setAvisoPush('⚠️ No se pudo activar. Detalle: ' + (r?.motivo || 'desconocido'))
+    } catch (e) { setAvisoPush('⚠️ Error: ' + (e?.message || 'desconocido')) }
+  }
   const primary = empresa?.color_primario || '#16a34a'
   const hoy = fechaLocalISO()
   const [pantalla, setPantalla] = useState('home')   // home | preop | preopCaptura | ficha
@@ -1430,6 +1449,13 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
             {nVenc > 0 && !cargando && <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nVenc}</span>}
           </button>
         </div>
+
+        <button onClick={activarAvisos} className="mt-4 w-full rounded-xl border px-4 py-3 text-left text-sm font-bold"
+          style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+          🔔 Activar avisos en este teléfono
+          <span className="block text-xs font-normal" style={{ color: 'var(--app-text-soft)' }}>Recibe una notificación cuando asignen un mantenimiento nuevo</span>
+        </button>
+        {avisoPush && <p className="mt-2 rounded-xl px-3 py-2 text-xs font-semibold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>{avisoPush}</p>}
 
         <div className="mt-6"><SelectorTema /></div>
       </div>
