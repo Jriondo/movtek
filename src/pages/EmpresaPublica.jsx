@@ -5,6 +5,7 @@ import { applyTheme } from '../lib/theme'
 import { setSEO } from '../lib/seo'
 import { useEmpresa } from '../context/EmpresaContext'
 import { DEF_FUNCIONES_EMP, DEF_PASOS_EMP, pick } from '../lib/contenidoDefaults'
+import { getTema, setTema } from '../lib/tema'
 import movtekLogo from '../assets/movtek-logo.webp'
 
 // Portada pública de una empresa (su subdominio: laempresa.movtek.co, sin sesión).
@@ -15,8 +16,22 @@ import movtekLogo from '../assets/movtek-logo.webp'
 // Chips rápidos bajo el título.
 const CHIPS = ['FUEC verificable por QR', 'Preoperacional diario', 'Flota controlada', 'Atención cercana']
 
-// En el "bento", la 1.ª y la penúltima tarjeta van más anchas.
-const spanServicio = (i, total) => (i === 0 || i === total - 2 ? 'lg:col-span-2' : '')
+// Selector de tema para el VISITANTE de la página pública: Claro / Oscuro / Automático.
+function TemaSwitch() {
+  const [t, setT] = useState(getTema())
+  const cambiar = (v) => { setT(v); setTema(v) }
+  const opc = [['light', '☀️', 'Claro'], ['dark', '🌙', 'Oscuro'], ['auto', '🖥️', 'Auto']]
+  return (
+    <div className="flex items-center gap-0.5 rounded-full border border-cloud-line bg-cloud/60 p-0.5">
+      {opc.map(([v, ic, lbl]) => (
+        <button key={v} onClick={() => cambiar(v)} title={lbl} aria-label={`Ver en modo ${lbl}`}
+          className={`grid h-8 w-8 place-items-center rounded-full text-sm transition ${t === v ? 'bg-brand-500 text-white shadow-glow' : 'text-ink-soft hover:bg-white'}`}>
+          {ic}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 // Vistazo a la plataforma (solo CSS/SVG), para que el hero se sienta real y profesional.
 function Mockup({ dominio }) {
@@ -148,7 +163,6 @@ export default function EmpresaPublica() {
   const telLink = cTel ? `tel:${cTel.replace(/[^\d+]/g, '')}` : ''
   const hayContacto = !!(cWa || cCorreo || cTel || cCiudad || cDireccion || cHorario) && ver('contacto')
   const marca = empresa.color_primario || '#16a34a'
-  const heroBadge = cCiudad ? `Transporte especial · ${cCiudad}` : 'Transporte especial de pasajeros'
 
   // Misión, visión y valores: si la empresa aún no los ha escrito, se muestra un
   // texto profesional por defecto (con el nombre de la empresa) para que la sección
@@ -185,12 +199,13 @@ export default function EmpresaPublica() {
               : <span className="font-display text-lg font-extrabold text-ink">{nombre}</span>}
           </div>
           <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
-            {hayServicios && <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>}
-            {hayMvv && <a href="#nosotros" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Nosotros</a>}
-            {hayClientes && <a href="#clientes" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Clientes</a>}
-            {hayGaleria && <a href="#galeria" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Galería</a>}
-            {hayDocumentos && <a href="#documentos" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Documentación</a>}
-            {hayContacto && <a href="#contacto" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Contáctanos</a>}
+            <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>
+            <a href="#nosotros" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Nosotros</a>
+            {hayGaleria && <a href="#galeria" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Galería</a>}
+            <a href="#documentos" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Documentos</a>
+            <a href="#clientes" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Clientes</a>
+            <a href="#contacto" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Contáctanos</a>
+            <TemaSwitch />
             <a href={ingresarHref} target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
@@ -205,12 +220,8 @@ export default function EmpresaPublica() {
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-5 sm:py-24 lg:grid-cols-2">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint-500" />
-              {heroBadge}
-            </span>
             {empresa.logo_url && (
-              <div className="mt-6 inline-flex items-center rounded-2xl bg-white/95 p-3 shadow-lg ring-1 ring-black/5">
+              <div className="inline-flex items-center rounded-2xl bg-white/95 p-3 shadow-lg ring-1 ring-black/5">
                 <img src={empresa.logo_url} alt={nombre} className="h-14 w-auto object-contain sm:h-16" />
               </div>
             )}
@@ -261,8 +272,8 @@ export default function EmpresaPublica() {
             {pick(funciones.subtitulo, '') && <p className="mt-3 text-ink-soft">{funciones.subtitulo}</p>}
           </div>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {(funciones.items || []).map((f, i, arr) => (
-              <div key={i} className={`group relative overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-glow ${spanServicio(i, arr.length)}`}>
+            {(funciones.items || []).map((f, i) => (
+              <div key={i} className="group relative flex flex-col overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-glow">
                 <span className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-brand-500/5 transition group-hover:bg-brand-500/10" />
                 <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-2xl shadow-glow">{f.ic}</div>
                 <h3 className="mt-4 font-display text-lg font-bold text-ink">{f.t}</h3>
