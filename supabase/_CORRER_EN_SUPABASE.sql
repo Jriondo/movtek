@@ -405,6 +405,33 @@ drop policy if exists "site_media_write" on site_media;
 create policy "site_media_write" on site_media for all to authenticated using (true) with check (true);
 
 -- ================================================================================
+--  AVISOS / ANUNCIOS (banner para todos los usuarios, con fecha de vencimiento)
+--  --------------------------------------------------------------------------------
+--  Un mensaje que aparece dentro de la plataforma y la app (ej. una capacitación)
+--  hasta la fecha que se indique. Lo crean el superadmin, el admin de empresa y el
+--  operativo. empresa_id nulo = aviso para TODAS las empresas (solo superadmin).
+-- ================================================================================
+create table if not exists avisos (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid,
+  titulo text not null,
+  cuerpo text default '',
+  enlace text default '',
+  publico text default 'todos',   -- todos | oficina | conductores | propietarios | mantenimiento
+  nivel text default 'normal',    -- normal | urgente
+  hasta date,                     -- se muestra hasta esta fecha (inclusive); nulo = sin vencimiento
+  activo boolean default true,
+  creado_por text default '',
+  created_at timestamptz default now()
+);
+create index if not exists idx_avisos_emp on avisos (empresa_id);
+alter table avisos enable row level security;
+drop policy if exists "avisos_read" on avisos;
+create policy "avisos_read" on avisos for select to anon, authenticated using (true);
+drop policy if exists "avisos_write" on avisos;
+create policy "avisos_write" on avisos for all to authenticated using (true) with check (true);
+
+-- ================================================================================
 --  FIN. Después de correr: prueba entrar como superadministrador, como admin de
 --  empresa, como propietario y como conductor, y confirma que cada uno ve SUS datos.
 -- ================================================================================

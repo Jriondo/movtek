@@ -5,6 +5,7 @@ import { useEmpresa } from '../context/EmpresaContext'
 import { listCobros, listVehiculos, cobroVencido, propietarioTieneVehiculo, autoGenerarCobrosSiToca } from '../lib/db'
 import { esConfigurable, moduloHabilitado } from '../lib/modulos'
 import Icon from '../components/Icon'
+import BannerAvisos from '../components/BannerAvisos'
 
 const MODULOS = [
   { label: 'Clientes maestros', icon: 'clientes', to: '/clientes', desc: 'Consulta y gestión de clientes', roles: ['admin', 'operativo'] },
@@ -26,7 +27,7 @@ const MODULOS = [
 
 export default function Inicio() {
   const navigate = useNavigate()
-  const { rol, esAdmin, esPropietario, propietarioId, nombreUsuario } = useAuth()
+  const { rol, esAdmin, esPropietario, propietarioId, nombreUsuario, empresaIdUsuario } = useAuth()
   const { empresa } = useEmpresa() || {}
   // El aviso de cobros vencidos es SOLO para el propietario.
   const [vencidos, setVencidos] = useState([])
@@ -61,6 +62,8 @@ export default function Inicio() {
         <h1 className="font-display text-2xl font-extrabold text-ink">{nombreUsuario ? `Hola, ${nombreUsuario}` : 'Inicio'}</h1>
         <p className="mt-1 text-sm text-ink-soft">Panel de {nombreEmp}. Accede rápido a tus módulos.</p>
       </div>
+
+      <BannerAvisos empresaId={empresaIdUsuario || empresa?.id} rol={rol} />
 
       {vencidos.length > 0 && (
         <button onClick={() => navigate('/cobros')} className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-coral-400/50 bg-coral-400/10 px-4 py-3 text-left">

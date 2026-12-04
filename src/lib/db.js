@@ -2306,3 +2306,83 @@ export async function deleteSiteMedia(id) {
   try { localStorage.setItem(LS_MEDIA, JSON.stringify(all.filter((m) => m.id !== id))) } catch {}
   return true
 }
+
+// ================================================================================
+//  AVISOS / ANUNCIOS (banner con fecha de vencimiento)
+// ================================================================================
+const LS_AVISOS = 'movtek_avisos'
+const lsAvisos = () => { try { return JSON.parse(localStorage.getItem(LS_AVISOS) || '[]') } catch { return [] } }
+const lsAvisosSave = (r) => { try { localStorage.setItem(LS_AVISOS, JSON.stringify(r)) } catch {} }
+
+// ¿El aviso le aplica a este rol, según el público elegido?
+export function avisoAplicaRol(av, rol) {
+  const g = av?.publico || 'todos'
+  if (g === 'todos') return true
+  if (g === 'oficina') return ['admin', 'admin_empresa', 'operativo'].includes(rol)
+  if (g === 'conductores') return rol === 'conductor'
+  if (g === 'propietarios') return rol === 'propietario'
+  if (g === 'mantenimiento') return rol === 'mantenimiento'
+  return false
+}
+
+// Avisos VIGENTES para un usuario (para el banner): activos, no vencidos,
+// de su empresa (o globales) y que apliquen a su rol.
+export async function listAvisosVigentes({ empresaId = null, rol = '' } = {}) {
+  const hoy = fechaLocalISO()
+  const vigente = (a) => (a.activo !== false) && (!a.hasta || String(a.hasta) >= hoy)
+  const deMiEmpresa = (a) => !a.empresa_id || (empresaId && String(a.empresa_id) === String(empresaId))
+  let rows = []
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('avisos').select('*').order('created_at', { ascending: false })
+    rows = data || []
+  } else {
+    rows = lsAvisos()
+  }
+  return rows.filter((a) => vigente(a) && deMiEmpresa(a) && avisoAplicaRol(a, rol))
+}
+
+// Avisos para la pantalla de gestión. El superadmin ve todos; el resto, los de SU empresa.
+export async function listAvisosGestion({ empresaId = null, esAdmin = false } = {}) {
+  let rows = []
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('avisos').select('*').order('created_at', { ascending: false })
+    rows = data || []
+  } else {
+    rows = lsAvisos()
+  }
+  if (esAdmin) return rows
+  return rows.filter((a) => empresaId && String(a.empresa_id) === String(empresaId))
+}
+
+export async function saveAviso(data) {
+  const fila = {
+    empresa_id: data.empresa_id || null,
+    titulo: (data.titulo || '').trim(),
+    cuerpo: data.cuerpo || '',
+    enlace: data.enlace || '',
+    publico: data.publico || 'todos',
+    nivel: data.nivel || 'normal',
+    hasta: data.hasta || null,
+    activo: data.activo !== false,
+    creado_por: data.creado_por || '',
+  }
+  if (!fila.titulo) throw new Error('El aviso necesita un título.')
+  if (isSupabaseConfigured) {
+    if (data.id) {
+      const { error } = await supabase.from('avisos').update(fila).eq('id', data.id); if (error) throw error
+      return { ...fila, id: data.id }
+    }
+    const { data: ins, error } = await supabase.from('avisos').insert(fila).select().single(); if (error) throw error
+    return ins
+  }
+  const rows = lsAvisos()
+  if (data.id) { const i = rows.findIndex((r) => r.id === data.id); if (i >= 0) rows[i] = { ...rows[i], ...fila }; }
+  else rows.unshift({ ...fila, id: newId(), created_at: new Date().toISOString() })
+  lsAvisosSave(rows)
+  return fila
+}
+
+export async function deleteAviso(id) {
+  if (isSupabaseConfigured) { const { error } = await supabase.from('avisos').delete().eq('id', id); if (error) throw error; return true }
+  lsAvisosSave(lsAvisos().filter((r) => r.id !== id)); return true
+}

@@ -19,6 +19,7 @@ import ModalCambiarPass from '../../components/ModalCambiarPass'
 import PreoperacionalCaptura from './PreoperacionalCaptura'
 import DocumentosApp from './DocumentosApp'
 import SelectorTema from '../../components/SelectorTema'
+import BannerAvisos from '../../components/BannerAvisos'
 import { ModalMant, ModalResultado, dentroPeriodo } from '../PlanMantenimiento'
 
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
@@ -472,6 +473,8 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento }) {
       <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
         <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola,</p>
         <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>{nombreCond}</h1>
+
+        <BannerAvisos empresaId={empresa?.id} rol="conductor" className="mt-4" />
 
         {!conductor && (
           <p className="mt-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: '#2a2410', color: '#f5d98a' }}>
@@ -990,6 +993,8 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
           {nombreUsuario || (condProp && `${condProp.nombres || ''} ${condProp.apellidos || ''}`.trim()) || 'Propietario'}
         </h1>
 
+        <BannerAvisos empresaId={empresa?.id} rol="propietario" className="mt-4" />
+
         {/* Secciones. Preoperacional y Rutas solo si el propietario también es conductor. */}
         <div className="mt-5 flex flex-col gap-3">
           {tambienConductor && (
@@ -1434,6 +1439,8 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
       <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
         <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Hola,</p>
         <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)', wordBreak: 'break-word' }}>{nombreUsuario || 'Mantenimiento'}</h1>
+
+        <BannerAvisos empresaId={empresa?.id} rol="mantenimiento" className="mt-4" />
 
         <div className="mt-5 flex flex-col gap-3">
           <button onClick={() => setPantalla('preop')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
