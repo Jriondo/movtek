@@ -332,7 +332,7 @@ export default function Landing() {
           <div className="mx-auto max-w-4xl px-4 py-16 sm:px-5 sm:py-20">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-mint-500/15 text-mint-600">Descargas</span>
-              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Documentos y archivos</h2>
+              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Documentación</h2>
             </div>
             <ul className="mt-10 grid gap-3 sm:grid-cols-2">
               {documentos.map((m) => (

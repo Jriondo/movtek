@@ -76,7 +76,7 @@ export default function EmpresaPublica() {
           <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
             {hayMvv && <a href="#nosotros" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Nosotros</a>}
             {galeria.length > 0 && <a href="#galeria" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Galería</a>}
-            {documentos.length > 0 && <a href="#documentos" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Documentos</a>}
+            {documentos.length > 0 && <a href="#documentos" className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink">Documentación</a>}
             <a href="/ingresar" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
@@ -160,7 +160,7 @@ export default function EmpresaPublica() {
       {documentos.length > 0 && (
         <section id="documentos" className="border-y border-cloud-line bg-cloud/40">
           <div className="mx-auto max-w-3xl px-4 py-14 sm:px-5 sm:py-16">
-            <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Documentos</h2>
+            <h2 className="text-center font-display text-3xl font-extrabold tracking-tight">Documentación</h2>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2">
               {documentos.map((m) => (
                 <li key={m.id}>
