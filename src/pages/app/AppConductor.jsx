@@ -109,7 +109,8 @@ export default function AppConductor() {
   }
   // Administrativos (superadmin, admin de empresa, operativo) → plataforma completa,
   // con los MISMOS módulos que en la web (ya es responsive y está organizada).
-  if (esAdmin || rol === 'admin_empresa' || esOperativo) {
+  // Mantenimiento en la WEB (no en el APK instalado) también usa la plataforma.
+  if (esAdmin || rol === 'admin_empresa' || esOperativo || (esMantenimiento && !esStandalone())) {
     return <Navigate to="/inicio" replace />
   }
   // Mantenimiento → app con Preoperacional y Ficha de mantenimientos (todas las empresas).

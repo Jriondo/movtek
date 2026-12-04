@@ -4,6 +4,7 @@ import { useAuth } from './context/AuthContext'
 import { useEmpresa } from './context/EmpresaContext'
 import { slugify } from './lib/db'
 import { SLUG_URL, SLUG_EMPRESA } from './lib/baseUrl'
+import { esStandalone } from './lib/pwa'
 import Layout from './components/Layout'
 
 // Si una página (trozo de código) no carga —por un despliegue nuevo o caché vieja en el
@@ -83,8 +84,10 @@ function Protected({ children }) {
   const [topeEmpresa, setTopeEmpresa] = useState(false)
   useEffect(() => { const t = setTimeout(() => setTopeEmpresa(true), 2000); return () => clearTimeout(t) }, [])
   if (loading) return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
-  // El conductor y el de mantenimiento usan la app simple (no la plataforma administrativa).
-  if (user && (esConductor || esMantenimiento) && (empresa || SLUG_EMPRESA)) {
+  // El conductor usa la app simple. El de mantenimiento usa la app SOLO dentro del APK instalado;
+  // en la plataforma web ve el panel normal (menú lateral), como admin/operativo.
+  const enAppInstalada = esStandalone()
+  if (user && (esConductor || (esMantenimiento && enAppInstalada)) && (empresa || SLUG_EMPRESA)) {
     return <Navigate to="/app" replace />
   }
   if (!user) {

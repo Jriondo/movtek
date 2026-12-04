@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, supabaseAux, isSupabaseConfigured } from '../lib/supabase'
 import { getUsuarioPorEmail, conductorRegistrable, saveUsuario, nombreConductor, correoDuplicado, getEmpresaPorSlug, empresasDeUsuario } from '../lib/db'
-import { SLUG_EMPRESA } from '../lib/baseUrl'
+import { SLUG_EMPRESA, BASENAME } from '../lib/baseUrl'
 
 // Para que el correo salga con la marca de la empresa DESDE DONDE se pidió (clave en multi-empresa).
 const EMP_Q = SLUG_EMPRESA ? `?emp=${SLUG_EMPRESA}` : ''
@@ -238,6 +238,12 @@ export function AuthProvider({ children }) {
     if (isSupabaseConfigured) {
       try { await Promise.race([supabase.auth.signOut(), new Promise((r) => setTimeout(r, 4000))]) } catch {}
     }
+    // Volver a la PORTADA pública de donde estamos: en el sitio de una empresa (subdominio
+    // o /e/<slug>) regresa a SU página; en Movtek, a la de Movtek. Así no "salta" a la general.
+    try {
+      const destino = (BASENAME && BASENAME !== '/') ? `${BASENAME}/` : '/'
+      window.location.assign(destino)
+    } catch { /* noop */ }
   }
 
   // "Ver como" permite que el admin previsualice la app con otro rol (solo demostración).
