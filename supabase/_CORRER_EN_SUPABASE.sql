@@ -92,7 +92,9 @@ begin
   if v_id is null or v_id = '' then return null; end if;
   if position('@' in v_id) > 0 then return v_id; end if;
   select email into v_email from usuarios
-  where lower(username) = lower(v_id) and coalesce(estado,'activo') <> 'inactivo'
+  where lower(username) = lower(v_id)
+    and coalesce(estado,'activo') <> 'inactivo'
+    and coalesce(rol,'') <> 'admin'   -- el SUPERADMIN entra SOLO por correo (su usuario no resuelve logins)
   order by created_at asc nulls last limit 1;
   return v_email;
 end; $$;
