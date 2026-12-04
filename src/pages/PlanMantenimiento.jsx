@@ -67,6 +67,13 @@ export default function PlanMantenimiento() {
         .map((qp) => { let v = resp[qp.id]; if (Array.isArray(v)) v = v.map((x) => x === 'Otro' && resp[qp.id + '__otro'] ? `Otro: ${resp[qp.id + '__otro']}` : x).join(', '); return `${qp.t}: ${v}` }).join(' | ')
     }
     const resTxt = (r) => r.resultado === 'realizado' ? 'Realizado' : r.resultado === 'no_realizado' ? 'No se realizó' : r.resultado === 'aplazado' ? 'Aplazado' : 'Pendiente'
+    const fFecha = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : ''
+    // Historial de aplazamientos: todas las fechas anteriores con su motivo, en orden.
+    const histAplazos = (r) => {
+      const h = Array.isArray(r.historial_aplazos) ? r.historial_aplazos : []
+      return h.map((x, i) => `${i + 1}) ${fFecha(x.fecha_anterior) || '—'} — ${x.motivo || 'sin motivo'}${x.aplazado_el ? ` (aplazado el ${fFecha(x.aplazado_el)})` : ''}`).join('\n')
+    }
+    const numAplazos = (r) => (Array.isArray(r.historial_aplazos) ? r.historial_aplazos.length : 0)
     const cols = [
       { label: 'Fecha programada', get: (r) => r.fecha_programada || '' },
       { label: 'Placa', get: (r) => r.placa || '' },
@@ -77,6 +84,8 @@ export default function PlanMantenimiento() {
         color: (r) => r.resultado === 'no_realizado' ? 'FFDC2626' : (r.resultado === 'realizado' ? 'FF16A34A' : (r.resultado === 'aplazado' ? 'FFB45309' : null)) },
       { label: 'Fecha ejecución', get: (r) => r.fecha_ejecucion || '' },
       { label: 'Motivo', get: (r) => (r.resultado && r.resultado !== 'realizado') ? (r.motivo || '') : '' },
+      { label: 'Veces aplazado', get: (r) => numAplazos(r) || '' },
+      { label: 'Historial de aplazamientos (fecha anterior y motivo)', get: (r) => histAplazos(r) },
       { label: 'Responsable', get: (r) => r.responsable || '' },
       { label: 'Detalle', get: (r) => detalle(r) },
       { label: 'Evidencias', get: (r) => Array.isArray(r.evidencias) ? r.evidencias.join('  ') : '' },
@@ -141,6 +150,14 @@ export default function PlanMantenimiento() {
                       {r.descripcion && <p className="text-sm text-ink-soft">{r.descripcion}</p>}
                       {r.responsable && <p className="text-xs text-ink-faint">Responsable: {r.responsable}</p>}
                       {r.resultado && r.resultado !== 'realizado' && r.motivo && <p className="mt-1 text-xs text-amber-700">Motivo: {r.motivo}</p>}
+                      {Array.isArray(r.historial_aplazos) && r.historial_aplazos.length > 0 && (
+                        <div className="mt-1 rounded-lg bg-amber-400/10 px-2 py-1.5">
+                          <p className="text-[11px] font-bold text-amber-700">⏳ Aplazado {r.historial_aplazos.length} {r.historial_aplazos.length === 1 ? 'vez' : 'veces'}</p>
+                          {r.historial_aplazos.map((x, i) => (
+                            <p key={i} className="text-[11px] text-amber-700/90">• {fechaCorta(x.fecha_anterior)} — {x.motivo || 'sin motivo'}</p>
+                          ))}
+                        </div>
+                      )}
                       {r.resultado === 'realizado' && r.fecha_ejecucion && <p className="mt-1 text-xs text-mint-600">Ejecutado el {r.fecha_ejecucion}</p>}
                       {Array.isArray(r.evidencias) && r.evidencias.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-2 text-xs">
@@ -200,7 +217,17 @@ export default function PlanMantenimiento() {
                       <td className="whitespace-nowrap px-3 py-2.5">{cerrado ? 'Cerrado' : 'Abierto'}</td>
                       <td className="whitespace-nowrap px-3 py-2.5"><span className={`pill ${info.cls}`}>{info.txt}</span></td>
                       <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{r.fecha_ejecucion || '—'}</td>
-                      <td className="px-3 py-2.5 max-w-[200px]">{(r.resultado && r.resultado !== 'realizado') ? (r.motivo || '—') : '—'}</td>
+                      <td className="px-3 py-2.5 max-w-[220px]">
+                        <span>{(r.resultado && r.resultado !== 'realizado') ? (r.motivo || '—') : '—'}</span>
+                        {Array.isArray(r.historial_aplazos) && r.historial_aplazos.length > 0 && (
+                          <div className="mt-1 border-t border-amber-400/30 pt-1">
+                            <p className="text-[11px] font-bold text-amber-700">⏳ Aplazado {r.historial_aplazos.length} {r.historial_aplazos.length === 1 ? 'vez' : 'veces'}:</p>
+                            {r.historial_aplazos.map((x, i) => (
+                              <p key={i} className="text-[11px] text-amber-700/90">• {fechaCorta(x.fecha_anterior)} — {x.motivo || 'sin motivo'}</p>
+                            ))}
+                          </div>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap px-3 py-2.5">{r.responsable || '—'}</td>
                       <td className="px-3 py-2.5">
                         {Array.isArray(r.evidencias) && r.evidencias.length
@@ -432,7 +459,12 @@ function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
     if (!motivo.trim()) { setErr('Escribe el motivo.'); return }
     if (reprog === null) { setErr('Indica si desea realizarla otro día.'); return }
     if (reprog && !nuevaFecha) { setErr('Elige la nueva fecha.'); return }
-    if (reprog) return guardarCaso({ resultado: 'aplazado', estado_caso: 'abierto', motivo: motivo.trim(), fecha_programada: nuevaFecha })
+    if (reprog) {
+      // Historial de aplazamientos: guardamos la fecha que tenía y el motivo, cada vez que se aplaza.
+      const previo = Array.isArray(r.historial_aplazos) ? r.historial_aplazos : []
+      const entrada = { fecha_anterior: r.fecha_programada || '', motivo: motivo.trim(), aplazado_el: fechaLocalISO() }
+      return guardarCaso({ resultado: 'aplazado', estado_caso: 'abierto', motivo: motivo.trim(), fecha_programada: nuevaFecha, historial_aplazos: [...previo, entrada] })
+    }
     return guardarCaso({ resultado: tipo, estado_caso: 'cerrado', motivo: motivo.trim() })
   }
 

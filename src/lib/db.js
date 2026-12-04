@@ -1668,14 +1668,9 @@ export async function listMantPlan({ empresaId = null, vehiculoId = '' } = {}) {
 export async function saveMantPlan(data) {
   const payload = { ...data, ...calcularProximo(data) }
   if (isSupabaseConfigured) {
-    if (payload.id) {
-      const { id, created_at, ...rest } = payload
-      const { data: d, error } = await supabase.from('mantenimiento_plan').update(nulls(rest)).eq('id', id).select().single()
-      if (error) throw error; return d
-    }
-    delete payload.id
-    const { data: d, error } = await supabase.from('mantenimiento_plan').insert(nulls(payload)).select().single()
-    if (error) throw error; return d
+    // Tolerante: si falta una columna nueva (p. ej. 'historial_aplazos' antes de correr
+    // el SQL) la omite y reintenta, para no romper el guardado.
+    return await guardarFilaTolerante('mantenimiento_plan', payload)
   }
   const rows = lsAllMP()
   if (payload.id) { const i = rows.findIndex((r) => String(r.id) === String(payload.id)); if (i >= 0) rows[i] = { ...rows[i], ...payload }; lsSaveMP(rows); return rows[i] }

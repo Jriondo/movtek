@@ -44,6 +44,8 @@ alter table mantenimiento_plan add column if not exists motivo text;
 alter table mantenimiento_plan add column if not exists fecha_ejecucion date;
 alter table mantenimiento_plan add column if not exists respuestas jsonb default '{}'::jsonb;
 alter table mantenimiento_plan add column if not exists evidencias jsonb default '[]'::jsonb;
+-- Historial de aplazamientos: guarda cada fecha anterior y su motivo cuando se reprograma.
+alter table mantenimiento_plan add column if not exists historial_aplazos jsonb default '[]'::jsonb;
 alter table empresas add column if not exists mant_preguntas jsonb default '[]'::jsonb;
 alter table empresas add column if not exists mant_tipos jsonb default '[]'::jsonb;
 
