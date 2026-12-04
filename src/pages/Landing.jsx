@@ -2,47 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listEmpresasPublicas, getSiteContent, listSiteMedia } from '../lib/db'
 import { linkEmpresa } from '../lib/baseUrl'
+import { DEF_HERO, DEF_CONTACTO, DEF_FUNCIONES, DEF_PASOS, DEF_CTA, pick } from '../lib/contenidoDefaults'
 import movtekLogo from '../assets/movtek-logo.webp'
-
-// Valores por defecto: si el superadministrador aún no ha editado nada, la página
-// se ve igual que siempre (nunca queda en blanco).
-const DEF_HERO = {
-  badge: 'Transporte especial · Colombia',
-  titulo: 'El software que pone a rodar tu',
-  destacado: 'empresa de transporte',
-  subtitulo: 'FUEC electrónico, preoperacionales, flota, conductores y reportes en un solo lugar. Cada empresa con su propia marca y su propio acceso.',
-  btn1: 'Entra a tu empresa',
-  btn2: 'Ingresar a Movtek',
-}
-const DEF_CONTACTO = {
-  whatsapp: '573000000000',
-  correo: 'contacto@movtek.co',
-  telefono: '+57 (1) 600 0000',
-  ciudad: 'Bogotá, Colombia',
-  horario: 'Lun – Vie · 8:00 a. m. – 6:00 p. m.',
-}
-// Usa el valor guardado solo si no está vacío; si no, el de por defecto.
-const pick = (a, b) => (a == null || String(a).trim() === '' ? b : a)
 
 // Página pública de Movtek (movtek.co, sin subdominio y sin sesión).
 // Lee las empresas (función pública) para mostrar sus logos y enviar a cada
-// una a su propio subdominio.
+// una a su propio subdominio. Los textos se pueden editar desde "Contenido del sitio".
 
-const FUNCIONES = [
-  { ic: '📄', t: 'FUEC electrónico', d: 'Genera, imprime y verifica por QR el Formato Único de Extracto del Contrato en segundos.', span: 'lg:col-span-2' },
-  { ic: '✅', t: 'Preoperacionales', d: 'Inspección diaria del vehículo desde el móvil, con evidencias y reportes automáticos.' },
-  { ic: '🚐', t: 'Flota y mantenimiento', d: 'Vehículos, propietarios y ficha de mantenimiento al día.' },
-  { ic: '🛣️', t: 'Plan de rodamiento', d: 'Programa y controla el rodamiento de cada vehículo y cuándo le toca.' },
-  { ic: '👥', t: 'Conductores y clientes', d: 'Base única de conductores, propietarios, transportadoras y clientes, sin duplicados.' },
-  { ic: '📊', t: 'Reportes y cobros', d: 'Historial, reportes y control de cobros para tener el negocio bajo control.', span: 'lg:col-span-2' },
-  { ic: '📱', t: 'App instalable', d: 'Cada empresa con su marca: instálala en el celular como una app, sin tiendas.' },
-]
-
-const PASOS = [
-  { n: '1', t: 'Elige tu empresa', d: 'Busca tu empresa y entra a su plataforma con la marca y el dominio propios.' },
-  { n: '2', t: 'Ingresa con tu usuario', d: 'Administrador, operativo, propietario o conductor: cada quien ve lo suyo.' },
-  { n: '3', t: 'Opera desde el celular', d: 'FUEC, preoperacionales y flota al instante, en el computador o en el móvil.' },
-]
+// En el "bento" de funciones, la 1.ª y la penúltima tarjeta van más anchas.
+const spanFuncion = (i, total) => (i === 0 || i === total - 2 ? 'lg:col-span-2' : '')
 
 const CHIPS = ['FUEC con QR', '100% en la nube', 'Tu marca, tu dominio', 'Funciona en el celular']
 
@@ -96,6 +64,9 @@ export default function Landing() {
   const [empresas, setEmpresas] = useState([])
   const [hero, setHero] = useState(DEF_HERO)
   const [contacto, setContacto] = useState(DEF_CONTACTO)
+  const [funciones, setFunciones] = useState(DEF_FUNCIONES)
+  const [pasos, setPasos] = useState(DEF_PASOS)
+  const [cta, setCta] = useState(DEF_CTA)
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
 
@@ -113,6 +84,9 @@ export default function Landing() {
         if (!vivo) return
         if (c?.hero) setHero({ ...DEF_HERO, ...c.hero })
         if (c?.contacto) setContacto({ ...DEF_CONTACTO, ...c.contacto })
+        if (c?.funciones?.items?.length) setFunciones({ ...DEF_FUNCIONES, ...c.funciones })
+        if (c?.pasos?.items?.length) setPasos({ ...DEF_PASOS, ...c.pasos })
+        if (c?.cta) setCta({ ...DEF_CTA, ...c.cta })
       } catch { /* si falla, quedan los valores por defecto */ }
     })()
     ;(async () => {
@@ -234,12 +208,12 @@ export default function Landing() {
       <section id="funciones" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
         <div className="mx-auto max-w-2xl text-center">
           <span className="pill bg-brand-50 text-brand-600">Todo integrado</span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Todo lo que tu operación necesita</h2>
-          <p className="mt-3 text-ink-soft">Pensado para las empresas de transporte especial de pasajeros en Colombia.</p>
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{pick(funciones.titulo, DEF_FUNCIONES.titulo)}</h2>
+          <p className="mt-3 text-ink-soft">{pick(funciones.subtitulo, DEF_FUNCIONES.subtitulo)}</p>
         </div>
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {FUNCIONES.map((f) => (
-            <div key={f.t} className={`group relative overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-glow ${f.span || ''}`}>
+          {(funciones.items || []).map((f, i, arr) => (
+            <div key={i} className={`group relative overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-glow ${spanFuncion(i, arr.length)}`}>
               <span className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-brand-500/5 transition group-hover:bg-brand-500/10" />
               <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-2xl shadow-glow">{f.ic}</div>
               <h3 className="mt-4 font-display text-lg font-bold text-ink">{f.t}</h3>
@@ -253,13 +227,13 @@ export default function Landing() {
       <section id="como" className="border-y border-cloud-line bg-cloud/40">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
-            <span className="pill bg-mint-500/15 text-mint-600">En 3 pasos</span>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Empezar es así de simple</h2>
+            <span className="pill bg-mint-500/15 text-mint-600">En {(pasos.items || []).length} pasos</span>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{pick(pasos.titulo, DEF_PASOS.titulo)}</h2>
           </div>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {PASOS.map((p) => (
-              <div key={p.n} className="relative rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-ink font-display text-xl font-extrabold text-white">{p.n}</div>
+            {(pasos.items || []).map((p, i) => (
+              <div key={i} className="relative rounded-2xl border border-cloud-line bg-white p-7 shadow-card">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-ink font-display text-xl font-extrabold text-white">{i + 1}</div>
                 <h3 className="mt-4 font-display text-lg font-bold text-ink">{p.t}</h3>
                 <p className="mt-1.5 text-sm text-ink-soft">{p.d}</p>
               </div>
@@ -274,10 +248,9 @@ export default function Landing() {
           <div className="pointer-events-none absolute -left-16 -top-16 h-72 w-72 rounded-full bg-brand-600 opacity-40 blur-[110px]" />
           <div className="pointer-events-none absolute -right-16 -bottom-16 h-72 w-72 rounded-full bg-mint-500 opacity-30 blur-[110px]" />
           <span className="relative inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">Acceso por empresa</span>
-          <h2 className="relative mt-5 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">¿Listo para digitalizar tu operación?</h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-white/70">
-            Abre el directorio y toca el logo de tu empresa para ir a tu plataforma con tu marca.
-            Lleva el FUEC, los preoperacionales y tu flota a un solo lugar.
+          <h2 className="relative mt-5 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{pick(cta.titulo, DEF_CTA.titulo)}</h2>
+          <p className="relative mx-auto mt-3 max-w-xl whitespace-pre-line text-white/70">
+            {pick(cta.texto, DEF_CTA.texto)}
           </p>
           <div className="relative mt-8 flex flex-wrap justify-center gap-3">
             <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary inline-flex items-center gap-2 px-7 py-3.5 text-base">

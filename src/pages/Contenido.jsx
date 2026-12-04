@@ -5,6 +5,7 @@ import {
   listSiteMedia, addSiteMedia, deleteSiteMedia,
 } from '../lib/db'
 import { subirMedia } from '../lib/storage'
+import { DEF_FUNCIONES, DEF_PASOS, DEF_CTA } from '../lib/contenidoDefaults'
 
 // Lee un archivo del computador y lo entrega como dataURL (para subirlo a Storage).
 function leerArchivo(file) {
@@ -144,10 +145,29 @@ export default function Contenido() {
   useEffect(() => {
     setCargando(true); setMsg('')
     setTab(esLanding ? 'textos' : 'descripcion')
-    getSiteContent(empresaId).then((c) => setCont(c || {})).catch(() => setCont({})).finally(() => setCargando(false))
+    getSiteContent(empresaId).then((c) => {
+      // En la landing, si aún no se han editado las secciones, se parte de los
+      // textos actuales para que el editor aparezca lleno y solo se retoque.
+      const base = (ambito === 'landing') ? { funciones: DEF_FUNCIONES, pasos: DEF_PASOS, cta: DEF_CTA } : {}
+      setCont({ ...base, ...(c || {}) })
+    }).catch(() => setCont({})).finally(() => setCargando(false))
   }, [ambito])
 
   const set = (clave, campo, valor) => setCont((c) => ({ ...c, [clave]: { ...(c[clave] || {}), [campo]: valor } }))
+  // Edición de listas (funciones, pasos).
+  const setItem = (clave, idx, campo, v) => setCont((c) => { const b = c[clave] || {}; const items = [...(b.items || [])]; items[idx] = { ...items[idx], [campo]: v }; return { ...c, [clave]: { ...b, items } } })
+  const addItem = (clave, nuevo) => setCont((c) => { const b = c[clave] || {}; return { ...c, [clave]: { ...b, items: [...(b.items || []), nuevo] } } })
+  const delItem = (clave, idx) => setCont((c) => { const b = c[clave] || {}; return { ...c, [clave]: { ...b, items: (b.items || []).filter((_, i) => i !== idx) } } })
+  const moveItem = (clave, idx, dir) => setCont((c) => { const b = c[clave] || {}; const items = [...(b.items || [])]; const j = idx + dir; if (j < 0 || j >= items.length) return c;[items[idx], items[j]] = [items[j], items[idx]]; return { ...c, [clave]: { ...b, items } } })
+
+  async function guardarVarias(claves) {
+    setGuardando(true); setMsg('')
+    try {
+      for (const k of claves) await saveSiteContent(k, cont[k] || {}, empresaId)
+      setMsg('✅ Guardado. Los cambios ya se ven en la página.')
+    } catch (e) { setMsg('⚠️ No se pudo guardar: ' + (e?.message || e)) }
+    setGuardando(false)
+  }
 
   async function guardar(clave) {
     setGuardando(true); setMsg('')
@@ -169,12 +189,15 @@ export default function Contenido() {
     )
   }
 
-  const tabsLanding = [['textos', '📝 Textos'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
+  const tabsLanding = [['textos', '📝 Textos'], ['secciones', '🧩 Secciones'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
   const tabsEmpresa = [['descripcion', '📝 Descripción'], ['contacto', '📞 Contacto'], ['galeria', '🖼️ Galería'], ['documentos', '📄 Documentos']]
   const tabs = esLanding ? tabsLanding : tabsEmpresa
   const hero = cont.hero || {}
   const contacto = cont.contacto || {}
   const desc = cont.descripcion || {}
+  const funciones = cont.funciones || DEF_FUNCIONES
+  const pasos = cont.pasos || DEF_PASOS
+  const cta = cont.cta || DEF_CTA
 
   return (
     <div className="flex flex-col gap-5">
@@ -219,6 +242,72 @@ export default function Contenido() {
                 <Campo label="Texto del botón secundario" valor={hero.btn2} ph="Conocer funciones" onChange={(v) => set('hero', 'btn2', v)} />
               </div>
               <div><button className="btn-primary" disabled={guardando} onClick={() => guardar('hero')}>{guardando ? 'Guardando…' : 'Guardar textos'}</button></div>
+            </div>
+          )}
+
+          {/* SECCIONES (solo landing): funciones, pasos y llamado final */}
+          {tab === 'secciones' && esLanding && (
+            <div className="flex flex-col gap-8">
+              {/* Funciones */}
+              <div className="flex flex-col gap-3">
+                <h3 className="font-display text-lg font-bold text-ink">Sección “Funciones”</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Campo label="Título de la sección" valor={funciones.titulo} onChange={(v) => set('funciones', 'titulo', v)} />
+                  <Campo label="Texto debajo del título" valor={funciones.subtitulo} onChange={(v) => set('funciones', 'subtitulo', v)} />
+                </div>
+                <div className="flex flex-col gap-3">
+                  {(funciones.items || []).map((f, i, arr) => (
+                    <div key={i} className="rounded-xl border border-cloud-line bg-cloud/40 p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-ink-faint">Tarjeta {i + 1}</span>
+                        <div className="flex gap-1">
+                          <button className="btn-ghost px-2 py-1 text-xs" disabled={i === 0} onClick={() => moveItem('funciones', i, -1)}>↑</button>
+                          <button className="btn-ghost px-2 py-1 text-xs" disabled={i === arr.length - 1} onClick={() => moveItem('funciones', i, 1)}>↓</button>
+                          <button className="btn-ghost px-2 py-1 text-xs text-coral-500" onClick={() => delItem('funciones', i)}>Quitar</button>
+                        </div>
+                      </div>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-[70px,1fr]">
+                        <Campo label="Icono" valor={f.ic} ph="📄" onChange={(v) => setItem('funciones', i, 'ic', v)} />
+                        <Campo label="Título" valor={f.t} onChange={(v) => setItem('funciones', i, 't', v)} />
+                      </div>
+                      <div className="mt-2"><Campo label="Descripción" area valor={f.d} onChange={(v) => setItem('funciones', i, 'd', v)} /></div>
+                    </div>
+                  ))}
+                  <div><button className="btn-ghost" onClick={() => addItem('funciones', { ic: '⭐', t: 'Nueva función', d: '' })}>➕ Agregar función</button></div>
+                </div>
+              </div>
+
+              {/* Pasos */}
+              <div className="flex flex-col gap-3 border-t border-cloud-line pt-6">
+                <h3 className="font-display text-lg font-bold text-ink">Sección “Cómo funciona”</h3>
+                <Campo label="Título de la sección" valor={pasos.titulo} onChange={(v) => set('pasos', 'titulo', v)} />
+                <div className="flex flex-col gap-3">
+                  {(pasos.items || []).map((p, i, arr) => (
+                    <div key={i} className="rounded-xl border border-cloud-line bg-cloud/40 p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-ink-faint">Paso {i + 1}</span>
+                        <div className="flex gap-1">
+                          <button className="btn-ghost px-2 py-1 text-xs" disabled={i === 0} onClick={() => moveItem('pasos', i, -1)}>↑</button>
+                          <button className="btn-ghost px-2 py-1 text-xs" disabled={i === arr.length - 1} onClick={() => moveItem('pasos', i, 1)}>↓</button>
+                          <button className="btn-ghost px-2 py-1 text-xs text-coral-500" onClick={() => delItem('pasos', i)}>Quitar</button>
+                        </div>
+                      </div>
+                      <div className="mt-2"><Campo label="Título" valor={p.t} onChange={(v) => setItem('pasos', i, 't', v)} /></div>
+                      <div className="mt-2"><Campo label="Descripción" area valor={p.d} onChange={(v) => setItem('pasos', i, 'd', v)} /></div>
+                    </div>
+                  ))}
+                  <div><button className="btn-ghost" onClick={() => addItem('pasos', { t: 'Nuevo paso', d: '' })}>➕ Agregar paso</button></div>
+                </div>
+              </div>
+
+              {/* Llamado final */}
+              <div className="flex flex-col gap-3 border-t border-cloud-line pt-6">
+                <h3 className="font-display text-lg font-bold text-ink">Llamado final</h3>
+                <Campo label="Título" valor={cta.titulo} onChange={(v) => set('cta', 'titulo', v)} />
+                <Campo label="Texto" area valor={cta.texto} onChange={(v) => set('cta', 'texto', v)} />
+              </div>
+
+              <div><button className="btn-primary" disabled={guardando} onClick={() => guardarVarias(['funciones', 'pasos', 'cta'])}>{guardando ? 'Guardando…' : 'Guardar secciones'}</button></div>
             </div>
           )}
 
