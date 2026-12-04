@@ -1026,9 +1026,23 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
   )
 }
 
-// Panel de MANTENIMIENTO (todas las empresas): dos cosas →
-//   1) Preoperacional: hacer la revisión de un vehículo y ver quién la hizo hoy.
-//   2) Ficha de mantenimientos: registrar mantenimientos, ver pendientes y los últimos.
+// De una preoperacional con novedad, saca los ítems marcados Regular/Malo con su observación.
+function itemsNovedad(r) {
+  const out = []
+  const resp = r?.respuestas || {}
+  const obs = r?.observaciones || {}
+  const preg = Array.isArray(r?.preguntas) ? r.preguntas : []
+  const tituloDe = (k) => (preg.find((p) => p.key === k)?.titulo) || k
+  for (const k of Object.keys(resp)) {
+    const v = resp[k]
+    if (v === 'R' || v === 'M') out.push({ titulo: tituloDe(k), nivel: v, obs: (obs[k] || '').trim() })
+  }
+  return out
+}
+
+// Panel de MANTENIMIENTO (todas las empresas). El técnico atiende TODA la empresa:
+//   1) Preoperacional: hacer la revisión de un vehículo y ver las novedades de todos.
+//   2) Ficha de mantenimientos: registrar y ver todos los mantenimientos programados.
 // Se usa como app completa (solo mecánico) o embebido en la app del propietario/conductor
 // cuando el mecánico también tiene esa ficha. Si viene `onBack`, muestra "← Volver".
 function PanelMantenimiento({ empresa, onLogout, onBack }) {
@@ -1036,13 +1050,14 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
   const primary = empresa?.color_primario || '#16a34a'
   const hoy = fechaLocalISO()
   const [pantalla, setPantalla] = useState('home')   // home | preop | preopCaptura | ficha
-  const [seccion, setSeccion] = useState('pend')      // (dentro de ficha) pend | ultimos
+  const [seccion, setSeccion] = useState('plan')      // (ficha) plan | ultimos
+  const [preopTab, setPreopTab] = useState('hacer')   // (preop) hacer | novedades
   const [vehSel, setVehSel] = useState(null)
   const [vehiculos, setVehiculos] = useState([])
   const [planes, setPlanes] = useState([])
   const [registros, setRegistros] = useState([])
   const [kmPorVeh, setKmPorVeh] = useState({})
-  const [preopsHoy, setPreopsHoy] = useState([])
+  const [preops, setPreops] = useState([])
   const [tipos, setTipos] = useState(MANT_TIPOS_DEFAULT)
   const [cargando, setCargando] = useState(true)
   const [modalReg, setModalReg] = useState(null)
@@ -1071,7 +1086,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
       if (!km[k] || fh > km[k].fh) km[k] = { km: r.kilometraje, fh }
     }
     setKmPorVeh(Object.fromEntries(Object.entries(km).map(([k, v]) => [k, v.km])))
-    setPreopsHoy(preops.filter((r) => (r.fecha || '') === hoy))
+    setPreops(preops)
     getMantTipos(empresa.id).then(setTipos).catch(() => {})
     setCargando(false)
   }
@@ -1083,18 +1098,21 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
     ok: { label: '🟢 Al día', bg: 'var(--app-surface-2)', color: '#9ff0c2' },
   }
 
-  const pendientes = useMemo(() => {
-    const out = []
-    for (const p of planes) {
+  // TODOS los planes de la empresa, con su estado y ordenados por urgencia (el técnico ve todo).
+  const planesOrden = useMemo(() => {
+    const peso = { vencido: 0, proximo: 1, ok: 2 }
+    return planes.map((p) => {
       const km = kmPorVeh[String(p.vehiculo_id)] || ''
       const est = estadoMantenimiento(p, km)
-      if (est === 'ok') continue
       const veh = vehiculos.find((v) => String(v.id) === String(p.vehiculo_id))
-      out.push({ plan: p, veh, est, km })
-    }
-    return out.sort((a, b) => (a.est === b.est ? 0 : a.est === 'vencido' ? -1 : 1))
+      return { plan: p, veh, est, km }
+    }).sort((a, b) => (peso[a.est] - peso[b.est]) || String(a.veh?.placa || a.plan.placa || '').localeCompare(String(b.veh?.placa || b.plan.placa || '')))
   }, [planes, kmPorVeh, vehiculos])
+  const pendientes = useMemo(() => planesOrden.filter((x) => x.est !== 'ok'), [planesOrden])
 
+  const preopsHoy = useMemo(() => preops.filter((r) => (r.fecha || '') === hoy), [preops, hoy])
+  // Novedades de TODA la empresa (qué salió en las preoperacionales), más recientes primero.
+  const novedades = useMemo(() => preops.filter((r) => r.estado_general === 'novedad').slice(0, 60), [preops])
   const vehConPreop = useMemo(() => new Set(preopsHoy.map((r) => String(r.vehiculo_id))), [preopsHoy])
   const sinPreop = useMemo(() => vehiculos.filter((v) => !vehConPreop.has(String(v.id))), [vehiculos, vehConPreop])
 
@@ -1105,6 +1123,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
   }
 
   const nombreTipoPreop = (t) => t === TIPO.TALLER ? '🔧 En taller' : t === TIPO.DESCANSO ? '🛌 En descanso' : '📋 Preoperacional'
+  const fFecha = (iso) => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('es', { day: '2-digit', month: 'short' }) : '—'
 
   const Header = ({ atras }) => (
     <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
@@ -1135,13 +1154,24 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
         <Header atras={() => setPantalla('home')} />
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
           <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>📋 Preoperacional</h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--app-text-soft)' }}>Elige el vehículo para hacer la revisión.</p>
+
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button onClick={() => setPreopTab('hacer')} className="rounded-xl py-2.5 text-sm font-extrabold"
+              style={preopTab === 'hacer' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+              ✍️ Hacer / del día
+            </button>
+            <button onClick={() => setPreopTab('novedades')} className="rounded-xl py-2.5 text-sm font-extrabold"
+              style={preopTab === 'novedades' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+              ⚠️ Novedades{novedades.length ? ` (${novedades.length})` : ''}
+            </button>
+          </div>
 
           {cargando ? (
             <p className="mt-5 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
-          ) : (
+          ) : preopTab === 'hacer' ? (
             <>
-              <div className="mt-4 flex flex-col gap-2">
+              <p className="mt-4 text-sm" style={{ color: 'var(--app-text-soft)' }}>Elige el vehículo para hacer la revisión.</p>
+              <div className="mt-2 flex flex-col gap-2">
                 {vehiculos.length === 0 ? (
                   <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay vehículos registrados.</p>
                 ) : vehiculos.map((v) => {
@@ -1181,6 +1211,37 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
                 </div>
               )}
             </>
+          ) : (
+            <div className="mt-4 flex flex-col gap-2">
+              <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Lo que salió en las preoperacionales de <b>toda la empresa</b>.</p>
+              {novedades.length === 0 ? (
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ Sin novedades. Las preoperacionales salieron bien.</p>
+              ) : novedades.map((r) => {
+                const items = itemsNovedad(r)
+                return (
+                  <div key={r.id} className="rounded-xl border px-3 py-3" style={{ borderColor: '#5a2a2a', background: 'var(--app-surface)' }}>
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'}</span>
+                      <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {r.numero_interno || '—'}</span>
+                      <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#3a1510', color: '#ffb4a2' }}>⚠️ Novedad</span>
+                    </div>
+                    <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.conductor_nombre || '—'} · {fFecha(r.fecha)}{r.hora ? ` ${r.hora}` : ''}{r.kilometraje ? ` · ${Number(r.kilometraje).toLocaleString()} km` : ''}</p>
+                    {items.length > 0 ? (
+                      <ul className="mt-2 flex flex-col gap-1">
+                        {items.map((it, i) => (
+                          <li key={i} className="rounded-lg px-2.5 py-1.5 text-xs" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>
+                            <b style={{ color: it.nivel === 'M' ? '#ffb4a2' : '#ffd98a' }}>{it.nivel === 'M' ? '🔴 Malo' : '🟠 Regular'}:</b> {it.titulo}
+                            {it.obs ? <span style={{ color: 'var(--app-text-soft)' }}> — {it.obs}</span> : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>Reportó novedad (sin detalle por ítem).</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           )}
         </div>
         {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
@@ -1203,9 +1264,9 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
           </button>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <button onClick={() => setSeccion('pend')} className="rounded-xl py-2.5 text-sm font-extrabold"
-              style={seccion === 'pend' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
-              🔧 Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
+            <button onClick={() => setSeccion('plan')} className="rounded-xl py-2.5 text-sm font-extrabold"
+              style={seccion === 'plan' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+              🔧 Mantenimientos{pendientes.length ? ` (${pendientes.length} por hacer)` : ''}
             </button>
             <button onClick={() => setSeccion('ultimos')} className="rounded-xl py-2.5 text-sm font-extrabold"
               style={seccion === 'ultimos' ? { background: primary, color: '#042012' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
@@ -1215,11 +1276,14 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
 
           {cargando ? (
             <p className="mt-5 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
-          ) : seccion === 'pend' ? (
+          ) : seccion === 'plan' ? (
             <div className="mt-4 flex flex-col gap-2">
-              {pendientes.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ No hay mantenimientos pendientes. Todo al día.</p>
-              ) : pendientes.map(({ plan, veh, est, km }) => (
+              {pendientes.length > 0 && (
+                <p className="rounded-xl px-4 py-2.5 text-xs font-bold" style={{ background: '#33280d', color: '#ffd98a' }}>⚠️ {pendientes.length} mantenimiento(s) por hacer (vencido/próximo). Los demás están al día.</p>
+              )}
+              {planesOrden.length === 0 ? (
+                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Aún no hay mantenimientos programados. Créalos en la plataforma (módulo Mantenimiento).</p>
+              ) : planesOrden.map(({ plan, veh, est, km }) => (
                 <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                   <div className="flex items-center gap-2">
                     <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{veh?.placa || plan.placa || '—'}</span>
@@ -1271,7 +1335,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
             <span className="text-3xl">📋</span>
             <span>
               <span className="block font-display text-lg font-extrabold">Preoperacional</span>
-              <span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Revisar un vehículo y ver las del día</span>
+              <span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Revisar y ver novedades de toda la empresa</span>
             </span>
             {sinPreop.length > 0 && !cargando && <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white" style={{ background: '#d97706' }}>{sinPreop.length}</span>}
           </button>
@@ -1280,7 +1344,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
             <span className="text-3xl">🔧</span>
             <span>
               <span className="block font-display text-lg font-extrabold">Ficha de mantenimientos</span>
-              <span className="block text-sm text-white/85">Registrar y ver pendientes</span>
+              <span className="block text-sm text-white/85">Registrar y ver todos los mantenimientos</span>
             </span>
             {nVenc > 0 && !cargando && <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nVenc}</span>}
           </button>
