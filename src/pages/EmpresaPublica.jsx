@@ -20,13 +20,13 @@ const CHIPS = ['FUEC verificable por QR', 'Preoperacional diario', 'Flota contro
 function TemaSwitch() {
   const [t, setT] = useState(getTema())
   const cambiar = (v) => { setT(v); setTema(v) }
-  const opc = [['light', '☀️', 'Claro'], ['dark', '🌙', 'Oscuro'], ['auto', '🖥️', 'Auto']]
+  const opc = [['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Auto']]
   return (
-    <div className="flex items-center gap-0.5 rounded-full border border-cloud-line bg-cloud/60 p-0.5">
-      {opc.map(([v, ic, lbl]) => (
-        <button key={v} onClick={() => cambiar(v)} title={lbl} aria-label={`Ver en modo ${lbl}`}
-          className={`grid h-8 w-8 place-items-center rounded-full text-sm transition ${t === v ? 'bg-brand-500 text-white shadow-glow' : 'text-ink-soft hover:bg-white'}`}>
-          {ic}
+    <div className="inline-flex items-center gap-1 rounded-full border border-cloud-line bg-cloud/50 p-0.5 text-[11px]">
+      {opc.map(([v, lbl]) => (
+        <button key={v} onClick={() => cambiar(v)} title={`Ver en modo ${lbl}`} aria-label={`Ver en modo ${lbl}`}
+          className={`rounded-full px-2.5 py-1 font-semibold transition ${t === v ? 'bg-white text-ink shadow-sm' : 'text-ink-faint hover:text-ink-soft'}`}>
+          {lbl}
         </button>
       ))}
     </div>
@@ -205,7 +205,6 @@ export default function EmpresaPublica() {
             {hayDocumentos && <a href="#documentos" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Documentos</a>}
             {hayClientes && <a href="#clientes" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Clientes</a>}
             <a href="#contacto" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Contáctanos</a>
-            <TemaSwitch />
             <a href={ingresarHref} target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
@@ -473,6 +472,7 @@ export default function EmpresaPublica() {
             <span>con tecnología de</span>
             <img src={movtekLogo} alt="Movtek" className="h-5 w-auto object-contain opacity-80" />
           </div>
+          <div className="mt-4"><TemaSwitch /></div>
         </div>
       </footer>
     </div>
