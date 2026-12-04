@@ -50,27 +50,39 @@ Deno.serve(async (req) => {
 
     // Marca de la empresa.
     const { data: e } = await supabase.from('empresas').select('slug,logo_url,nombre,color_primario').eq('id', empresa_id).single()
-    const slug = e?.slug || '', logo = e?.logo_url || '', nombreEmp = e?.nombre || 'Movtek'
+    const slug = e?.slug || '', nombreEmp = e?.nombre || 'Movtek'
     const color = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(e?.color_primario || '') ? e!.color_primario : '#16a34a'
     const base = slug ? `https://${slug}.movtek.co` : 'https://movtek.co'
     const link = `${base}${enlace || '/'}`
+    const tit = titulo || 'Aviso'
+    const cue = cuerpo || ''
 
-    const html = `<!doctype html><html><body style="margin:0;background:#f6f6fc;font-family:Arial,Helvetica,sans-serif;color:#1a1830">
-  <div style="max-width:560px;margin:0 auto;padding:24px">
-    <div style="background:#fff;border:1px solid #e8e6f4;border-radius:16px;overflow:hidden">
-      <div style="background:${color};padding:18px 24px;color:#fff">
-        ${logo ? `<img src="${esc(logo)}" alt="${esc(nombreEmp)}" style="max-height:34px;max-width:170px;object-fit:contain">` : `<strong style="font-size:18px">${esc(nombreEmp)}</strong>`}
-      </div>
-      <div style="padding:24px">
-        <h1 style="margin:0 0 10px;font-size:20px">${esc(titulo || 'Aviso')}</h1>
-        <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#45435a">${esc(cuerpo || '')}</p>
-        <a href="${esc(link)}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px;font-size:15px">Abrir en la plataforma</a>
-        <p style="margin:18px 0 0;font-size:12px;color:#8a88a0">Si el botón no abre, copia este enlace:<br>${esc(link)}</p>
-      </div>
-    </div>
-    <p style="text-align:center;font-size:12px;color:#8a88a0;margin:16px 0 0">${esc(nombreEmp)} · enviado por Movtek</p>
+    // Diseño sencillo y "transaccional" (texto, sin banner ni botón grande): así Gmail
+    // lo trata como un mensaje normal y tiende a dejarlo en la bandeja Principal.
+    const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1a1830">
+  <div style="max-width:560px;margin:0 auto;padding:20px 22px;font-size:15px;line-height:1.55">
+    <p style="margin:0 0 14px">Hola,</p>
+    <p style="margin:0 0 6px"><strong style="font-size:16px">${esc(tit)}</strong></p>
+    <p style="margin:0 0 16px;color:#33313f">${esc(cue)}</p>
+    <p style="margin:0 0 16px">Puedes verlo aquí: <a href="${esc(link)}" style="color:${color};font-weight:bold">${esc(link)}</a></p>
+    <p style="margin:0;color:#45435a">Gracias,<br>${esc(nombreEmp)}</p>
+    <hr style="border:none;border-top:1px solid #ececf3;margin:18px 0 10px">
+    <p style="margin:0;font-size:12px;color:#9a98ac">Mensaje automático de ${esc(nombreEmp)} · plataforma Movtek.</p>
   </div>
 </body></html>`
+
+    const text = `Hola,
+
+${tit}
+
+${cue}
+
+Puedes verlo aquí: ${link}
+
+Gracias,
+${nombreEmp}
+
+— Mensaje automático de ${nombreEmp} · plataforma Movtek.`
 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -78,8 +90,10 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: MAIL_FROM,
         to: lista,
+        reply_to: 'avisos@movtek.co',
         subject: `${asunto || 'Aviso'} · ${nombreEmp}`,
         html,
+        text,
       }),
     })
     const out = await res.json().catch(() => ({}))
