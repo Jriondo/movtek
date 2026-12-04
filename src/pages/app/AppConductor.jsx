@@ -1394,8 +1394,14 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
                     {km !== '' ? <> · actual {Number(km).toLocaleString()} km</> : ''}
                   </p>
                   {plan.resultado !== 'realizado' && (
-                    <button onClick={() => setModalResultado({ r: plan, tipo: 'realizado', nuevo: false })}
-                      className="mt-2 w-full rounded-lg px-3 py-2 text-xs font-extrabold" style={{ background: primary, color: '#042012' }}>✓ Registrar este mantenimiento</button>
+                    <div className="mt-2 grid grid-cols-3 gap-1.5">
+                      <button onClick={() => setModalResultado({ r: plan, tipo: 'realizado', nuevo: false })}
+                        className="rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>✓ Se realizó</button>
+                      <button onClick={() => setModalResultado({ r: plan, tipo: 'aplazado', nuevo: false })}
+                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: '#33280d', color: '#ffd98a' }}>⏳ Se aplazó</button>
+                      <button onClick={() => setModalResultado({ r: plan, tipo: 'no_realizado', nuevo: false })}
+                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: '#3a1510', color: '#ffb4a2' }}>✕ No se realizó</button>
+                    </div>
                   )}
                 </div>
               ))}
