@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { listEmpresasPublicas } from '../lib/db'
 import { linkEmpresa } from '../lib/baseUrl'
 import movtekLogo from '../assets/movtek-logo.webp'
 
 // Directorio público de empresas: se abre en otra pestaña desde la página principal.
 // Muestra el logo de cada empresa; al tocarlo, lleva a su propia plataforma (subdominio).
-
-const esMaestra = (e) => !!(e && (e.es_maestra || e.id === 'movtek' || (e.nombre || '').toLowerCase() === 'movtek'))
 
 function TarjetaEmpresa({ e }) {
   const [err, setErr] = useState(false)
@@ -42,14 +40,10 @@ export default function Directorio() {
     document.title = 'Empresas · Movtek'
     let vivo = true
     ;(async () => {
-      if (!isSupabaseConfigured) { setCargando(false); return }
       try {
-        const { data } = await supabase
-          .from('empresas')
-          .select('id,nombre,slug,logo_url,color_primario,es_maestra')
-          .order('nombre')
+        const data = await listEmpresasPublicas()
         if (!vivo) return
-        setEmpresas((data || []).filter((e) => e.slug && !esMaestra(e)))
+        setEmpresas(data || [])
       } catch { /* vista pública */ }
       if (vivo) setCargando(false)
     })()

@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { listEmpresasPublicas } from '../lib/db'
 import { linkEmpresa } from '../lib/baseUrl'
 import movtekLogo from '../assets/movtek-logo.webp'
 
 // Página pública de Movtek (movtek.co, sin subdominio y sin sesión).
-// Lee las empresas desde Supabase (lectura anónima) para mostrar sus logos
-// y enviar a cada una a su propio subdominio.
-
-const esMaestra = (e) => !!(e && (e.es_maestra || e.id === 'movtek' || (e.nombre || '').toLowerCase() === 'movtek'))
+// Lee las empresas (función pública) para mostrar sus logos y enviar a cada
+// una a su propio subdominio.
 
 const FUNCIONES = [
   { ic: '📄', t: 'FUEC electrónico', d: 'Genera, imprime y verifica por QR el Formato Único de Extracto del Contrato en segundos.', span: 'lg:col-span-2' },
@@ -80,15 +78,10 @@ export default function Landing() {
   useEffect(() => {
     let vivo = true
     ;(async () => {
-      if (!isSupabaseConfigured) return
       try {
-        const { data } = await supabase
-          .from('empresas')
-          .select('id,nombre,slug,logo_url,color_primario,es_maestra')
-          .order('nombre')
+        const data = await listEmpresasPublicas()
         if (!vivo) return
-        const limpias = (data || []).filter((e) => e.slug && !esMaestra(e))
-        setEmpresas(limpias)
+        setEmpresas(data || [])
       } catch { /* vista pública: si falla, se muestra vacío */ }
     })()
     return () => { vivo = false }

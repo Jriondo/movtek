@@ -108,6 +108,21 @@ end; $$;
 grant execute on function verificar_fuec(uuid) to anon, authenticated;
 drop policy if exists "public_fuec_select" on fuec;
 
+-- ---------- Directorio público de empresas (movtek.co sin sesión) ----------
+-- Devuelve SOLO los datos de marca de las empresas con enlace (slug), para la
+-- página principal y el directorio. No depende de RLS (SECURITY DEFINER).
+create or replace function empresas_directorio()
+returns table (id uuid, nombre text, slug text, logo_url text, color_primario text)
+language sql security definer set search_path = public as $$
+  select id, nombre, slug, logo_url, color_primario
+  from empresas
+  where slug is not null and slug <> ''
+    and coalesce(es_maestra, false) = false
+    and lower(coalesce(nombre, '')) <> 'movtek'
+  order by nombre
+$$;
+grant execute on function empresas_directorio() to anon, authenticated;
+
 -- ---------- Cobros (mensualidad por vehículo) ----------
 alter table vehiculos add column if not exists valor_cobro numeric;
 alter table empresas  add column if not exists cobros_ultimo_periodo text;

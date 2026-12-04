@@ -45,6 +45,26 @@ export async function listEmpresas() {
   return lsAllE()
 }
 
+// Directorio público de empresas (movtek.co SIN sesión): solo datos de marca.
+// Usa una función pública (no depende de RLS); si aún no existe, cae al select directo.
+export async function listEmpresasPublicas() {
+  const esMaestra = (e) => !!(e && (e.es_maestra || e.id === 'movtek' || (e.nombre || '').toLowerCase() === 'movtek'))
+  if (!isSupabaseConfigured) {
+    return lsAllE().filter((e) => e.slug && !esMaestra(e))
+  }
+  // 1) Función pública recomendada (SECURITY DEFINER): siempre funciona para anónimos.
+  try {
+    const { data, error } = await supabase.rpc('empresas_directorio')
+    if (!error && Array.isArray(data)) return data
+  } catch { /* la función aún no está creada: probamos leer la tabla */ }
+  // 2) Respaldo: lectura directa (requiere la política pública de SELECT).
+  try {
+    const { data } = await supabase.from('empresas')
+      .select('id,nombre,slug,logo_url,color_primario,es_maestra').order('nombre')
+    return (data || []).filter((e) => e.slug && !esMaestra(e))
+  } catch { return [] }
+}
+
 // La empresa maestra (Movtek) dentro de una lista de empresas.
 export function empresaMaestra(list = []) {
   return list.find((e) => e.es_maestra || e.id === 'movtek' || (e.nombre || '').toLowerCase() === 'movtek') || MOVTEK_MASTER
