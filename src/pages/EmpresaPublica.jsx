@@ -133,13 +133,20 @@ export default function EmpresaPublica() {
   // ¿La empresa dejó visible esta sección? (por defecto sí, salvo que la oculte)
   const ver = (sec) => vis[sec] !== false
 
-  // Datos de contacto (solo se muestran los que la empresa haya cargado).
+  // Datos de contacto: primero lo que la empresa cargó en "Contenido del sitio";
+  // si aún no ha cargado nada, se usan los datos propios de la empresa (teléfono,
+  // correo, ciudad, dirección) para que la sección NUNCA quede vacía.
   const val = (s) => (s == null ? '' : String(s).trim())
-  const cWa = val(contacto.whatsapp), cCorreo = val(contacto.correo), cTel = val(contacto.telefono)
-  const cCiudad = val(contacto.ciudad), cHorario = val(contacto.horario)
+  const primerNum = (s) => val(s).split(/[,/;|]/)[0].trim()
+  const cWa = val(contacto.whatsapp) || primerNum(empresa.telefonos)
+  const cCorreo = val(contacto.correo) || val(empresa.email)
+  const cTel = val(contacto.telefono) || primerNum(empresa.telefonos)
+  const cCiudad = val(contacto.ciudad) || val(empresa.ciudad)
+  const cDireccion = val(contacto.direccion) || val(empresa.direccion)
+  const cHorario = val(contacto.horario)
   const waLink = cWa ? `https://wa.me/${cWa.replace(/\D/g, '')}` : ''
   const telLink = cTel ? `tel:${cTel.replace(/[^\d+]/g, '')}` : ''
-  const hayContacto = !!(cWa || cCorreo || cTel || cCiudad || cHorario) && ver('contacto')
+  const hayContacto = !!(cWa || cCorreo || cTel || cCiudad || cDireccion || cHorario) && ver('contacto')
   const marca = empresa.color_primario || '#16a34a'
   const heroBadge = cCiudad ? `Transporte especial · ${cCiudad}` : 'Transporte especial de pasajeros'
 
@@ -428,9 +435,9 @@ export default function EmpresaPublica() {
                 </a>
               )}
             </div>
-            {(cCiudad || cHorario) && (
+            {(cDireccion || cCiudad || cHorario) && (
               <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-ink-soft">
-                {cCiudad && <span className="inline-flex items-center gap-2">📍 {cCiudad}</span>}
+                {(cDireccion || cCiudad) && <span className="inline-flex items-center gap-2">📍 {[cDireccion, cCiudad].filter(Boolean).join(', ')}</span>}
                 {cHorario && <span className="inline-flex items-center gap-2">🕐 {cHorario}</span>}
               </div>
             )}
