@@ -1628,9 +1628,22 @@ export const DESCRIPCIONES_ROD = ['Ingreso Personal', 'Salida Personal', 'Trasla
 // Avisa por push a un conductor que le asignaron ruta(s) nueva(s). No falla si algo sale mal.
 export async function notificarRutaNueva({ conductorId, empresaId, cantidad = 1, fecha = '' }) {
   if (!isSupabaseConfigured || !conductorId) return
+  const n = Number(cantidad) || 1
   try {
+    // Aviso por push a la app del conductor.
     await supabase.functions.invoke('notificar-ruta', {
       body: { conductor_id: conductorId, empresa_id: empresaId, cantidad, fecha },
+    })
+  } catch {}
+  try {
+    // Aviso por correo al conductor.
+    await supabase.functions.invoke('notificar-correo', {
+      body: {
+        empresa_id: empresaId, conductor_id: conductorId, enlace: '/app',
+        asunto: n > 1 ? `${n} rutas nuevas` : 'Nueva ruta asignada',
+        titulo: n > 1 ? `Te asignaron ${n} rutas` : 'Te asignaron una ruta',
+        cuerpo: `Te asignaron ${n} ruta${n > 1 ? 's' : ''}${fecha ? ` para el ${fecha}` : ''}. Abre la app para verla.`,
+      },
     })
   } catch {}
 }
@@ -1639,9 +1652,21 @@ export async function notificarRutaNueva({ conductorId, empresaId, cantidad = 1,
 // mantenimiento nuevo. No falla si algo sale mal.
 export async function notificarMantenimientoNuevo({ empresaId, placa = '', tipo = '', descripcion = '', fecha = '' }) {
   if (!isSupabaseConfigured || !empresaId) return
+  const detalle = [placa, tipo].filter(Boolean).join(' · ')
   try {
+    // Aviso por push a la app.
     await supabase.functions.invoke('notificar-mantenimiento', {
       body: { empresa_id: empresaId, placa, tipo, descripcion, fecha },
+    })
+  } catch {}
+  try {
+    // Aviso por correo al personal de mantenimiento.
+    await supabase.functions.invoke('notificar-correo', {
+      body: {
+        empresa_id: empresaId, roles: ['mantenimiento'], enlace: '/mantenimiento',
+        asunto: 'Nuevo mantenimiento', titulo: 'Tienes un mantenimiento nuevo',
+        cuerpo: `${detalle ? detalle + '. ' : ''}${descripcion ? descripcion + '. ' : ''}${fecha ? `Programado para el ${fecha}.` : ''}`.trim(),
+      },
     })
   } catch {}
 }
@@ -1904,6 +1929,19 @@ export async function crearDocVehiculo(data) {
     const { data: d, error } = await supabase.from('vehiculo_documentos').insert(nulls(payload)).select().single()
     if (error) throw error
     if (d.estado === 'aprobado') await aprobarDocVehiculo(d, d.revisado_por || d.subido_por || '')
+    else if (d.estado === 'pendiente' && d.empresa_id) {
+      // Aviso por correo a quienes revisan (admin de empresa y operativo).
+      try {
+        await supabase.functions.invoke('notificar-correo', {
+          body: {
+            empresa_id: d.empresa_id, roles: ['admin_empresa', 'operativo'], enlace: '/vehiculos',
+            asunto: 'Documento por revisar',
+            titulo: 'Hay un documento nuevo por aprobar',
+            cuerpo: `${[d.placa, docTipoLabel(d.tipo)].filter(Boolean).join(' · ')}${d.subido_por ? `, subido por ${d.subido_por}` : ''}. Revísalo en Vehículos.`,
+          },
+        })
+      } catch {}
+    }
     return d
   }
   const rows = lsDocs(); payload.id = newId(); payload.created_at = new Date().toISOString(); rows.unshift(payload); lsSaveDocs(rows)
