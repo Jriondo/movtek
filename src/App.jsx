@@ -57,6 +57,7 @@ const Historial = lazyR(() => import('./pages/Historial'))
 const NuevaPassword = lazyR(() => import('./pages/NuevaPassword'))
 const AccesoEmpresa = lazyR(() => import('./pages/AccesoEmpresa'))
 const AppConductor = lazyR(() => import('./pages/app/AppConductor'))
+const Directorio = lazyR(() => import('./pages/Directorio'))
 const Preoperacionales = lazyR(() => import('./pages/Preoperacionales'))
 const PreoperacionalReportePage = lazyR(() => import('./pages/PreoperacionalReportePage'))
 const PreguntasPreop = lazyR(() => import('./pages/PreguntasPreop'))
@@ -132,6 +133,8 @@ export default function App() {
     <Routes>
       {/* Verificación pública del FUEC (QR) — sin login */}
       <Route path="/verificar/:id" element={<VerificarFuec />} />
+      {/* Directorio público de empresas (se abre desde la página principal en otra pestaña) */}
+      <Route path="/directorio" element={<Directorio />} />
       <Route path="/nueva-password" element={<NuevaPassword />} />
       {/* App del conductor/propietario: /e/<slug>/app → aquí es /app (el prefijo /e/<slug> lo pone el basename). */}
       <Route path="/app" element={<AppConductor />} />

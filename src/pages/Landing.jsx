@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { linkEmpresa } from '../lib/baseUrl'
@@ -26,33 +26,6 @@ const PASOS = [
 ]
 
 const CHIPS = ['FUEC con QR', '100% en la nube', 'Tu marca, tu dominio', 'Funciona en el celular']
-
-function TarjetaEmpresa({ e }) {
-  const [err, setErr] = useState(false)
-  const color = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(e.color_primario || '') ? e.color_primario : '#16a34a'
-  const inicial = (e.nombre || '?').trim()[0]?.toUpperCase() || '?'
-  return (
-    <a
-      href={linkEmpresa(e.slug)}
-      className="group relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-cloud-line bg-white p-5 shadow-card transition duration-300 hover:-translate-y-1.5 hover:border-brand-300 hover:shadow-glow"
-    >
-      <span className="pointer-events-none absolute inset-x-0 -top-10 h-20 bg-gradient-to-b from-brand-500/10 to-transparent opacity-0 transition group-hover:opacity-100" />
-      <div className="grid h-20 w-full place-items-center overflow-hidden rounded-xl bg-white">
-        {e.logo_url && !err ? (
-          <img src={e.logo_url} alt={e.nombre} onError={() => setErr(true)} className="max-h-20 w-auto max-w-full object-contain" />
-        ) : (
-          <div className="grid h-16 w-16 place-items-center rounded-2xl font-display text-2xl font-extrabold text-white shadow-md" style={{ background: color }}>
-            {inicial}
-          </div>
-        )}
-      </div>
-      <div className="text-center">
-        <div className="line-clamp-2 text-sm font-bold text-ink">{e.nombre}</div>
-        <div className="mt-0.5 text-xs font-semibold text-ink-faint transition group-hover:text-brand-500">{e.slug}.movtek.co →</div>
-      </div>
-    </a>
-  )
-}
 
 // Mini "mockup" del sistema (solo CSS/SVG), para que el hero se sienta real y profesional.
 function Mockup() {
@@ -102,13 +75,11 @@ function Mockup() {
 
 export default function Landing() {
   const [empresas, setEmpresas] = useState([])
-  const [cargando, setCargando] = useState(true)
-  const [q, setQ] = useState('')
 
   useEffect(() => {
     let vivo = true
     ;(async () => {
-      if (!isSupabaseConfigured) { setCargando(false); return }
+      if (!isSupabaseConfigured) return
       try {
         const { data } = await supabase
           .from('empresas')
@@ -118,16 +89,9 @@ export default function Landing() {
         const limpias = (data || []).filter((e) => e.slug && !esMaestra(e))
         setEmpresas(limpias)
       } catch { /* vista pública: si falla, se muestra vacío */ }
-      if (vivo) setCargando(false)
     })()
     return () => { vivo = false }
   }, [])
-
-  const filtradas = useMemo(() => {
-    const t = q.trim().toLowerCase()
-    if (!t) return empresas
-    return empresas.filter((e) => (e.nombre || '').toLowerCase().includes(t) || (e.slug || '').toLowerCase().includes(t))
-  }, [empresas, q])
 
   // Para la franja en movimiento necesitamos al menos unas pocas; la duplicamos para que corra sin cortes.
   const marquee = empresas.length ? [...empresas, ...empresas] : []
@@ -180,7 +144,7 @@ export default function Landing() {
               Cada empresa con su propia marca y su propio acceso.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#empresas" className="btn-primary px-6 py-3 text-base">Entra a tu empresa</a>
+              <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary px-6 py-3 text-base">Entra a tu empresa</a>
               <Link to="/login" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/10">
                 Ingresar a Movtek
               </Link>
@@ -262,41 +226,16 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Entra a tu empresa */}
+      {/* Entra a tu empresa → abre el directorio de empresas en OTRA pestaña */}
       <section id="empresas" className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
-        <div className="flex flex-col items-center text-center">
+        <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
           <span className="pill bg-brand-50 text-brand-600">Acceso por empresa</span>
           <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Entra a tu empresa</h2>
-          <p className="mt-3 max-w-2xl text-ink-soft">Selecciona tu empresa y te llevamos a tu plataforma con tu marca.</p>
-          <div className="relative mt-6 w-full max-w-md">
-            <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Busca tu empresa…"
-              className="w-full rounded-xl border border-cloud-line bg-white py-3 pl-11 pr-4 text-sm outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
-            />
-          </div>
-        </div>
-
-        <div className="mt-12">
-          {cargando ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-40 animate-pulse rounded-2xl border border-cloud-line bg-cloud" />
-              ))}
-            </div>
-          ) : filtradas.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-cloud-line py-14 text-center text-ink-faint">
-              {empresas.length === 0 ? 'Aún no hay empresas publicadas.' : 'No encontramos esa empresa.'}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {filtradas.map((e) => <TarjetaEmpresa key={e.id} e={e} />)}
-            </div>
-          )}
+          <p className="mt-3 text-ink-soft">Abre el directorio y toca el logo de tu empresa para ir a tu plataforma con tu marca.</p>
+          <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary mt-7 inline-flex items-center gap-2 px-7 py-3.5 text-base">
+            Ingresa a tu empresa
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
         </div>
       </section>
 
@@ -369,7 +308,7 @@ export default function Landing() {
           <h2 className="relative font-display text-3xl font-extrabold tracking-tight sm:text-4xl">¿Listo para digitalizar tu operación?</h2>
           <p className="relative mx-auto mt-3 max-w-xl text-white/70">Lleva el FUEC, los preoperacionales y tu flota a un solo lugar, con la marca de tu empresa.</p>
           <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-            <a href="#empresas" className="btn-primary px-6 py-3 text-base">Entrar a mi empresa</a>
+            <a href="/directorio" target="_blank" rel="noreferrer" className="btn-primary px-6 py-3 text-base">Entrar a mi empresa</a>
             <Link to="/login" className="rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-base font-semibold text-white transition hover:bg-white/10">Ingresar</Link>
           </div>
         </div>
