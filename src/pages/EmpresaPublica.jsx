@@ -36,7 +36,7 @@ function TemaSwitch() {
 // Espacio reservado cuando una sección está visible pero aún no tiene contenido cargado.
 function Vacio({ texto }) {
   return (
-    <div className="mt-10 rounded-2xl border border-dashed border-cloud-line bg-cloud/40 px-6 py-12 text-center">
+    <div className="mt-10 rounded-2xl border border-dashed border-cloud-line bg-cloud px-6 py-12 text-center">
       <p className="text-sm font-semibold text-ink-soft">{texto}</p>
     </div>
   )
@@ -72,7 +72,7 @@ function Mockup({ dominio }) {
         <div className="mt-3 h-9 rounded-xl bg-brand-500 shadow-glow" />
       </div>
 
-      <div className="absolute -bottom-6 -left-4 w-44 animate-[flota_6s_ease-in-out_infinite_0.8s] rounded-2xl border border-black/5 bg-white p-3 shadow-2xl sm:-left-10">
+      <div className="absolute -bottom-6 -left-4 w-44 animate-[flota_6s_ease-in-out_infinite_0.8s] rounded-2xl border border-black/5 bg-white/95 p-3 shadow-2xl sm:-left-10">
         <div className="flex items-center gap-2">
           <svg viewBox="0 0 24 24" className="h-9 w-9 flex-none text-slate-900" aria-hidden="true">
             <path fill="currentColor" d="M3 3h8v8H3V3m2 2v4h4V5H5m8-2h8v8h-8V3m2 2v4h4V5h-4M3 13h8v8H3v-8m2 2v4h4v-4H5m13-2h3v2h-3v-2m0 3h2v2h-2v-2m-3 0h2v2h-2v-2m3 3h3v3h-3v-3m-3 0h2v3h-2v-3Z" />
@@ -102,6 +102,7 @@ export default function EmpresaPublica() {
   const [galeria, setGaleria] = useState([])
   const [documentos, setDocumentos] = useState([])
   const [clientes, setClientes] = useState([])
+  const [activa, setActiva] = useState('')   // sección visible ahora (para resaltar el menú)
 
   useEffect(() => {
     let vivo = true
@@ -139,6 +140,21 @@ export default function EmpresaPublica() {
     })
   }, [empresa, desc])
 
+  // Resalta en el menú la sección que el visitante está viendo mientras baja.
+  useEffect(() => {
+    if (!empresa) return
+    const ids = ['servicios', 'nosotros', 'galeria', 'documentos', 'clientes', 'contacto']
+    const els = ids.map((id) => document.getElementById(id)).filter(Boolean)
+    if (!els.length) return
+    const obs = new IntersectionObserver((entradas) => {
+      const vistas = entradas.filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+      if (vistas[0]) setActiva(vistas[0].target.id)
+    }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 })
+    els.forEach((el) => obs.observe(el))
+    return () => obs.disconnect()
+  }, [empresa, vis, galeria.length, documentos.length, clientes.length])
+
   if (empresa === undefined) return <div className="grid min-h-screen place-items-center text-ink-faint">Cargando…</div>
   if (empresa === null) return (
     <div className="grid min-h-screen place-items-center p-6">
@@ -157,6 +173,20 @@ export default function EmpresaPublica() {
 
   // ¿La empresa dejó visible esta sección? (por defecto sí, salvo que la oculte)
   const ver = (sec) => vis[sec] !== false
+
+  // Enlace del menú con "pastilla" cuando es la sección que se está viendo (scroll-spy).
+  const NavLink = ({ id, children, bp = 'md:block' }) => {
+    const on = activa === id
+    return (
+      <a href={`#${id}`}
+        className={`hidden ${bp} rounded-full px-3 py-1.5 text-sm font-semibold transition-all duration-300 ${on ? 'bg-brand-500 text-white shadow-glow' : 'text-ink-soft hover:bg-cloud hover:text-ink'}`}>
+        <span className="inline-flex items-center gap-1.5">
+          {on && <span className="h-1.5 w-1.5 rounded-full bg-white/90" />}
+          {children}
+        </span>
+      </a>
+    )
+  }
 
   // Datos de contacto: primero lo que la empresa cargó en "Contenido del sitio";
   // si aún no ha cargado nada, se usan los datos propios de la empresa (teléfono,
@@ -193,17 +223,39 @@ export default function EmpresaPublica() {
   const hayPasos = (pasos.items || []).length > 0 && ver('pasos')
 
   return (
-    <div className="min-h-screen bg-white text-ink">
+    <div className="portada min-h-screen bg-white text-ink">
       <style>{`
         html { scroll-behavior: smooth; }
+        section[id] { scroll-margin-top: 80px; }
         @keyframes flota { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
         @media (prefers-reduced-motion: reduce) {
           .animate-\\[flota_6s_ease-in-out_infinite\\], .animate-\\[flota_6s_ease-in-out_infinite_0\\.8s\\] { animation: none !important }
         }
+        /* Encabezado translúcido (claro y oscuro). */
+        .pt-header { background: rgba(255,255,255,.85); }
+        /* Curva de transición bajo el hero: blanca en claro, oscura en oscuro. */
+        .pt-wave { fill: #ffffff; }
+        /* ---- MODO OSCURO elegante para la portada pública ---- */
+        @media screen {
+          html.movtek-dark .portada {
+            background: radial-gradient(900px 500px at 85% -10%, rgba(var(--brand-500), .16), transparent 60%),
+                        color-mix(in srgb, rgb(var(--brand-900)) 22%, #090b11) !important;
+          }
+          html.movtek-dark .pt-header {
+            background: color-mix(in srgb, rgb(var(--brand-900)) 38%, rgba(9,11,16,.82));
+            border-bottom-color: rgba(255,255,255,.08) !important;
+          }
+          /* Tarjetas y franjas: superficies oscuras tintadas con la marca. */
+          html.movtek-dark .portada .bg-white { background-color: color-mix(in srgb, rgb(var(--brand-900)) 26%, #0e121b) !important; }
+          html.movtek-dark .portada .bg-cloud { background-color: color-mix(in srgb, rgb(var(--brand-800)) 20%, #12161f) !important; }
+          html.movtek-dark .portada .border-cloud-line { border-color: color-mix(in srgb, rgb(var(--brand-600)) 22%, #242a36) !important; }
+          html.movtek-dark .portada .shadow-card { box-shadow: 0 10px 30px -18px rgba(0,0,0,.7) !important; }
+          html.movtek-dark .portada .pt-wave { fill: color-mix(in srgb, rgb(var(--brand-900)) 22%, #090b11); }
+        }
       `}</style>
 
       {/* Barra superior con la marca de la empresa */}
-      <header className="sticky top-0 z-30 border-b border-cloud-line bg-white/85 backdrop-blur-md">
+      <header className="pt-header sticky top-0 z-30 border-b border-cloud-line backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             {empresa.logo_url
@@ -211,12 +263,12 @@ export default function EmpresaPublica() {
               : <span className="font-display text-lg font-extrabold text-ink">{nombre}</span>}
           </div>
           <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
-            {hayServicios && <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>}
-            {hayMvv && <a href="#nosotros" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Nosotros</a>}
-            {hayGaleria && <a href="#galeria" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Galería</a>}
-            {hayDocumentos && <a href="#documentos" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Documentos</a>}
-            {hayClientes && <a href="#clientes" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Clientes</a>}
-            {hayContacto && <a href="#contacto" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Contáctanos</a>}
+            {hayServicios && <NavLink id="servicios">Servicios</NavLink>}
+            {hayMvv && <NavLink id="nosotros">Nosotros</NavLink>}
+            {hayGaleria && <NavLink id="galeria" bp="lg:block">Galería</NavLink>}
+            {hayDocumentos && <NavLink id="documentos" bp="lg:block">Documentos</NavLink>}
+            {hayClientes && <NavLink id="clientes">Clientes</NavLink>}
+            {hayContacto && <NavLink id="contacto" bp="sm:block">Contáctanos</NavLink>}
             <a href={ingresarHref} target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
@@ -269,7 +321,7 @@ export default function EmpresaPublica() {
 
         <div className="relative">
           <svg viewBox="0 0 1440 80" preserveAspectRatio="none" className="block h-10 w-full sm:h-16" aria-hidden="true">
-            <path fill="#ffffff" d="M0,40 C360,90 1080,0 1440,48 L1440,80 L0,80 Z" />
+            <path className="pt-wave" d="M0,40 C360,90 1080,0 1440,48 L1440,80 L0,80 Z" />
           </svg>
         </div>
       </section>
@@ -297,7 +349,7 @@ export default function EmpresaPublica() {
 
       {/* Cómo trabajamos — editable por empresa */}
       {hayPasos && (
-        <section className="border-y border-cloud-line bg-cloud/40">
+        <section className="border-y border-cloud-line bg-cloud">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-mint-500/15 text-mint-600">En {(pasos.items || []).length} pasos</span>
@@ -340,7 +392,7 @@ export default function EmpresaPublica() {
             )}
           </div>
           {mValores.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-cloud-line bg-cloud/40 p-7">
+            <div className="mt-6 rounded-2xl border border-cloud-line bg-cloud p-7">
               <h3 className="font-display text-lg font-bold text-ink">Nuestros valores</h3>
               <div className="mt-4 flex flex-wrap gap-2.5">
                 {mValores.map((v, i) => (
@@ -378,7 +430,7 @@ export default function EmpresaPublica() {
 
       {/* Documentos */}
       {hayDocumentos && (
-        <section id="documentos" className="border-y border-cloud-line bg-cloud/40">
+        <section id="documentos" className="border-y border-cloud-line bg-cloud">
           <div className="mx-auto max-w-4xl px-4 py-16 sm:px-5 sm:py-20">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-mint-500/15 text-mint-600">Descargas</span>
@@ -406,7 +458,7 @@ export default function EmpresaPublica() {
 
       {/* Clientes / Aliados */}
       {hayClientes && (
-        <section id="clientes" className="bg-gradient-to-b from-white to-cloud/50">
+        <section id="clientes" className="bg-cloud">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-brand-50 text-brand-600">Confían en nosotros</span>
@@ -430,7 +482,7 @@ export default function EmpresaPublica() {
 
       {/* Contacto */}
       {hayContacto && (
-        <section id="contacto" className="border-t border-cloud-line bg-cloud/40">
+        <section id="contacto" className="border-t border-cloud-line bg-cloud">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-5 sm:py-24">
             <div className="mx-auto max-w-2xl text-center">
               <span className="pill bg-mint-500/15 text-mint-600">Estamos para ayudarte</span>
