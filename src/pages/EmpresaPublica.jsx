@@ -33,6 +33,15 @@ function TemaSwitch() {
   )
 }
 
+// Espacio reservado cuando una sección está visible pero aún no tiene contenido cargado.
+function Vacio({ texto }) {
+  return (
+    <div className="mt-10 rounded-2xl border border-dashed border-cloud-line bg-cloud/40 px-6 py-12 text-center">
+      <p className="text-sm font-semibold text-ink-soft">{texto}</p>
+    </div>
+  )
+}
+
 // Vistazo a la plataforma (solo CSS/SVG), para que el hero se sienta real y profesional.
 // Usa colores FIJOS (slate) para que se vea igual de bien en modo claro y oscuro.
 function Mockup({ dominio }) {
@@ -175,9 +184,11 @@ export default function EmpresaPublica() {
   const mVision = val(mvv.vision) || DEF_VISION
   const mValores = val(mvv.valores) ? val(mvv.valores).split('\n').map((s) => s.trim()).filter(Boolean) : DEF_VALORES
   const hayMvv = ver('mvv')
-  const hayGaleria = galeria.length > 0 && ver('galeria')
-  const hayDocumentos = documentos.length > 0 && ver('documentos')
-  const hayClientes = clientes.length > 0 && ver('clientes')
+  // Estas secciones aparecen SIEMPRE (aunque estén vacías, se reserva el espacio).
+  // El administrador las quita manualmente con el botón "ocultar" (visibilidad).
+  const hayGaleria = ver('galeria')
+  const hayDocumentos = ver('documentos')
+  const hayClientes = ver('clientes')
   const hayServicios = (funciones.items || []).length > 0 && ver('servicios')
   const hayPasos = (pasos.items || []).length > 0 && ver('pasos')
 
@@ -200,12 +211,12 @@ export default function EmpresaPublica() {
               : <span className="font-display text-lg font-extrabold text-ink">{nombre}</span>}
           </div>
           <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
-            <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>
-            <a href="#nosotros" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Nosotros</a>
+            {hayServicios && <a href="#servicios" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Servicios</a>}
+            {hayMvv && <a href="#nosotros" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Nosotros</a>}
             {hayGaleria && <a href="#galeria" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Galería</a>}
             {hayDocumentos && <a href="#documentos" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink lg:block">Documentos</a>}
             {hayClientes && <a href="#clientes" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink md:block">Clientes</a>}
-            <a href="#contacto" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Contáctanos</a>
+            {hayContacto && <a href="#contacto" className="hidden rounded-lg px-2.5 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Contáctanos</a>}
             <a href={ingresarHref} target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>
@@ -350,16 +361,18 @@ export default function EmpresaPublica() {
             <span className="pill bg-brand-50 text-brand-600">Galería</span>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Nuestro trabajo en imágenes</h2>
           </div>
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {galeria.map((m) => (
-              <figure key={m.id} className="overflow-hidden rounded-2xl border border-cloud-line bg-white shadow-card">
-                {m.tipo === 'video'
-                  ? <video src={m.url} controls className="h-56 w-full bg-black object-cover" />
-                  : <img src={m.url} alt={m.titulo || ''} loading="lazy" className="h-56 w-full object-cover" />}
-                {m.titulo && <figcaption className="px-3 py-2 text-xs text-ink-soft">{m.titulo}</figcaption>}
-              </figure>
-            ))}
-          </div>
+          {galeria.length > 0 ? (
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {galeria.map((m) => (
+                <figure key={m.id} className="overflow-hidden rounded-2xl border border-cloud-line bg-white shadow-card">
+                  {m.tipo === 'video'
+                    ? <video src={m.url} controls className="h-56 w-full bg-black object-cover" />
+                    : <img src={m.url} alt={m.titulo || ''} loading="lazy" className="h-56 w-full object-cover" />}
+                  {m.titulo && <figcaption className="px-3 py-2 text-xs text-ink-soft">{m.titulo}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          ) : <Vacio texto="Muy pronto compartiremos imágenes de nuestro servicio." />}
         </section>
       )}
 
@@ -371,20 +384,22 @@ export default function EmpresaPublica() {
               <span className="pill bg-mint-500/15 text-mint-600">Descargas</span>
               <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Documentación</h2>
             </div>
-            <ul className="mt-10 grid gap-3 sm:grid-cols-2">
-              {documentos.map((m) => (
-                <li key={m.id}>
-                  <a href={m.url} target="_blank" rel="noreferrer"
-                    className="flex items-center gap-3 rounded-2xl border border-cloud-line bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-glow">
-                    <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-xl text-white">📄</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-ink">{m.titulo || 'Documento'}</span>
-                      <span className="text-xs font-semibold text-brand-600">Descargar</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            {documentos.length > 0 ? (
+              <ul className="mt-10 grid gap-3 sm:grid-cols-2">
+                {documentos.map((m) => (
+                  <li key={m.id}>
+                    <a href={m.url} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-3 rounded-2xl border border-cloud-line bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-glow">
+                      <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-mint-500 text-xl text-white">📄</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-ink">{m.titulo || 'Documento'}</span>
+                        <span className="text-xs font-semibold text-brand-600">Descargar</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : <Vacio texto="Pronto encontrarás aquí documentos para descargar." />}
           </div>
         </section>
       )}
@@ -398,15 +413,17 @@ export default function EmpresaPublica() {
               <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Clientes y aliados</h2>
               <p className="mt-3 text-ink-soft">Empresas y entidades con las que trabajamos de la mano.</p>
             </div>
-            <div className="mt-12 flex flex-wrap items-center justify-center gap-5 sm:gap-6">
-              {clientes.map((m) => (
-                <div key={m.id} title={m.titulo || ''}
-                  className="group grid h-28 w-44 place-items-center rounded-2xl border border-cloud-line bg-white p-5 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow">
-                  <img src={m.url} alt={m.titulo || 'Cliente'} loading="lazy"
-                    className="max-h-16 max-w-full object-contain transition duration-300 group-hover:scale-105" />
-                </div>
-              ))}
-            </div>
+            {clientes.length > 0 ? (
+              <div className="mt-12 flex flex-wrap items-center justify-center gap-5 sm:gap-6">
+                {clientes.map((m) => (
+                  <div key={m.id} title={m.titulo || ''}
+                    className="group grid h-28 w-44 place-items-center rounded-2xl border border-cloud-line bg-white p-5 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow">
+                    <img src={m.url} alt={m.titulo || 'Cliente'} loading="lazy"
+                      className="max-h-16 max-w-full object-contain transition duration-300 group-hover:scale-105" />
+                  </div>
+                ))}
+              </div>
+            ) : <Vacio texto="Pronto mostraremos nuestros clientes y aliados." />}
           </div>
         </section>
       )}
