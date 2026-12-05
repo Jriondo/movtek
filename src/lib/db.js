@@ -1914,6 +1914,7 @@ export const TIPOS_DOC_VEHICULO = [
   { tipo: 'soat', label: 'SOAT', formato: 'pdf', vence: true },
   { tipo: 'tecnomecanica', label: 'Tecnomecánica', formato: 'pdf', vence: true },
   { tipo: 'poliza', label: 'Pólizas (RCC/RCE)', formato: 'pdf', vence: true },
+  { tipo: 'preventiva', label: 'Preventiva (mantenimiento)', formato: 'libre', vence: false },
   { tipo: 'foto', label: 'Foto del vehículo', formato: 'img', vence: false },
 ]
 export const docTipoLabel = (t) => (TIPOS_DOC_VEHICULO.find((x) => x.tipo === t) || {}).label || t

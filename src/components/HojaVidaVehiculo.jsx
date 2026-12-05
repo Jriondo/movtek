@@ -16,8 +16,13 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
   const [subiendo, setSubiendo] = useState(false)
   const [generando, setGenerando] = useState(false)
   const [msg, setMsg] = useState('')
+  const [elegir, setElegir] = useState(false)      // ¿mostrar el selector de documentos a descargar?
+  const [sel, setSel] = useState(() => new Set())  // ids de documentos elegidos para el PDF
 
   const def = TIPOS_DOC_VEHICULO.find((t) => t.tipo === tipo) || {}
+  // Documentos aprobados (con archivo) que se pueden incluir en el PDF.
+  const aprobados = docs.filter((d) => d.estado === 'aprobado' && d.archivo_url)
+  const toggleSel = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   async function borrarDoc(d) {
     if (!confirm(`¿Eliminar este documento (${docTipoLabel(d.tipo)})? No se puede deshacer.`)) return
@@ -26,15 +31,20 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
   }
 
   async function descargar() {
+    const elegidos = docs.filter((d) => sel.has(d.id))
+    if (!elegidos.length) { setMsg('Elige al menos un documento para descargar.'); return }
     setGenerando(true); setMsg('')
-    try { await descargarHojaVidaPdf(empresa, vehiculo, docs) }
+    try { await descargarHojaVidaPdf(empresa, vehiculo, elegidos); setElegir(false) }
     catch (e) { setMsg('No se pudo generar el PDF: ' + (e?.message || '')) }
     setGenerando(false)
   }
 
   async function cargar() {
     setCargando(true)
-    setDocs(await listDocsVehiculo({ empresaId: empresa?.id, vehiculoId: vehiculo.id }).catch(() => []))
+    const lista = await listDocsVehiculo({ empresaId: empresa?.id, vehiculoId: vehiculo.id }).catch(() => [])
+    setDocs(lista)
+    // Por defecto se eligen los documentos VIGENTES (aprobados y actuales).
+    setSel(new Set(lista.filter((d) => d.vigente && d.estado === 'aprobado').map((d) => d.id)))
     setCargando(false)
   }
   useEffect(() => { cargar() }, [vehiculo?.id])
@@ -49,12 +59,14 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
     const esPdf = /pdf$/i.test(file.type)
     if (def.formato === 'pdf' && !esPdf) { setMsg('Este documento debe ser PDF.'); return }
     if (def.formato === 'img' && esPdf) { setMsg('La foto debe ser PNG o JPG.'); return }
+    // 'libre' (p. ej. Preventiva): acepta PDF o foto; se guarda el formato real del archivo.
+    const fmtReal = def.formato === 'libre' ? (esPdf ? 'pdf' : 'img') : def.formato
     setSubiendo(true); setMsg('')
     try {
       const url = await subirDocumentoVehiculo(await leerDataUrl(file), empresa?.id)
       await crearDocVehiculo({
         empresa_id: empresa?.id, vehiculo_id: vehiculo.id, placa: vehiculo.placa, tipo,
-        archivo_url: url, formato: def.formato, vence: null,
+        archivo_url: url, formato: fmtReal, vence: null,
         estado: 'aprobado', subido_por: revisor, subido_rol: 'admin', revisado_por: revisor,
       })
       setMsg('✅ Documento subido y aprobado.'); cargar()
@@ -70,8 +82,35 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
             <h2 className="font-display text-lg font-extrabold text-ink">🚗 Hoja de vida — {vehiculo.placa}</h2>
             <p className="text-xs text-ink-soft">{[vehiculo.marca, vehiculo.linea, vehiculo.modelo].filter(Boolean).join(' ')}</p>
           </div>
-          <button onClick={descargar} disabled={generando} className="btn-primary flex-none !px-3 !py-1.5 text-xs">{generando ? 'Generando…' : '📥 Descargar PDF'}</button>
+          <button onClick={() => setElegir((v) => !v)} className="btn-primary flex-none !px-3 !py-1.5 text-xs">📥 Descargar PDF</button>
         </div>
+
+        {/* Selector: qué documentos incluir en el PDF */}
+        {elegir && (
+          <div className="mt-3 rounded-xl border border-brand-200 bg-brand-50/40 p-3">
+            <p className="text-sm font-bold text-ink">¿Qué documentos incluir en el PDF?</p>
+            <p className="text-xs text-ink-faint">La hoja con los datos del vehículo siempre va incluida.</p>
+            <div className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto">
+              {aprobados.length === 0 ? (
+                <p className="text-xs text-ink-soft">Aún no hay documentos cargados para incluir.</p>
+              ) : aprobados.map((d) => (
+                <label key={d.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-white">
+                  <input type="checkbox" checked={sel.has(d.id)} onChange={() => toggleSel(d.id)} className="h-4 w-4 flex-none accent-brand-500" />
+                  <span className="min-w-0 flex-1 truncate">
+                    <b>{docTipoLabel(d.tipo)}</b>
+                    <span className="text-ink-faint"> · {fmt(d.created_at)}{d.vigente ? '' : ' · historial'}</span>
+                  </span>
+                  <span className="flex-none text-xs text-ink-faint">{d.formato === 'img' ? '🖼️' : '📄'}</span>
+                </label>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button onClick={() => setSel(new Set(aprobados.map((d) => d.id)))} className="btn-ghost !px-3 !py-1 text-xs">Todos</button>
+              <button onClick={() => setSel(new Set())} className="btn-ghost !px-3 !py-1 text-xs">Ninguno</button>
+              <button onClick={descargar} disabled={generando || sel.size === 0} className="btn-primary ml-auto !px-3 !py-1.5 text-xs">{generando ? 'Generando…' : `📥 Descargar (${sel.size})`}</button>
+            </div>
+          </div>
+        )}
 
         {/* Documentos vigentes */}
         <p className="mt-4 text-xs font-bold uppercase tracking-wide text-ink-faint">Documentos vigentes</p>
@@ -104,8 +143,8 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
                 </select>
               </div>
               <label className="btn-primary cursor-pointer whitespace-nowrap text-center">
-                {subiendo ? 'Subiendo…' : (def.formato === 'img' ? '🖼️ Subir foto' : '📄 Subir PDF')}
-                <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : 'application/pdf'} onChange={subir} disabled={subiendo} />
+                {subiendo ? 'Subiendo…' : (def.formato === 'img' ? '🖼️ Subir foto' : def.formato === 'libre' ? '📎 Subir archivo' : '📄 Subir PDF')}
+                <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : def.formato === 'libre' ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} onChange={subir} disabled={subiendo} />
               </label>
             </div>
             <p className="mt-1 text-xs text-ink-faint">Lo que subes queda <b>aprobado</b> y reemplaza al anterior (el viejo pasa al historial).</p>

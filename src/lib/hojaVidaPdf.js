@@ -80,31 +80,37 @@ export async function descargarHojaVidaPdf(empresa, vehiculo, docs) {
   y -= 6
   page.drawText('DOCUMENTOS', { x: M, y, size: 10, font: bold, color: brand }); y -= 6
   page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, color: brand, thickness: 1 }); y -= 16
-  const vigentes = {}
-  docs.filter((d) => d.vigente && d.estado === 'aprobado').forEach((d) => { vigentes[d.tipo] = d })
+  // Documentos ELEGIDos para incluir (aprobados y con archivo). Se agrupan por tipo
+  // para que, por ejemplo, varias "Preventivas" salgan todas.
+  const incluir = (docs || []).filter((d) => d.estado === 'aprobado' && d.archivo_url)
+  const porTipo = {}
+  incluir.forEach((d) => { (porTipo[d.tipo] ||= []).push(d) })
   // Cabecera de la mini-tabla
   page.drawText('NOMBRE DEL DOCUMENTO', { x: M, y, size: 8, font: bold, color: gris })
-  page.drawText('SÍ / NO', { x: W - M - 60, y, size: 8, font: bold, color: gris })
+  page.drawText('CANT.', { x: W - M - 60, y, size: 8, font: bold, color: gris })
   y -= 4; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, color: linea, thickness: 0.5 }); y -= 14
   TIPOS_DOC_VEHICULO.forEach((t) => {
-    const d = vigentes[t.tipo]
+    const n = (porTipo[t.tipo] || []).length
     page.drawText(t.label, { x: M, y, size: 10, font, color: rgb(0.1, 0.12, 0.16) })
-    page.drawText(d ? 'SÍ' : 'NO', { x: W - M - 50, y, size: 10, font: bold, color: d ? rgb(0.09, 0.64, 0.29) : rgb(0.86, 0.15, 0.15) })
+    page.drawText(n ? (n > 1 ? `SÍ (${n})` : 'SÍ') : 'NO', { x: W - M - 50, y, size: 10, font: bold, color: n ? rgb(0.09, 0.64, 0.29) : rgb(0.86, 0.15, 0.15) })
     y -= 8; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, color: linea, thickness: 0.4 }); y -= 14
   })
 
   page.drawText(`Generado el ${new Date().toLocaleDateString('es-CO')} · Tecnología Movtek`, { x: M, y: 30, size: 8, font, color: gris })
 
-  // 2) Anexar cada documento vigente (PDF o imagen)
-  for (const t of TIPOS_DOC_VEHICULO) {
-    const d = vigentes[t.tipo]; if (!d?.archivo_url) continue
+  // 2) Anexar cada documento ELEGIDO (PDF o imagen), ordenados por tipo y fecha.
+  const etiqueta = (tp) => (TIPOS_DOC_VEHICULO.find((x) => x.tipo === tp) || {}).label || tp
+  const orden = (tp) => { const i = TIPOS_DOC_VEHICULO.findIndex((x) => x.tipo === tp); return i < 0 ? 99 : i }
+  const anexos = [...incluir].sort((a, b) => (orden(a.tipo) - orden(b.tipo)) || String(a.created_at || '').localeCompare(String(b.created_at || '')))
+  for (const d of anexos) {
     try {
       const data = await bytesDe(d.archivo_url)
+      const titulo = `${etiqueta(d.tipo)}${d.created_at ? ' — ' + fmt(d.created_at) : ''} — ${vehiculo?.placa || ''}`
       if (d.formato === 'img') {
         let img = null
         try { img = await pdf.embedJpg(data) } catch { img = await pdf.embedPng(data) }
         const pg = pdf.addPage([612, 792])
-        pg.drawText(`${t.label} — ${vehiculo?.placa || ''}`, { x: 40, y: 760, size: 12, font: bold, color: brand })
+        pg.drawText(titulo, { x: 40, y: 760, size: 12, font: bold, color: brand })
         const dim = img.scaleToFit(532, 660)
         pg.drawImage(img, { x: (612 - dim.width) / 2, y: 720 - dim.height, width: dim.width, height: dim.height })
       } else {
