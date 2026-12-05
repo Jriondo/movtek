@@ -236,8 +236,20 @@ export function AuthProvider({ children }) {
     try { localStorage.removeItem('movtek_empresa_root'); localStorage.removeItem('movtek_empresa_snap_root') } catch {}
     setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setEmpresaAjena(false); setNombreUsuario(''); setUsernameUsuario('')
     if (isSupabaseConfigured) {
-      try { await Promise.race([supabase.auth.signOut(), new Promise((r) => setTimeout(r, 4000))]) } catch {}
+      // scope 'local': borra la sesión de ESTE dispositivo de inmediato, SIN esperar a
+      // internet. Así el botón "Salir" siempre cierra, aunque la red esté lenta o caída.
+      try { await supabase.auth.signOut({ scope: 'local' }) } catch {}
     }
+    // Garantía extra: elimina cualquier token de sesión que haya quedado guardado,
+    // tanto en la app (localStorage) como en la web (sessionStorage). Sin esto, al
+    // recargar podría "volver a entrar sola".
+    try {
+      const purgar = (st) => {
+        try { for (let i = st.length - 1; i >= 0; i--) { const k = st.key(i); if (k && /^sb-.*-auth-token/.test(k)) st.removeItem(k) } } catch {}
+      }
+      purgar(window.localStorage)
+      purgar(window.sessionStorage)
+    } catch {}
     // ¿Estamos en la APP del conductor (instalada o en /app)? Entonces "Salir" debe
     // regresar al INGRESO de la app (donde luego pone origen/destino), NO a la portada
     // pública. En la plataforma web sí vuelve a la portada de la empresa.
