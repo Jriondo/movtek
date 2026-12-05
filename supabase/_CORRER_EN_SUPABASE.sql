@@ -427,6 +427,8 @@ create table if not exists avisos (
   created_at timestamptz default now()
 );
 create index if not exists idx_avisos_emp on avisos (empresa_id);
+-- Hora opcional de fin del aviso (HH:MM). Vacío = vence al final del día.
+alter table avisos add column if not exists hasta_hora text;
 alter table avisos enable row level security;
 drop policy if exists "avisos_read" on avisos;
 create policy "avisos_read" on avisos for select to anon, authenticated using (true);

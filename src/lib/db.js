@@ -2354,7 +2354,19 @@ export function avisoAplicaRol(av, rol) {
 // de su empresa (o globales) y que apliquen a su rol.
 export async function listAvisosVigentes({ empresaId = null, rol = '' } = {}) {
   const hoy = fechaLocalISO()
-  const vigente = (a) => (a.activo !== false) && (!a.hasta || String(a.hasta) >= hoy)
+  const ahora = new Date()
+  const vigente = (a) => {
+    if (a.activo === false) return false
+    if (!a.hasta) return true
+    // Si tiene HORA de fin, vence a esa hora exacta de ese día; si no, al final del día.
+    const h = (a.hasta_hora && /^\d{1,2}:\d{2}$/.test(a.hasta_hora)) ? a.hasta_hora : ''
+    if (h) {
+      const hh = h.length === 4 ? '0' + h : h
+      const fin = new Date(`${a.hasta}T${hh}:59`)
+      if (!isNaN(fin.getTime())) return ahora <= fin
+    }
+    return String(a.hasta) >= hoy
+  }
   const deMiEmpresa = (a) => !a.empresa_id || (empresaId && String(a.empresa_id) === String(empresaId))
   let rows = []
   if (isSupabaseConfigured) {
@@ -2388,16 +2400,24 @@ export async function saveAviso(data) {
     publico: data.publico || 'todos',
     nivel: data.nivel || 'normal',
     hasta: data.hasta || null,
+    hasta_hora: data.hasta_hora || null,
     activo: data.activo !== false,
     creado_por: data.creado_por || '',
   }
   if (!fila.titulo) throw new Error('El aviso necesita un título.')
   if (isSupabaseConfigured) {
+    // Si la columna 'hasta_hora' aún no existe en la base, se reintenta sin ella
+    // (así crear avisos nunca se rompe por falta de esa columna nueva).
+    const sinColumna = (e) => /hasta_hora/.test(e?.message || '') || e?.code === 'PGRST204'
     if (data.id) {
-      const { error } = await supabase.from('avisos').update(fila).eq('id', data.id); if (error) throw error
+      let { error } = await supabase.from('avisos').update(fila).eq('id', data.id)
+      if (error && sinColumna(error)) { const { hasta_hora, ...f2 } = fila; ({ error } = await supabase.from('avisos').update(f2).eq('id', data.id)) }
+      if (error) throw error
       return { ...fila, id: data.id }
     }
-    const { data: ins, error } = await supabase.from('avisos').insert(fila).select().single(); if (error) throw error
+    let { data: ins, error } = await supabase.from('avisos').insert(fila).select().single()
+    if (error && sinColumna(error)) { const { hasta_hora, ...f2 } = fila; ({ data: ins, error } = await supabase.from('avisos').insert(f2).select().single()) }
+    if (error) throw error
     return ins
   }
   const rows = lsAvisos()

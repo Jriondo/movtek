@@ -11,7 +11,7 @@ const PUBLICOS = [
   ['mantenimiento', 'Mantenimiento'],
 ]
 const etiquetaPublico = (p) => (PUBLICOS.find(([k]) => k === p)?.[1]) || 'Todos'
-const VACIO = { titulo: '', cuerpo: '', enlace: '', publico: 'todos', nivel: 'normal', hasta: '', empresa_id: '' }
+const VACIO = { titulo: '', cuerpo: '', enlace: '', publico: 'todos', nivel: 'normal', hasta: '', hasta_hora: '', empresa_id: '' }
 
 export default function Avisos() {
   const { esAdmin, esOperativo, rol, empresaIdUsuario, nombreUsuario } = useAuth()
@@ -42,7 +42,7 @@ export default function Avisos() {
   function nuevo() { setEditId(null); setForm(VACIO); setMsg('') }
   function editar(a) {
     setEditId(a.id)
-    setForm({ titulo: a.titulo || '', cuerpo: a.cuerpo || '', enlace: a.enlace || '', publico: a.publico || 'todos', nivel: a.nivel || 'normal', hasta: a.hasta || '', empresa_id: a.empresa_id || '' })
+    setForm({ titulo: a.titulo || '', cuerpo: a.cuerpo || '', enlace: a.enlace || '', publico: a.publico || 'todos', nivel: a.nivel || 'normal', hasta: a.hasta || '', hasta_hora: a.hasta_hora || '', empresa_id: a.empresa_id || '' })
     setMsg('')
     window.scrollTo?.({ top: 0, behavior: 'smooth' })
   }
@@ -108,8 +108,11 @@ export default function Avisos() {
           </label>
           <label className="block">
             <span className="label">Mostrar hasta (fecha)</span>
-            <input type="date" className="input mt-1" min={hoy} value={form.hasta} onChange={(e) => set('hasta', e.target.value)} />
-            <span className="mt-1 block text-xs text-ink-faint">Si lo dejas vacío, no vence hasta que lo quites.</span>
+            <div className="mt-1 flex gap-2">
+              <input type="date" className="input flex-1" min={hoy} value={form.hasta} onChange={(e) => set('hasta', e.target.value)} />
+              <input type="time" className="input w-32" value={form.hasta_hora} disabled={!form.hasta} onChange={(e) => set('hasta_hora', e.target.value)} title="Hora de fin (opcional)" />
+            </div>
+            <span className="mt-1 block text-xs text-ink-faint">Si dejas la fecha vacía, no vence hasta que lo quites. La hora es opcional: sin hora, dura hasta el final del día.</span>
           </label>
           <label className="block">
             <span className="label">Enlace (opcional)</span>
