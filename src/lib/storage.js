@@ -28,7 +28,12 @@ export async function subirDataUrl(dataUrl, ruta) {
   }
 }
 
-const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+// Nombre de archivo IMPOSIBLE de adivinar (evita que un atacante tantee enlaces).
+// Usa UUID criptográfico; si no está disponible, cae a un aleatorio largo.
+const rid = () => {
+  try { if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID() } catch {}
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12)
+}
 export const subirFirma = (dataUrl, empresaId) => subirDataUrl(dataUrl, `firmas/${empresaId || 'gen'}/${rid()}.png`)
 export const subirLogo = (dataUrl, clave) => subirDataUrl(dataUrl, `logos/${(clave || rid()).toString().replace(/[^a-z0-9_-]/gi, '')}.png`)
 
