@@ -9,6 +9,7 @@
 --    Antes: cualquier usuario conectado podía verlas. Ahora: SOLO el superadmin.
 alter table cotizaciones enable row level security;
 drop policy if exists "cotizaciones_all" on cotizaciones;
+drop policy if exists "cotizaciones_admin" on cotizaciones;
 create policy "cotizaciones_admin" on cotizaciones for all to authenticated
   using ( mv_es_admin() ) with check ( mv_es_admin() );
 
