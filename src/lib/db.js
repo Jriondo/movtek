@@ -2121,6 +2121,17 @@ export async function getAdminAnual({ empresaId, anio }) {
   }
   try { const m = JSON.parse(localStorage.getItem(`movtek_admin_anual_${empresaId}`) || '{}'); return Number(m[String(anio)]) || 0 } catch { return 0 }
 }
+export async function listAdminAnual({ empresaId }) {
+  if (!empresaId) return []
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('cobros_admin_anual').select('anio, valor').eq('empresa_id', empresaId).order('anio', { ascending: false })
+    return (data || []).map((r) => ({ anio: Number(r.anio), valor: Number(r.valor) || 0 }))
+  }
+  try {
+    const m = JSON.parse(localStorage.getItem(`movtek_admin_anual_${empresaId}`) || '{}')
+    return Object.entries(m).map(([anio, valor]) => ({ anio: Number(anio), valor: Number(valor) || 0 })).sort((a, b) => b.anio - a.anio)
+  } catch { return [] }
+}
 export async function setAdminAnual({ empresaId, anio, valor }) {
   const v = Number(valor) || 0
   if (isSupabaseConfigured) {

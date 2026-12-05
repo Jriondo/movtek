@@ -3,7 +3,7 @@ import {
   listCobros, saveCobro, deleteCobro, generarCobrosMesManual, autoGenerarCobrosSiToca,
   listVehiculos, listPropietarios, nombrePropietario, saveEmpresa, saveVehiculo,
   periodoActual, periodoLabel, cobroVencido, fechaLocalISO, propietarioTieneVehiculo,
-  getAdminAnual, setAdminAnual,
+  getAdminAnual, setAdminAnual, listAdminAnual,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import { descargarComprobanteCobro } from '../lib/comprobante'
@@ -55,6 +55,7 @@ export default function Cobros() {
   const [adminGuardado, setAdminGuardado] = useState(0)   // lo que ya está guardado (para mostrar)
   const [editandoAdmin, setEditandoAdmin] = useState(false)
   const [adminGuardando, setAdminGuardando] = useState(false)
+  const [adminLista, setAdminLista] = useState([])
   const ANIOS = (() => { const b = Number(anioAhora); const a = []; for (let y = b - 2; y <= b + 3; y++) a.push(String(y)); return a })()
 
   useEffect(() => {
@@ -64,13 +65,19 @@ export default function Cobros() {
       .catch(() => {})
   }, [empresa?.id, adminAnio])
 
+  async function cargarAdminLista() {
+    if (!empresa?.id) { setAdminLista([]); return }
+    setAdminLista(await listAdminAnual({ empresaId: empresa.id }).catch(() => []))
+  }
+  useEffect(() => { cargarAdminLista() }, [empresa?.id])
+
   async function guardarAdmin() {
     if (!puedeGestionar || !empresa?.id) return
     setAdminGuardando(true); setMsg('')
     try {
       await setAdminAnual({ empresaId: empresa.id, anio: adminAnio, valor: adminValor })
       setAdminGuardado(Number(adminValor) || 0)
-      setEditandoAdmin(false)
+      await cargarAdminLista()
       setMsg(`✅ Administración ${adminAnio}: ${money(adminValor)} al mes. Se usará al generar los cobros de ese año.`)
     } catch (e) { setMsg('⚠️ No se pudo guardar el valor de administración. ' + (e?.message || '')) }
     setAdminGuardando(false)
@@ -221,37 +228,61 @@ export default function Cobros() {
         </div>
       )}
 
-      {/* Valor de administración del año (solo administrativo) */}
+      {/* Valor de administración (solo administrativo) */}
       {puedeGestionar && (
         <div className="card p-4">
-          {!editandoAdmin ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0">
-                <p className="font-display text-sm font-bold text-ink">🏦 Valor de administración</p>
-                <p className="text-xs text-ink-soft">
-                  {adminGuardado > 0
-                    ? <>Actual: <b className="text-ink">{money(adminGuardado)}</b> al mes por vehículo en {adminAnio}.</>
-                    : <>Aún no has fijado el valor para {adminAnio}.</>}
-                </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="font-display text-sm font-bold text-ink">🏦 Valor de administración</p>
+            <button onClick={() => setEditandoAdmin((v) => !v)} className="btn-primary ml-auto">
+              {editandoAdmin ? 'Cerrar' : '✏️ Cambiar valor'}
+            </button>
+          </div>
+
+          {editandoAdmin && (
+            <div className="mt-4 flex flex-col gap-4">
+              {/* Tabla con todos los valores por año */}
+              <div className="overflow-x-auto rounded-xl border border-cloud-line">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-cloud text-left text-xs uppercase tracking-wide text-ink-faint">
+                      <th className="px-3 py-2">Año</th>
+                      <th className="px-3 py-2">Valor mensual por vehículo</th>
+                      <th className="px-3 py-2 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {adminLista.length === 0 && (
+                      <tr><td colSpan={3} className="px-3 py-4 text-center text-ink-faint">Aún no hay valores registrados.</td></tr>
+                    )}
+                    {adminLista.map((r) => (
+                      <tr key={r.anio} className={`border-t border-cloud-line ${String(r.anio) === String(adminAnio) ? 'bg-brand-50' : ''}`}>
+                        <td className="px-3 py-2 font-semibold text-ink">{r.anio}</td>
+                        <td className="px-3 py-2 text-ink">{money(r.valor)}</td>
+                        <td className="px-3 py-2 text-right">
+                          <button onClick={() => setAdminAnio(String(r.anio))} className="text-sm font-semibold text-brand-500 hover:underline">Editar</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <button onClick={() => setEditandoAdmin(true)} className="btn-primary ml-auto">✏️ Cambiar valor</button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <span className="label">Año</span>
-                <select className="input mt-1 w-auto" value={adminAnio} onChange={(e) => setAdminAnio(e.target.value)}>
-                  {ANIOS.map((a) => <option key={a} value={a}>{a}</option>)}
-                </select>
-              </div>
-              <div>
-                <span className="label">Valor mensual por vehículo</span>
-                <input className="input mt-1 w-44" inputMode="numeric" value={adminValor} autoFocus
-                  onChange={(e) => setAdminValor(e.target.value.replace(/[^\d]/g, ''))} placeholder="Ej. 150000" />
-              </div>
-              <div className="ml-auto flex items-end gap-2">
-                <button onClick={guardarAdmin} disabled={adminGuardando} className="btn-primary">{adminGuardando ? 'Guardando…' : '💾 Guardar'}</button>
-                <button onClick={() => { setEditandoAdmin(false); setAdminValor(adminGuardado ? String(adminGuardado) : '') }} disabled={adminGuardando} className="btn-ghost">Cancelar</button>
+
+              {/* Agregar / actualizar un año */}
+              <div className="flex flex-wrap items-end gap-3 border-t border-cloud-line pt-3">
+                <div>
+                  <span className="label">Año</span>
+                  <select className="input mt-1 w-auto" value={adminAnio} onChange={(e) => setAdminAnio(e.target.value)}>
+                    {ANIOS.map((a) => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <span className="label">Valor mensual por vehículo</span>
+                  <input className="input mt-1 w-44" inputMode="numeric" value={adminValor}
+                    onChange={(e) => setAdminValor(e.target.value.replace(/[^\d]/g, ''))} placeholder="Ej. 150000" />
+                </div>
+                <div className="ml-auto">
+                  <button onClick={guardarAdmin} disabled={adminGuardando} className="btn-primary">{adminGuardando ? 'Guardando…' : '💾 Guardar'}</button>
+                </div>
               </div>
             </div>
           )}
