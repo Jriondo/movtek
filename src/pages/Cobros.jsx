@@ -227,7 +227,7 @@ export default function Cobros() {
           {!editandoAdmin ? (
             <div className="flex flex-wrap items-center gap-3">
               <div className="min-w-0">
-                <p className="font-display text-sm font-bold text-ink">🏦 Valor de administración · {adminAnio}</p>
+                <p className="font-display text-sm font-bold text-ink">🏦 Valor de administración</p>
                 <p className="text-xs text-ink-soft">
                   {adminGuardado > 0
                     ? <>Actual: <b className="text-ink">{money(adminGuardado)}</b> al mes por vehículo en {adminAnio}.</>
