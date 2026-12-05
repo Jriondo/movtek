@@ -1,28 +1,23 @@
 import { useEffect, useState } from 'react'
 import { listAvisosVigentes } from '../lib/db'
 
-// Banner de avisos/anuncios: aparece arriba del Inicio (plataforma) y de la app.
-// Muestra los avisos vigentes para la empresa y el rol del usuario. Cada persona
-// puede cerrarlos en su dispositivo; además se ocultan solos al llegar la fecha.
-const LS_CERRADOS = 'movtek_avisos_cerrados'
-const leerCerrados = () => { try { return new Set(JSON.parse(localStorage.getItem(LS_CERRADOS) || '[]')) } catch { return new Set() } }
-const guardarCerrados = (set) => { try { localStorage.setItem(LS_CERRADOS, JSON.stringify([...set])) } catch {} }
-
+// Banner de avisos/anuncios: aparece arriba en TODA la plataforma y en la app.
+// Muestra los avisos vigentes para la empresa y el rol del usuario.
+// NO se pueden cerrar: son recordatorios obligatorios y desaparecen SOLOS
+// cuando pasa la fecha de vigencia (o cuando el administrador los quita).
 export default function BannerAvisos({ empresaId = null, rol = '', className = '' }) {
   const [avisos, setAvisos] = useState([])
-  const [cerrados, setCerrados] = useState(leerCerrados)
 
   useEffect(() => {
     let vivo = true
-    listAvisosVigentes({ empresaId, rol }).then((a) => { if (vivo) setAvisos(a || []) }).catch(() => {})
-    return () => { vivo = false }
+    const cargar = () => listAvisosVigentes({ empresaId, rol }).then((a) => { if (vivo) setAvisos(a || []) }).catch(() => {})
+    cargar()
+    // Revisa cada 5 minutos por si entra un aviso nuevo sin recargar la página.
+    const t = setInterval(cargar, 5 * 60 * 1000)
+    return () => { vivo = false; clearInterval(t) }
   }, [empresaId, rol])
 
-  const cerrar = (id) => {
-    const s = new Set(cerrados); s.add(id); setCerrados(s); guardarCerrados(s)
-  }
-
-  const visibles = avisos.filter((a) => !cerrados.has(a.id))
+  const visibles = avisos
   if (!visibles.length) return null
 
   return (
@@ -33,9 +28,7 @@ export default function BannerAvisos({ empresaId = null, rol = '', className = '
           ? 'linear-gradient(90deg,#dc2626,#ef4444)'
           : 'linear-gradient(90deg,#16a34a,#10b981)'
         return (
-          <div key={a.id} className="relative overflow-hidden rounded-2xl p-4 pr-10 text-white shadow-md" style={{ background: fondo }}>
-            <button onClick={() => cerrar(a.id)} title="Cerrar aviso"
-              className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/20 text-white hover:bg-white/30">✕</button>
+          <div key={a.id} className="relative overflow-hidden rounded-2xl p-4 text-white shadow-md" style={{ background: fondo }}>
             <div className="flex items-start gap-3">
               <span className="text-xl leading-none">{urgente ? '⚠️' : '📣'}</span>
               <div className="min-w-0 flex-1">
