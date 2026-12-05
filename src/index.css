@@ -54,6 +54,8 @@ body {
   .input       { @apply w-full rounded-xl border border-cloud-line bg-cloud px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent; }
   .label       { @apply block text-xs font-bold text-ink-soft mb-1.5; }
   .pill        { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold; }
+  /* Menús desplegables: mostrar las opciones en MAYÚSCULA (solo visual; no afecta correos ni valores guardados). */
+  select.input, select.input option { text-transform: uppercase; }
 }
 
 /* =====================================================================

@@ -22,7 +22,7 @@ export default function ComboBuscar({ value = '', onChange, options = [], placeh
   return (
     <div className="relative" ref={ref}>
       <input
-        className="input w-full pr-8"
+        className="input w-full pr-8 uppercase"
         value={value}
         placeholder={placeholder}
         onFocus={(e) => { setAbierto(true); setBuscando(false); e.target.select() }}
@@ -33,7 +33,7 @@ export default function ComboBuscar({ value = '', onChange, options = [], placeh
         <div className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-cloud-line bg-white py-1 shadow-card">
           {filtradas.map((o) => (
             <button key={o} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(o)}
-              className={`block w-full px-3 py-2 text-left text-sm hover:bg-cloud ${String(o) === String(value) ? 'bg-brand-50 font-bold text-brand-600' : 'text-ink'}`}>
+              className={`block w-full px-3 py-2 text-left text-sm uppercase hover:bg-cloud ${String(o) === String(value) ? 'bg-brand-50 font-bold text-brand-600' : 'text-ink'}`}>
               {o}
             </button>
           ))}
