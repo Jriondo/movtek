@@ -20,9 +20,9 @@ const CHIPS = ['FUEC verificable por QR', 'Preoperacional diario', 'Flota contro
 function TemaSwitch() {
   const [t, setT] = useState(getTema())
   const cambiar = (v) => { setT(v); setTema(v) }
-  const opc = [['light', 'Claro'], ['dark', 'Oscuro'], ['auto', 'Auto']]
+  const opc = [['light', 'Claro'], ['auto', 'Auto'], ['dark', 'Oscuro']]
   return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-cloud-line bg-cloud p-0.5 text-[11px]">
+    <div className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-1 rounded-full border border-cloud-line bg-white/95 p-1 text-[11px] shadow-lg ring-1 ring-black/5 backdrop-blur">
       {opc.map(([v, lbl]) => (
         <button key={v} onClick={() => cambiar(v)} title={`Ver en modo ${lbl}`} aria-label={`Ver en modo ${lbl}`}
           className={`rounded-full px-2.5 py-1 font-semibold transition ${t === v ? 'bg-brand-500 text-white shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
@@ -548,9 +548,10 @@ export default function EmpresaPublica() {
             <span>con tecnología de</span>
             <img src={movtekLogo} alt="Movtek" className="h-5 w-auto object-contain opacity-80" />
           </div>
-          <div className="mt-4"><TemaSwitch /></div>
         </div>
       </footer>
+
+      <TemaSwitch />
     </div>
   )
 }
