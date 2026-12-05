@@ -238,10 +238,20 @@ export function AuthProvider({ children }) {
     if (isSupabaseConfigured) {
       try { await Promise.race([supabase.auth.signOut(), new Promise((r) => setTimeout(r, 4000))]) } catch {}
     }
-    // Volver a la PORTADA pública de donde estamos: en el sitio de una empresa (subdominio
-    // o /e/<slug>) regresa a SU página; en Movtek, a la de Movtek. Así no "salta" a la general.
+    // ¿Estamos en la APP del conductor (instalada o en /app)? Entonces "Salir" debe
+    // regresar al INGRESO de la app (donde luego pone origen/destino), NO a la portada
+    // pública. En la plataforma web sí vuelve a la portada de la empresa.
     try {
-      const destino = (BASENAME && BASENAME !== '/') ? `${BASENAME}/` : '/'
+      const base = (BASENAME && BASENAME !== '/') ? BASENAME : ''
+      let enApp = false
+      try {
+        const path = window.location.pathname || ''
+        const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches
+          || window.navigator.standalone === true
+          || /MovtekApp/.test(navigator.userAgent || '')
+        enApp = standalone || /\/app(\/|$)/.test(path)
+      } catch { /* noop */ }
+      const destino = enApp ? `${base}/app` : `${base}/`
       window.location.assign(destino)
     } catch { /* noop */ }
   }

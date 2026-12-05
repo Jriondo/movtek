@@ -8,11 +8,24 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 // Si todavía no has conectado Supabase, la app funciona en "modo demo".
 export const isSupabaseConfigured = Boolean(url && key)
 
-// Dónde se guarda la sesión (TANTO en la app instalada como en el navegador web):
-//  · sessionStorage -> la sesión vive SOLO mientras la app/pestaña está abierta.
-//    Al cerrar la app (o el navegador) hay que volver a INGRESAR de nuevo (más seguro).
+// ¿La app está instalada (APK/PWA)? Allí la sesión SÍ se mantiene (uso diario en campo).
+function appInstalada() {
+  try {
+    return typeof window !== 'undefined' && (
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator.standalone === true ||
+      /MovtekApp/.test(navigator.userAgent || '')
+    )
+  } catch { return false }
+}
+
+// Dónde se guarda la sesión:
+//  · App instalada (APK/PWA) -> localStorage: la sesión SIGUE abierta al cerrar y volver
+//    a abrir; el conductor regresa a su trabajo (origen/destino), no a la portada.
+//  · Navegador web (plataforma) -> sessionStorage: la sesión vive SOLO mientras la pestaña
+//    está abierta; al cerrarla hay que volver a INGRESAR (más seguro en PC compartido).
 function authStorage() {
-  try { return window.sessionStorage } catch { return undefined }
+  try { return appInstalada() ? window.localStorage : window.sessionStorage } catch { return undefined }
 }
 
 export const supabase = isSupabaseConfigured
