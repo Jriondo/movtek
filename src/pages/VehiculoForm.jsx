@@ -40,7 +40,7 @@ const TABS = ['Datos básicos', 'Datos complementarios', 'Datos operacionales', 
 const REQUERIDOS = [
   ['placa', 'Placa'], ['clase', 'Clase'], ['marca', 'Marca'], ['linea', 'Línea'], ['modelo', 'Modelo'],
   ['numero_interno', 'Móvil (N° interno)'], ['cilindraje', 'Cilindraje'], ['vehiculo_servicio', 'Servicio'],
-  ['capacidad', 'Capacidad'], ['peso', 'Peso'], ['registro_motor', 'Registro de motor'], ['serie_chasis', 'Serie / chasis'],
+  ['capacidad', 'Capacidad'], ['registro_motor', 'Registro de motor'], ['serie_chasis', 'Serie / chasis'],
   ['color', 'Color'], ['carroceria', 'Carrocería'], ['tipo_combustible', 'Combustible'],
   ['aseguradora_soat', 'Aseguradora SOAT'], ['fecha_venc_soat', 'Vencimiento SOAT'],
   ['aseguradora_rcc_rce', 'Aseguradora RCC/RCE'], ['fecha_venc_rcc_rce', 'Vencimiento RCC/RCE'],
@@ -189,14 +189,6 @@ export default function VehiculoForm() {
         {tab === 1 && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Capacidad (pasajeros)"><input className="input" value={form.capacidad} onChange={(e) => set('capacidad', e.target.value)} /></Field>
-            <Field label="Peso">
-              <div className="flex gap-2">
-                <input className="input" value={form.peso} onChange={(e) => set('peso', e.target.value)} />
-                <select className="input w-40" value={form.peso_unidad} onChange={(e) => set('peso_unidad', e.target.value)}>
-                  {PESO_UNIDADES.map((u) => <option key={u}>{u}</option>)}
-                </select>
-              </div>
-            </Field>
             <Field label="Registro motor"><input className="input" value={form.registro_motor} onChange={(e) => set('registro_motor', e.target.value)} /></Field>
             <Field label="Serie chasis"><input className="input" value={form.serie_chasis} onChange={(e) => set('serie_chasis', e.target.value)} /></Field>
             <Field label="Color"><Select value={form.color} onChange={(v) => set('color', v)} options={COLORES} /></Field>
