@@ -4,6 +4,7 @@ import { getCliente, saveCliente, contarFuecCliente, listVehiculos } from '../li
 import { TIPOS_CONTRATO } from '../lib/tiposContrato'
 import { useEmpresa } from '../context/EmpresaContext'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
+import { aMayus } from '../lib/mayus'
 
 const VACIO = {
   tipo_persona: 'natural', compania: '', tipo_identificacion: '', documento: '',
@@ -54,7 +55,7 @@ export default function ClienteForm() {
     listVehiculos({ empresaId: empresa?.id }).then((vs) => setVehiculos(vs.filter((v) => v.estado !== 'inactivo'))).catch(() => {})
   }, [empresa?.id])
 
-  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
+  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: aMayus(campo, valor) }))
 
   // Marca/desmarca un vehículo en la lista de asociados.
   const toggleVehiculo = (vid) => setForm((f) => {

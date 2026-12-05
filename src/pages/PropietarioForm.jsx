@@ -5,6 +5,7 @@ import { useEmpresa } from '../context/EmpresaContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import BuscarAgregar from '../components/BuscarAgregar'
 import { faltantes, mensajeFaltantes, tituloNombre } from '../lib/validar'
+import { aMayus } from '../lib/mayus'
 
 const VACIO = {
   tipo_identificacion: '', documento: '', tipo_persona: 'natural', compania: '',
@@ -61,7 +62,7 @@ export default function PropietarioForm() {
   // ¿El vehículo pertenece a este propietario por su ficha? (vinculación automática)
   const esAuto = (vehId) => vehiculos.some((v) => String(v.id) === String(vehId) && String(v.propietario_id) === String(form.id))
 
-  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
+  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: aMayus(campo, valor) }))
   const esJuridica = form.tipo_persona === 'juridica'
 
   async function verificarDocumento() {

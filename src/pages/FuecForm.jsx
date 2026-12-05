@@ -12,6 +12,7 @@ import { DEPARTAMENTOS_NOMBRES, DEPARTAMENTOS } from '../lib/colombia'
 import { validarFuec, documentosVehiculo } from '../lib/fuecValidacion'
 import { generarNumeroFuec } from '../lib/fuecNumero'
 import FechaInput from '../components/FechaInput'
+import { aMayus } from '../lib/mayus'
 
 const ESTRATEGIAS = ['N/A', 'CONSORCIO', 'CONVENIO', 'UNIÓN TEMPORAL']
 const TIPOS_DOC = ['Cédula de ciudadanía', 'NIT', 'Cédula de extranjería', 'Pasaporte', 'Tarjeta de identidad']
@@ -185,7 +186,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   )
   const faltaNumeracionEmpresa = !empresa?.dir_territorial || !empresa?.resolucion || !empresa?.anio_habilitacion
 
-  const set = (c, v) => setForm((f) => ({ ...f, [c]: v }))
+  const set = (c, v) => setForm((f) => ({ ...f, [c]: aMayus(c, v) }))
 
   function addConductor() {
     const c = conductores.find((x) => String(x.id) === String(selCond))

@@ -4,6 +4,7 @@ import { getTransportadora, saveTransportadora, buscarTransportadoraPorDocumento
 import { useEmpresa } from '../context/EmpresaContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
+import { aMayus } from '../lib/mayus'
 
 const VACIO = {
   tipo_identificacion: '', documento: '', tipo_persona: 'natural', compania: '',
@@ -36,7 +37,7 @@ export default function TransportadoraForm() {
     getTransportadora(id).then((t) => { if (t) setForm({ ...VACIO, ...t }) })
   }, [id])
 
-  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
+  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: aMayus(campo, valor) }))
   const esJuridica = form.tipo_persona === 'juridica'
 
   async function verificarDocumento() {

@@ -16,6 +16,7 @@ import { DEPARTAMENTOS, DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
 import FechaInput from '../components/FechaInput'
 import BuscarAgregar from '../components/BuscarAgregar'
+import { aMayus } from '../lib/mayus'
 
 const VACIO = {
   // básicos
@@ -103,8 +104,8 @@ export default function VehiculoForm() {
   }
   function quitarConductor(i) { set('conductores_asignados', form.conductores_asignados.filter((_, idx) => idx !== i)) }
 
-  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
-  function setMarca(m) { setForm((f) => ({ ...f, marca: m, linea: '' })) }
+  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: aMayus(campo, valor) }))
+  function setMarca(m) { setForm((f) => ({ ...f, marca: (m || '').toUpperCase(), linea: '' })) }
 
   async function verificarPlaca() {
     setDupPlaca(null)

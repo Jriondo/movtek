@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import FechaInput from '../components/FechaInput'
 import { faltantes, mensajeFaltantes, tituloNombre } from '../lib/validar'
+import { aMayus } from '../lib/mayus'
 
 const VACIO = {
   tipo_identificacion: '', documento: '', nombres: '', segundo_nombre: '', apellidos: '', segundo_apellido: '', celular: '', correo: '',
@@ -39,7 +40,7 @@ export default function ConductorForm() {
     getConductor(id).then((c) => { if (c) setForm({ ...VACIO, ...c }) })
   }, [id])
 
-  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
+  const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: aMayus(campo, valor) }))
 
   async function verificarDocumento() {
     setDup(null); setPrefill(null)
