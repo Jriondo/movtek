@@ -107,7 +107,7 @@ export async function descargarComprobanteCobro(empresa, c, propNombre = '') {
   ]
   if (c.nota) filas.push(['Nota', c.nota])
 
-  const rowH = 9
+  const rowH = 8
   const cardY = y
   const cardH = filas.length * rowH + 6
   doc.setFillColor(255, 255, 255); doc.setDrawColor(228, 231, 238)
@@ -126,44 +126,45 @@ export async function descargarComprobanteCobro(empresa, c, propNombre = '') {
   })
   y = cardY + cardH + 10
 
-  // ---------- Total destacado (con acento lima y base con profundidad) ----------
-  const totH = 18
+  // ---------- Parte inferior ANCLADA al fondo (para que nunca se encime) ----------
   const dark = [Math.round(brand[0] * 0.8), Math.round(brand[1] * 0.8), Math.round(brand[2] * 0.8)]
-  doc.setFillColor(...brand); doc.roundedRect(M, y, W - 2 * M, totH, 3.5, 3.5, 'F')
-  // Franja base más oscura (da sensación de volumen)
-  doc.setFillColor(...dark); doc.roundedRect(M, y + totH - 4, W - 2 * M, 4, 3.5, 3.5, 'F')
-  doc.rect(M, y + totH - 5.5, W - 2 * M, 2.5, 'F')
-  // Acento lima a la izquierda
-  doc.setFillColor(163, 230, 53); doc.roundedRect(M, y, 2.6, totH, 1.3, 1.3, 'F')
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255)
-  doc.text('TOTAL PAGADO', M + 8, y + totH / 2 + 1)
-  doc.setFontSize(16)
-  doc.text(money(c.monto), W - M - 6, y + totH / 2 + 1.6, { align: 'right' })
-  y += totH + 14
+  const bandH = 18
+  const bandY = H - bandH                 // banda del pie
+  const badgeCY = bandY - 12              // centro del sello PAGADO (bien separado de la banda)
+  const totH = 17
+  const totY = badgeCY - 11 - totH        // caja del total, encima del sello
 
-  // ---------- Sello PAGADO (pastilla verde sólida + palomita blanca) ----------
+  // Total destacado (acento lima + base con profundidad)
+  doc.setFillColor(...brand); doc.roundedRect(M, totY, W - 2 * M, totH, 3.5, 3.5, 'F')
+  doc.setFillColor(...dark); doc.roundedRect(M, totY + totH - 4, W - 2 * M, 4, 3.5, 3.5, 'F')
+  doc.rect(M, totY + totH - 5.5, W - 2 * M, 2.5, 'F')
+  doc.setFillColor(163, 230, 53); doc.roundedRect(M, totY, 2.6, totH, 1.3, 1.3, 'F')
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255)
+  doc.text('TOTAL PAGADO', M + 8, totY + totH / 2 + 1)
+  doc.setFontSize(15.5)
+  doc.text(money(c.monto), W - M - 6, totY + totH / 2 + 1.6, { align: 'right' })
+
+  // Sello PAGADO (pastilla verde sólida + palomita blanca)
   const badge = 'PAGADO'
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5)
   const tW = doc.getTextWidth(badge)
-  const bW = tW + 26, bH = 11
-  doc.setFillColor(22, 163, 74); doc.roundedRect(W / 2 - bW / 2, y - bH / 2, bW, bH, 5.5, 5.5, 'F')
+  const bW = tW + 28, bH = 11
+  doc.setFillColor(22, 163, 74); doc.roundedRect(W / 2 - bW / 2, badgeCY - bH / 2, bW, bH, 5.5, 5.5, 'F')
   const chk = W / 2 - tW / 2 - 6
   doc.setDrawColor(255, 255, 255); doc.setLineWidth(1)
-  doc.line(chk - 2, y, chk - 0.3, y + 1.9)
-  doc.line(chk - 0.3, y + 1.9, chk + 2.6, y - 2.2)
+  doc.line(chk - 2, badgeCY, chk - 0.3, badgeCY + 1.9)
+  doc.line(chk - 0.3, badgeCY + 1.9, chk + 2.6, badgeCY - 2.2)
   doc.setLineWidth(0.2)
-  doc.setTextColor(255, 255, 255); doc.text(badge, W / 2 + 3, y + 1, { align: 'center' })
+  doc.setTextColor(255, 255, 255); doc.text(badge, W / 2 + 3, badgeCY + 1, { align: 'center' })
 
-  // ---------- Pie con banda de marca (el "fondo chévere" de abajo) ----------
-  const bandH = 23
-  const bandY = H - bandH
+  // Pie con banda de marca (el "fondo chévere" de abajo)
   doc.setFillColor(...brand); doc.rect(0, bandY, W, bandH, 'F')
   doc.setFillColor(163, 230, 53); doc.rect(0, bandY, W, 1.4, 'F')      // línea lima arriba
   doc.setFillColor(...dark); doc.rect(0, H - 2.5, W, 2.5, 'F')          // base más oscura
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(255, 255, 255)
-  doc.text('¡Gracias por tu pago!', W / 2, bandY + 9.5, { align: 'center' })
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(214, 224, 233)
-  doc.text(`Comprobante generado el ${hoyTxt()}  ·  Tecnología Movtek`, W / 2, bandY + 15.5, { align: 'center' })
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255, 255, 255)
+  doc.text('¡Gracias por tu pago!', W / 2, bandY + 7.5, { align: 'center' })
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(214, 224, 233)
+  doc.text(`Comprobante generado el ${hoyTxt()}  ·  Tecnología Movtek`, W / 2, bandY + 13, { align: 'center' })
 
   doc.save(`Comprobante_${(c.placa || '').replace(/[^a-z0-9]/gi, '')}_${c.periodo || ''}.pdf`)
 }
