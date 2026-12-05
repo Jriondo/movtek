@@ -107,13 +107,6 @@ export default function Avisos() {
             </select>
           </label>
           <label className="block">
-            <span className="label">Importancia</span>
-            <select className="input mt-1" value={form.nivel} onChange={(e) => set('nivel', e.target.value)}>
-              <option value="normal">Normal</option>
-              <option value="urgente">Urgente (rojo)</option>
-            </select>
-          </label>
-          <label className="block">
             <span className="label">Mostrar hasta (fecha)</span>
             <input type="date" className="input mt-1" min={hoy} value={form.hasta} onChange={(e) => set('hasta', e.target.value)} />
             <span className="mt-1 block text-xs text-ink-faint">Si lo dejas vacío, no vence hasta que lo quites.</span>
