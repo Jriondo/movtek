@@ -175,8 +175,8 @@ export default function CotizacionBrochure() {
         .cb-feat p{ margin:5px 0 0; color:var(--soft); font-size:.8rem; line-height:1.42; }
 
         /* Qué incluye */
-        .cb-list{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:11px 24px; }
-        .cb-list li{ display:flex; gap:11px; align-items:flex-start; font-size:.92rem; color:#17213a; line-height:1.4; }
+        .cb-list{ list-style:none; margin:0; padding:0; columns:2; column-gap:26px; }
+        .cb-list li{ break-inside:avoid; display:flex; gap:11px; align-items:flex-start; font-size:.92rem; color:#17213a; line-height:1.4; margin-bottom:11px; }
         .cb-ck{ flex:none; width:22px; height:22px; border-radius:999px; background:#dbeafe; color:var(--em2); display:grid; place-items:center; font-weight:800; font-size:.7rem; margin-top:1px; }
 
         /* Cómo empezamos */
@@ -225,22 +225,28 @@ export default function CotizacionBrochure() {
         @media (max-width:640px){
           .cb-cover,.cb-foot{ padding-left:22px; padding-right:22px; } .cb-body{ padding-left:22px; padding-right:22px; }
           .cb-cover h1{ font-size:1.9rem; }
-          .cb-compare,.cb-grid,.cb-list,.cb-cards,.cb-steps{ grid-template-columns:1fr; }
+          .cb-compare,.cb-grid,.cb-cards,.cb-steps{ grid-template-columns:1fr; }
+          .cb-list{ columns:1; }
           .cb-stats{ grid-template-columns:repeat(3,1fr); }
         }
 
-        /* ===== IMPRESIÓN: tamaño CARTA, colores forzados, sin huecos ===== */
+        /* ===== IMPRESIÓN: tamaño CARTA, 3 hojas, pie al borde inferior ===== */
         @media print{
-          @page{ size:letter; margin:0; }
+          @page{ size:letter; margin:0 0 64px 0; } /* margen inferior = franja del pie */
           html,body,.cb-page{ background:#fff !important; margin:0 !important; padding:0 !important; }
           *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
           header, aside, nav, .no-print, .cb-bar{ display:none !important; }
           main{ background:#fff !important; padding:0 !important; margin:0 !important; }
           .cb-doc{ box-shadow:none !important; margin:0 !important; max-width:none !important; width:100% !important; border-radius:0 !important; }
           .cb-cover{ padding:34px 40px; }
-          .cb-body{ padding:30px 40px; gap:24px; }
-          /* Solo evitamos partir piezas pequeñas; el contenido fluye y llena las hojas */
-          .cb-feat, .cb-card, .cb-step, .cb-col, .cb-notas{ break-inside:avoid; }
+          .cb-body{ padding:26px 40px; gap:22px; }
+          /* No partir piezas por la mitad */
+          .cb-feat, .cb-card, .cb-step, .cb-col, .cb-notas, .cb-quote{ break-inside:avoid; }
+          /* Hoja 1: portada+comparación · Hoja 2: funciones+incluye · Hoja 3: pasos+inversión+contacto */
+          .cb-funcs{ break-before:page; }
+          .cb-pasos{ break-before:page; }
+          /* La franja Movtek queda pegada al borde inferior de cada hoja */
+          .cb-foot{ position:fixed; left:0; right:0; bottom:0; }
         }
       `}</style>
 
@@ -308,7 +314,7 @@ export default function CotizacionBrochure() {
           </div>
 
           {/* Funciones */}
-          <div className="cb-sec">
+          <div className="cb-sec cb-funcs">
             <div className="cb-head"><span className="acc" /><div><p className="cb-eyebrow">La plataforma</p><h2 className="cb-h2">Todo lo que tu operación necesita</h2></div></div>
             <div className="cb-grid">
               {FEATURES.map(([ic, t, d]) => (
@@ -328,7 +334,7 @@ export default function CotizacionBrochure() {
           )}
 
           {/* Cómo empezamos */}
-          <div className="cb-sec">
+          <div className="cb-sec cb-pasos">
             <div className="cb-head"><span className="acc" /><div><p className="cb-eyebrow">Sin complicaciones</p><h2 className="cb-h2">Cómo empezamos</h2></div></div>
             <div className="cb-steps">
               {PASOS.map(([n, t, d]) => (
