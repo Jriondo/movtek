@@ -2451,6 +2451,13 @@ export async function listCotizaciones() {
 
 export async function getCotizacion(id) {
   if (isSupabaseConfigured) {
+    // 1) Función pública: permite ABRIR el brochure con el enlace sin iniciar sesión
+    //    (para enviárselo a un cliente). Solo devuelve ESA cotización, no la lista.
+    try {
+      const { data, error } = await supabase.rpc('cotizacion_publica', { p_id: id })
+      if (!error && data) return Array.isArray(data) ? (data[0] || null) : data
+    } catch { /* si la función aún no existe, se usa el respaldo */ }
+    // 2) Respaldo: lectura directa (funciona para el superadmin con sesión).
     const { data, error } = await supabase.from('cotizaciones').select('*').eq('id', id).single()
     if (error) throw error
     return data

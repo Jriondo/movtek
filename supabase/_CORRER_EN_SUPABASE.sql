@@ -460,6 +460,14 @@ alter table cotizaciones enable row level security;
 drop policy if exists "cotizaciones_all" on cotizaciones;
 create policy "cotizaciones_all" on cotizaciones for all to authenticated using (true) with check (true);
 
+-- Ver UNA cotización por su enlace, sin sesión (para enviar el brochure a un cliente).
+create or replace function cotizacion_publica(p_id uuid)
+returns setof cotizaciones
+language sql security definer set search_path = public as $$
+  select * from cotizaciones where id = p_id limit 1;
+$$;
+grant execute on function cotizacion_publica(uuid) to anon, authenticated;
+
 -- ================================================================================
 --  FIN. Después de correr: prueba entrar como superadministrador, como admin de
 --  empresa, como propietario y como conductor, y confirma que cada uno ve SUS datos.
