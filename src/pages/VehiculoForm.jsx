@@ -47,7 +47,7 @@ const REQUERIDOS = [
   ['aseguradora_rcc_rce', 'Aseguradora RCC/RCE'], ['fecha_venc_rcc_rce', 'Vencimiento RCC/RCE'],
   ['fecha_venc_preventiva', 'Vencimiento preventiva'], ['fecha_venc_tecnomecanica', 'Vencimiento tecnomecánica'],
   ['tarjeta_operacion', 'Tarjeta de operación'], ['fecha_venc_toperacion', 'Vencimiento tarjeta de operación'],
-  ['propietario_id', 'Propietario'], ['transportadora_id', 'Empresa transportadora'], ['valor_cobro', 'Valor de cobro'],
+  ['propietario_id', 'Propietario'], ['transportadora_id', 'Empresa transportadora'],
   ['depto_matricula', 'Depto de matrícula'], ['ciudad_matricula', 'Ciudad de matrícula'], ['fecha_matricula', 'Fecha de matrícula'],
 ]
 const ciudadesDeDepto = (dep) => DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades || []
@@ -82,7 +82,9 @@ export default function VehiculoForm() {
   const [selCond, setSelCond] = useState('')
   const editando = Boolean(id)
   const modelos = useMemo(() => modelosDisponibles(), [])
-  const lineas = MARCAS_LINEAS[form.marca] || []
+  const lineas = MARCAS_LINEAS[form.marca]
+    || MARCAS_LINEAS[Object.keys(MARCAS_LINEAS).find((k) => k.toUpperCase() === String(form.marca || '').toUpperCase())]
+    || []
   const conConvenio = form.tiene_convenio === 'SI'
 
   useEffect(() => {
@@ -105,7 +107,7 @@ export default function VehiculoForm() {
   function quitarConductor(i) { set('conductores_asignados', form.conductores_asignados.filter((_, idx) => idx !== i)) }
 
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: aMayus(campo, valor) }))
-  function setMarca(m) { setForm((f) => ({ ...f, marca: (m || '').toUpperCase(), linea: '' })) }
+  function setMarca(m) { setForm((f) => ({ ...f, marca: m, linea: '' })) }
 
   async function verificarPlaca() {
     setDupPlaca(null)
@@ -217,10 +219,6 @@ export default function VehiculoForm() {
             <Field label="Tenedor">
               <BuscarSelect value={form.tenedor_id} onChange={(v) => set('tenedor_id', v)} items={propietarios} label={nombrePropietario} placeholder="Busca por nombre o documento…" />
               <p className="mt-1 text-xs text-ink-soft">El tenedor tiene los mismos accesos que el propietario sobre este vehículo.</p>
-            </Field>
-            <Field label="Valor de cobro mensual">
-              <input className="input" inputMode="numeric" value={form.valor_cobro} onChange={(e) => set('valor_cobro', e.target.value.replace(/[^\d]/g, ''))} placeholder="Ej. 150000" disabled={soloLectura} />
-              <p className="mt-1 text-xs text-ink-soft">Se usa para generar los cobros del mes de este vehículo.</p>
             </Field>
             <Field label="Empresa transportadora" className="sm:col-span-2"><BuscarSelect value={form.transportadora_id} onChange={(v) => set('transportadora_id', v)} items={transportadoras} label={nombreTransportadora} placeholder="Busca por nombre o documento…" /></Field>
 

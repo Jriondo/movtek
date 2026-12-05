@@ -2111,6 +2111,28 @@ export async function deleteCobro(id) {
   lsSaveCob(lsAllCob().filter((r) => String(r.id) !== String(id)))
 }
 
+// ---- Valor de administración por AÑO (lo fija el administrativo). ----
+// Es el valor mensual que se cobra a cada vehículo durante ese año.
+export async function getAdminAnual({ empresaId, anio }) {
+  if (!empresaId || !anio) return 0
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('cobros_admin_anual').select('valor').eq('empresa_id', empresaId).eq('anio', Number(anio)).limit(1)
+    return Number(data?.[0]?.valor) || 0
+  }
+  try { const m = JSON.parse(localStorage.getItem(`movtek_admin_anual_${empresaId}`) || '{}'); return Number(m[String(anio)]) || 0 } catch { return 0 }
+}
+export async function setAdminAnual({ empresaId, anio, valor }) {
+  const v = Number(valor) || 0
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('cobros_admin_anual')
+      .upsert({ empresa_id: empresaId, anio: Number(anio), valor: v, updated_at: new Date().toISOString() }, { onConflict: 'empresa_id,anio' })
+    if (error) throw error
+    return v
+  }
+  try { const m = JSON.parse(localStorage.getItem(`movtek_admin_anual_${empresaId}`) || '{}'); m[String(anio)] = v; localStorage.setItem(`movtek_admin_anual_${empresaId}`, JSON.stringify(m)) } catch {}
+  return v
+}
+
 // Genera los cobros del periodo para los vehículos activos que aún no lo tengan.
 export async function generarCobrosMes({ empresaId, periodo }) {
   // Solo vehículos ACTIVOS ese mes. Un vehículo inactivo NO genera cobro.
@@ -2118,6 +2140,9 @@ export async function generarCobrosMes({ empresaId, periodo }) {
   const vehiculos = todos.filter((v) => (v.estado || 'activo') !== 'inactivo')
   const existentes = await listCobros({ empresaId, periodo }).catch(() => [])
   const yaTiene = new Set(existentes.map((c) => String(c.vehiculo_id)))
+  // Valor de administración fijado para el AÑO del periodo (igual para todos los vehículos).
+  const anio = String(periodo).slice(0, 4)
+  const montoAdmin = await getAdminAnual({ empresaId, anio }).catch(() => 0)
   let creados = 0
   for (const v of vehiculos) {
     if (yaTiene.has(String(v.id))) continue
@@ -2127,7 +2152,7 @@ export async function generarCobrosMes({ empresaId, periodo }) {
     await saveCobro({
       empresa_id: empresaId, vehiculo_id: v.id, placa: v.placa,
       propietario_id: v.propietario_id || null, tenedor_id: v.tenedor_id || null,
-      periodo, concepto: 'Mensualidad', monto: Number(v.valor_cobro) || 0, estado: 'pendiente',
+      periodo, concepto: 'Mensualidad', monto: Number(montoAdmin) || Number(v.valor_cobro) || 0, estado: 'pendiente',
     })
     creados++
   }

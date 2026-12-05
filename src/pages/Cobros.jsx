@@ -3,6 +3,7 @@ import {
   listCobros, saveCobro, deleteCobro, generarCobrosMesManual, autoGenerarCobrosSiToca,
   listVehiculos, listPropietarios, nombrePropietario, saveEmpresa, saveVehiculo,
   periodoActual, periodoLabel, cobroVencido, fechaLocalISO, propietarioTieneVehiculo,
+  getAdminAnual, setAdminAnual,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import { descargarComprobanteCobro } from '../lib/comprobante'
@@ -46,6 +47,25 @@ export default function Cobros() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [modal, setModal] = useState(null)      // cobro a crear/editar
+
+  // Valor de administración por año (lo fija el administrativo).
+  const anioActivo = vista === 'anio' ? anio : String(periodo).slice(0, 4)
+  const [adminValor, setAdminValor] = useState('')
+  const [adminGuardando, setAdminGuardando] = useState(false)
+  useEffect(() => {
+    if (!empresa?.id) { setAdminValor(''); return }
+    getAdminAnual({ empresaId: empresa.id, anio: anioActivo }).then((v) => setAdminValor(v ? String(v) : '')).catch(() => {})
+  }, [empresa?.id, anioActivo])
+
+  async function guardarAdmin() {
+    if (!puedeGestionar || !empresa?.id) return
+    setAdminGuardando(true); setMsg('')
+    try {
+      await setAdminAnual({ empresaId: empresa.id, anio: anioActivo, valor: adminValor })
+      setMsg(`✅ Administración ${anioActivo}: ${money(adminValor)} al mes. Se usará al generar los cobros de ese año.`)
+    } catch (e) { setMsg('⚠️ No se pudo guardar el valor de administración. ' + (e?.message || '')) }
+    setAdminGuardando(false)
+  }
 
   async function cargar() {
     setCargando(true)
@@ -189,6 +209,27 @@ export default function Cobros() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Valor de administración del año (solo administrativo) */}
+      {puedeGestionar && (
+        <div className="card p-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-ink">🏦 Valor de administración · {anioActivo}</p>
+              <p className="text-xs text-ink-soft">Valor mensual que se cobra a cada vehículo. Al generar los cobros del año {anioActivo} se usa este valor.</p>
+            </div>
+            <div className="ml-auto flex items-end gap-2">
+              <div>
+                <span className="label">Valor mensual</span>
+                <input className="input w-40" inputMode="numeric" value={adminValor}
+                  onChange={(e) => setAdminValor(e.target.value.replace(/[^\d]/g, ''))} placeholder="Ej. 150000" />
+              </div>
+              <button onClick={guardarAdmin} disabled={adminGuardando} className="btn-primary">{adminGuardando ? 'Guardando…' : 'Guardar'}</button>
+            </div>
+          </div>
+          {Number(adminValor) > 0 && <p className="mt-2 text-xs text-ink-faint">Actual: <b className="text-ink">{money(adminValor)}</b> al mes por vehículo en {anioActivo}.</p>}
         </div>
       )}
 

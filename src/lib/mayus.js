@@ -19,7 +19,10 @@ const CAMPOS_MAYUS = new Set([
   'direccion', 'complemento', 'barrio',
   // Códigos / datos técnicos
   'licencia_numero', 'registro_motor', 'serie_chasis', 'tarjeta_operacion',
-  'marca', 'linea', 'numero_interno',
+  'numero_interno',
+  // Nota: 'marca' y 'linea' NO van aquí: su catálogo está en may/min y
+  // se muestran en MAYÚSCULA solo visualmente (CSS), para no romper la
+  // búsqueda de líneas por marca.
   // Contrato
   'objeto_contrato',
 ])
