@@ -357,7 +357,7 @@ export default function Cobros() {
                 <td className="px-3 py-2.5 tabular-nums font-semibold">{money(c.monto)}</td>
                 <td className="px-3 py-2.5">{estadoBadge(c)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-ink-soft">{c.estado === 'pagado'
-                  ? <span className="inline-flex items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, c, nombreProp(c.propietario_id))} title="Descargar comprobante" className="font-bold text-brand-600 hover:underline">🧾</button></span>
+                  ? <span className="inline-flex items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, c, nombreProp(c.propietario_id))} title="Descargar / imprimir comprobante" className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-100">🧾 Imprimir</button></span>
                   : '—'}</td>
                 {puedeRegistrarPago && (
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
