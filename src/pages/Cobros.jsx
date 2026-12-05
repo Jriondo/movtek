@@ -49,20 +49,29 @@ export default function Cobros() {
   const [modal, setModal] = useState(null)      // cobro a crear/editar
 
   // Valor de administración por año (lo fija el administrativo).
-  const anioActivo = vista === 'anio' ? anio : String(periodo).slice(0, 4)
-  const [adminValor, setAdminValor] = useState('')
+  const anioAhora = String(periodoActual()).slice(0, 4)
+  const [adminAnio, setAdminAnio] = useState(anioAhora)
+  const [adminValor, setAdminValor] = useState('')        // lo que se está escribiendo
+  const [adminGuardado, setAdminGuardado] = useState(0)   // lo que ya está guardado (para mostrar)
+  const [editandoAdmin, setEditandoAdmin] = useState(false)
   const [adminGuardando, setAdminGuardando] = useState(false)
+  const ANIOS = (() => { const b = Number(anioAhora); const a = []; for (let y = b - 2; y <= b + 3; y++) a.push(String(y)); return a })()
+
   useEffect(() => {
-    if (!empresa?.id) { setAdminValor(''); return }
-    getAdminAnual({ empresaId: empresa.id, anio: anioActivo }).then((v) => setAdminValor(v ? String(v) : '')).catch(() => {})
-  }, [empresa?.id, anioActivo])
+    if (!empresa?.id) { setAdminValor(''); setAdminGuardado(0); return }
+    getAdminAnual({ empresaId: empresa.id, anio: adminAnio })
+      .then((v) => { setAdminGuardado(Number(v) || 0); setAdminValor(v ? String(v) : '') })
+      .catch(() => {})
+  }, [empresa?.id, adminAnio])
 
   async function guardarAdmin() {
     if (!puedeGestionar || !empresa?.id) return
     setAdminGuardando(true); setMsg('')
     try {
-      await setAdminAnual({ empresaId: empresa.id, anio: anioActivo, valor: adminValor })
-      setMsg(`✅ Administración ${anioActivo}: ${money(adminValor)} al mes. Se usará al generar los cobros de ese año.`)
+      await setAdminAnual({ empresaId: empresa.id, anio: adminAnio, valor: adminValor })
+      setAdminGuardado(Number(adminValor) || 0)
+      setEditandoAdmin(false)
+      setMsg(`✅ Administración ${adminAnio}: ${money(adminValor)} al mes. Se usará al generar los cobros de ese año.`)
     } catch (e) { setMsg('⚠️ No se pudo guardar el valor de administración. ' + (e?.message || '')) }
     setAdminGuardando(false)
   }
@@ -215,21 +224,37 @@ export default function Cobros() {
       {/* Valor de administración del año (solo administrativo) */}
       {puedeGestionar && (
         <div className="card p-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-0">
-              <p className="font-display text-sm font-bold text-ink">🏦 Valor de administración · {anioActivo}</p>
-              <p className="text-xs text-ink-soft">Valor mensual que se cobra a cada vehículo. Al generar los cobros del año {anioActivo} se usa este valor.</p>
+          {!editandoAdmin ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold text-ink">🏦 Valor de administración · {adminAnio}</p>
+                <p className="text-xs text-ink-soft">
+                  {adminGuardado > 0
+                    ? <>Actual: <b className="text-ink">{money(adminGuardado)}</b> al mes por vehículo en {adminAnio}.</>
+                    : <>Aún no has fijado el valor para {adminAnio}.</>}
+                </p>
+              </div>
+              <button onClick={() => setEditandoAdmin(true)} className="btn-primary ml-auto">✏️ Cambiar valor</button>
             </div>
-            <div className="ml-auto flex items-end gap-2">
+          ) : (
+            <div className="flex flex-wrap items-end gap-3">
               <div>
-                <span className="label">Valor mensual</span>
-                <input className="input w-40" inputMode="numeric" value={adminValor}
+                <span className="label">Año</span>
+                <select className="input mt-1 w-auto" value={adminAnio} onChange={(e) => setAdminAnio(e.target.value)}>
+                  {ANIOS.map((a) => <option key={a} value={a}>{a}</option>)}
+                </select>
+              </div>
+              <div>
+                <span className="label">Valor mensual por vehículo</span>
+                <input className="input mt-1 w-44" inputMode="numeric" value={adminValor} autoFocus
                   onChange={(e) => setAdminValor(e.target.value.replace(/[^\d]/g, ''))} placeholder="Ej. 150000" />
               </div>
-              <button onClick={guardarAdmin} disabled={adminGuardando} className="btn-primary">{adminGuardando ? 'Guardando…' : 'Guardar'}</button>
+              <div className="ml-auto flex items-end gap-2">
+                <button onClick={guardarAdmin} disabled={adminGuardando} className="btn-primary">{adminGuardando ? 'Guardando…' : '💾 Guardar'}</button>
+                <button onClick={() => { setEditandoAdmin(false); setAdminValor(adminGuardado ? String(adminGuardado) : '') }} disabled={adminGuardando} className="btn-ghost">Cancelar</button>
+              </div>
             </div>
-          </div>
-          {Number(adminValor) > 0 && <p className="mt-2 text-xs text-ink-faint">Actual: <b className="text-ink">{money(adminValor)}</b> al mes por vehículo en {anioActivo}.</p>}
+          )}
         </div>
       )}
 
