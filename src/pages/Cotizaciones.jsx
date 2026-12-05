@@ -84,10 +84,12 @@ export default function Cotizaciones() {
         creado_por: nombreUsuario || usernameUsuario || '',
       }
       if (editId) payload.id = editId
-      const guardada = await saveCotizacion(payload)
-      setMsg('✅ Cotización guardada.')
-      setEditId(guardada?.id || editId)
+      await saveCotizacion(payload)
       await cargar()
+      // Limpiamos el formulario de arriba para poder crear una nueva
+      setForm(VACIA)
+      setEditId(null)
+      setMsg('✅ Cotización guardada. El formulario quedó listo para crear una nueva.')
     } catch (e) {
       const m = (e?.message || '') + ''
       if (/schema cache|could not find the table|does not exist/i.test(m)) {
