@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listVehiculos, exportVehiculosCsv, propietarioTieneVehiculo } from '../lib/db'
+import { listVehiculos, exportVehiculosCsv, propietarioTieneVehiculo, deleteVehiculo } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
+import BotonEliminar from '../components/BotonEliminar'
 import HojaVidaVehiculo, { DocsPendientes } from '../components/HojaVidaVehiculo'
 
 // Módulo 4.5 — Consulta de vehículos.
@@ -111,6 +112,7 @@ export default function Vehiculos() {
                 <div className="mt-3 flex gap-2">
                   <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
                   <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => setHojaVida(v)}>🚗 Hoja de vida</button>
+                  <BotonEliminar nombre={`el vehículo ${v.placa || ''}`.trim()} onConfirm={async () => { await deleteVehiculo(v.id); cargar({ placa, movil, estado }) }} />
                 </div>
               </div>
             ))}
@@ -150,6 +152,7 @@ export default function Vehiculos() {
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
                       <button className="btn-ghost ml-1 !px-3 !py-1.5 text-xs" onClick={() => setHojaVida(v)} title="Hoja de vida y documentos">🚗 Hoja de vida</button>
+                      <BotonEliminar className="ml-1" nombre={`el vehículo ${v.placa || ''}`.trim()} onConfirm={async () => { await deleteVehiculo(v.id); cargar({ placa, movil, estado }) }} />
                     </td>
                   </tr>
                 ))}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listHistorial, listEmpresas } from '../lib/db'
+import { listHistorial, listEmpresas, vaciarHistorial } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
@@ -30,6 +30,22 @@ export default function Historial() {
   const [rows, setRows] = useState([])
   const [empresasMap, setEmpresasMap] = useState({})
   const [loading, setLoading] = useState(true)
+  const [vaciando, setVaciando] = useState(false)
+
+  async function vaciar() {
+    if (vaciando) return
+    const etiqueta = { hoy: 'de HOY', semana: 'de ESTA SEMANA', mes: 'de ESTE MES', anio: 'de ESTE AÑO', todo: 'COMPLETO (todo)' }[periodo]
+    const alcance = esMovtek ? 'de TODAS las empresas' : `de ${empresa?.nombre || 'esta empresa'}`
+    if (!window.confirm(`¿Vaciar el historial ${etiqueta} ${alcance}?\n\nSe borrarán ${rows.length} registro(s). Esta acción NO se puede deshacer.`)) return
+    setVaciando(true)
+    try {
+      const r = rango(periodo)
+      await vaciarHistorial({ empresaId: esMovtek ? null : empresa.id, desde: r.desde, hasta: r.hasta })
+      await cargar()
+    } catch (e) {
+      alert('No se pudo vaciar el historial: ' + (e?.message || e))
+    } finally { setVaciando(false) }
+  }
 
   async function cargar() {
     setLoading(true)
@@ -81,7 +97,14 @@ export default function Historial() {
             </button>
           ))}
         </div>
-        <BotonExcel onClick={exportar} disabled={!rows.length} className="btn-primary" />
+        <div className="flex gap-2">
+          <BotonExcel onClick={exportar} disabled={!rows.length} className="btn-primary" />
+          <button onClick={vaciar} disabled={vaciando || !rows.length}
+            title={`Vaciar el historial de: ${titulo}`}
+            className="inline-flex items-center gap-1 rounded-xl bg-coral-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-coral-400 disabled:opacity-40">
+            🗑 {vaciando ? 'Vaciando…' : `Vaciar ${titulo.toLowerCase()}`}
+          </button>
+        </div>
       </div>
 
       {/* Tabla */}

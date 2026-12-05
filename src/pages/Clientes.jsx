@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listClientes, exportClientesCsv, nombreMostrar, asegurarContratoGrupo } from '../lib/db'
+import { listClientes, exportClientesCsv, nombreMostrar, asegurarContratoGrupo, deleteCliente } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import BotonExcel from '../components/BotonExcel'
+import BotonEliminar from '../components/BotonEliminar'
 
 // Consulta de clientes maestros: búsqueda, lista, nuevo y descargar a Excel.
 export default function Clientes() {
@@ -95,8 +96,9 @@ export default function Clientes() {
                       ? <span className="pill flex-none bg-coral-400/15 text-coral-500">Inactivo</span>
                       : <span className="pill flex-none bg-mint-500/15 text-mint-600">Activo</span>}
                   </div>
-                  <div className="mt-3">
-                    <button className="btn-ghost w-full !py-1.5 text-xs" onClick={() => navigate(`/clientes/${c.id}`)}>✎ Editar</button>
+                  <div className="mt-3 flex gap-2">
+                    <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/clientes/${c.id}`)}>✎ Editar</button>
+                    <BotonEliminar nombre={`el cliente ${nombreMostrar(c) || ''}`.trim()} onConfirm={async () => { await deleteCliente(c.id); buscar() }} />
                   </div>
                 </div>
               ))}
@@ -131,6 +133,7 @@ export default function Clientes() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/clientes/${c.id}`)}>✎ Editar</button>
+                        <BotonEliminar className="ml-1" nombre={`el cliente ${nombreMostrar(c) || ''}`.trim()} onConfirm={async () => { await deleteCliente(c.id); buscar() }} />
                       </td>
                     </tr>
                   ))}

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listTransportadoras, exportTransportadorasCsv, nombreTransportadora } from '../lib/db'
+import { listTransportadoras, exportTransportadorasCsv, nombreTransportadora, deleteTransportadora } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import BotonExcel from '../components/BotonExcel'
+import BotonEliminar from '../components/BotonEliminar'
 
 // Módulo 4.4 — Consulta de empresas transportadoras.
 export default function Transportadoras() {
@@ -91,8 +92,9 @@ export default function Transportadoras() {
                       ? <span className="pill flex-none bg-coral-400/15 text-coral-500">Inactivo</span>
                       : <span className="pill flex-none bg-mint-500/15 text-mint-600">Activo</span>}
                   </div>
-                  <div className="mt-3">
-                    <button className="btn-ghost w-full !py-1.5 text-xs" onClick={() => navigate(`/transportadoras/${t.id}`)}>✎ Editar</button>
+                  <div className="mt-3 flex gap-2">
+                    <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/transportadoras/${t.id}`)}>✎ Editar</button>
+                    <BotonEliminar nombre={`la transportadora ${nombreTransportadora(t) || ''}`.trim()} onConfirm={async () => { await deleteTransportadora(t.id); buscar() }} />
                   </div>
                 </div>
               ))}
@@ -125,6 +127,7 @@ export default function Transportadoras() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/transportadoras/${t.id}`)}>✎ Editar</button>
+                        <BotonEliminar className="ml-1" nombre={`la transportadora ${nombreTransportadora(t) || ''}`.trim()} onConfirm={async () => { await deleteTransportadora(t.id); buscar() }} />
                       </td>
                     </tr>
                   ))}

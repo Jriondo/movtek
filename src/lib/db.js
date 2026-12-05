@@ -111,6 +111,30 @@ export async function listHistorial({ empresaId = null, desde = '', hasta = '' }
   return rows
 }
 
+// Vacía el historial de un rango de fechas (o todo si no se pasan fechas).
+// Solo el superadministrador puede hacerlo (lo controla la seguridad de la base).
+export async function vaciarHistorial({ empresaId = null, desde = '', hasta = '' } = {}) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('historial').delete()
+    if (empresaId) q = q.eq('empresa_id', empresaId)
+    if (desde) q = q.gte('created_at', desde)
+    if (hasta) q = q.lte('created_at', hasta + 'T23:59:59')
+    if (!desde && !hasta) q = q.not('id', 'is', null) // "todo": filtro que siempre aplica
+    const { error } = await q
+    if (error) throw error
+    return
+  }
+  let rows = []
+  try { rows = JSON.parse(localStorage.getItem(LS_KEY_H) || '[]') } catch {}
+  const queda = rows.filter((r) => {
+    if (empresaId && String(r.empresa_id) !== String(empresaId)) return true
+    if (desde && r.created_at < desde) return true
+    if (hasta && r.created_at > hasta + 'T23:59:59') return true
+    return false // dentro del rango -> se elimina
+  })
+  try { localStorage.setItem(LS_KEY_H, JSON.stringify(queda)) } catch {}
+}
+
 export async function getEmpresa(id) {
   if (!id) return null
   const list = await listEmpresas()
