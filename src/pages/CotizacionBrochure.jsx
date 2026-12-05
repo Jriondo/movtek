@@ -165,8 +165,11 @@ export default function CotizacionBrochure() {
         .cb-cta h2 { font-family:'Space Grotesk',sans-serif; font-weight:800; font-size:1.6rem; margin:0; }
         .cb-cta p { color:#bfe0d3; margin:8px auto 0; max-width:52ch; }
         .cb-cta .row { margin-top:18px; display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
-        .cb-chip { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.16); border-radius:999px; padding:9px 18px; font-weight:700; font-size:.92rem; }
-        .cb-chip.hi { background:#10b981; color:#05261b; border-color:transparent; }
+        .cb-chip { display:inline-flex; align-items:center; gap:7px; background:rgba(16,185,129,.12); border:1px solid rgba(163,230,53,.35); color:#d1fae5; border-radius:999px; padding:10px 20px; font-weight:800; font-size:.92rem; text-decoration:none; cursor:pointer; transition:transform .12s ease, background .12s ease, box-shadow .12s ease; }
+        .cb-chip:hover { transform:translateY(-2px); background:rgba(16,185,129,.2); box-shadow:0 6px 18px rgba(0,0,0,.25); }
+        .cb-chip.hi { background:linear-gradient(160deg,#10b981,#047857); color:#fff; border-color:transparent; box-shadow:0 4px 14px rgba(16,185,129,.35); }
+        .cb-chip.hi:hover { background:linear-gradient(160deg,#34d399,#059669); box-shadow:0 8px 22px rgba(16,185,129,.5); }
+        @media print { .cb-chip { background:#ecfdf5 !important; color:#047857 !important; border-color:#a7f3d0 !important; } .cb-chip.hi { background:#10b981 !important; color:#fff !important; } }
 
         .cb-foot { background:#07140f; color:#9fb3a8; padding:22px 40px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; font-size:.86rem; }
         .cb-foot b { color:#fff; font-family:'Space Grotesk',sans-serif; }
@@ -305,9 +308,9 @@ export default function CotizacionBrochure() {
             <h2>¿List@ para poner a rodar tu empresa?</h2>
             <p>Agenda una demostración sin costo y empieza a operar con todo en orden.</p>
             <div className="row">
-              <span className="cb-chip hi">📱 WhatsApp</span>
-              <span className="cb-chip">✉️ contacto@movtek.co</span>
-              <span className="cb-chip">🌐 movtek.co</span>
+              <a className="cb-chip hi" href="https://wa.me/573000000000" target="_blank" rel="noopener noreferrer">📱 WhatsApp</a>
+              <a className="cb-chip" href="mailto:contacto@movtek.co">✉️ contacto@movtek.co</a>
+              <a className="cb-chip" href="https://movtek.co" target="_blank" rel="noopener noreferrer">🌐 movtek.co</a>
             </div>
           </div>
         </div>

@@ -189,8 +189,8 @@ export default function VehiculoForm() {
         {tab === 1 && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Capacidad (pasajeros)"><input className="input" value={form.capacidad} onChange={(e) => set('capacidad', e.target.value)} /></Field>
-            <Field label="Registro motor"><input className="input" value={form.registro_motor} onChange={(e) => set('registro_motor', e.target.value)} /></Field>
-            <Field label="Serie chasis"><input className="input" value={form.serie_chasis} onChange={(e) => set('serie_chasis', e.target.value)} /></Field>
+            <Field label="Registro motor"><input className="input uppercase" value={form.registro_motor} onChange={(e) => set('registro_motor', e.target.value.toUpperCase())} /></Field>
+            <Field label="Serie chasis"><input className="input uppercase" value={form.serie_chasis} onChange={(e) => set('serie_chasis', e.target.value.toUpperCase())} /></Field>
             <Field label="Color"><Select value={form.color} onChange={(v) => set('color', v)} options={COLORES} /></Field>
             <Field label="Carrocería"><Select value={form.carroceria} onChange={(v) => set('carroceria', v)} options={CARROCERIAS} /></Field>
             <Field label="Tipo de combustible"><Select value={form.tipo_combustible} onChange={(v) => set('tipo_combustible', v)} options={COMBUSTIBLES} /></Field>
@@ -209,7 +209,7 @@ export default function VehiculoForm() {
 
             <Field label="Fecha vencimiento preventiva"><FechaInput value={form.fecha_venc_preventiva} onChange={(v) => set('fecha_venc_preventiva', v)} /></Field>
             <Field label="Fecha venc. revisión tecnicomecánica"><FechaInput value={form.fecha_venc_tecnomecanica} onChange={(v) => set('fecha_venc_tecnomecanica', v)} /></Field>
-            <Field label="Tarjeta de operación"><input className="input" value={form.tarjeta_operacion} onChange={(e) => set('tarjeta_operacion', e.target.value)} /></Field>
+            <Field label="Tarjeta de operación"><input className="input uppercase" value={form.tarjeta_operacion} onChange={(e) => set('tarjeta_operacion', e.target.value.toUpperCase())} /></Field>
             <Field label="Fecha venc. tarjeta de operación"><FechaInput value={form.fecha_venc_toperacion} onChange={(v) => set('fecha_venc_toperacion', v)} /></Field>
 
             <Field label="Propietario"><BuscarSelect value={form.propietario_id} onChange={(v) => set('propietario_id', v)} items={propietarios} label={nombrePropietario} placeholder="Busca por nombre o documento…" /></Field>

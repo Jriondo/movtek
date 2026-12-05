@@ -38,11 +38,12 @@ export function sincronizarSesionEntrePestanas() {
     const ENVIAR = 'movtek_enviar_sesion'
 
     // ¿Esta pestaña tiene ya una sesión de Supabase guardada?
+    // (Supabase puede guardar el token "en partes": sb-...-auth-token, .0, .1)
     const tieneSesion = () => {
       try {
         for (let i = 0; i < sessionStorage.length; i++) {
           const k = sessionStorage.key(i)
-          if (k && /^sb-.*-auth-token$/.test(k)) return true
+          if (k && k.indexOf('-auth-token') !== -1) return true
         }
       } catch {}
       return false
