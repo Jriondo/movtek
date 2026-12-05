@@ -17,6 +17,21 @@ initTema()
 // "Abrir en pestaña nueva" funcione. Al cerrar todo, la sesión se pierde.
 sincronizarSesionEntrePestanas()
 
+// Si se publica una versión nueva mientras la app está abierta, los archivos
+// con nombre viejo dejan de existir y una carga diferida (ej. generar PDF/Excel)
+// puede fallar con "Failed to fetch dynamically imported module". Recargamos
+// UNA sola vez para tomar la versión nueva (con tope para no entrar en bucle).
+window.addEventListener('vite:preloadError', (e) => {
+  try { e.preventDefault?.() } catch {}
+  const ahora = Date.now()
+  let ult = 0
+  try { ult = Number(sessionStorage.getItem('mv_recarga_chunk') || 0) } catch {}
+  if (ahora - ult > 10000) {
+    try { sessionStorage.setItem('mv_recarga_chunk', String(ahora)) } catch {}
+    window.location.reload()
+  }
+})
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter basename={BASENAME}>
