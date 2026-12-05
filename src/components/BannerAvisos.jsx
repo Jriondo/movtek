@@ -12,8 +12,9 @@ export default function BannerAvisos({ empresaId = null, rol = '', className = '
     let vivo = true
     const cargar = () => listAvisosVigentes({ empresaId, rol }).then((a) => { if (vivo) setAvisos(a || []) }).catch(() => {})
     cargar()
-    // Revisa cada 5 minutos por si entra un aviso nuevo sin recargar la página.
-    const t = setInterval(cargar, 5 * 60 * 1000)
+    // Revisa cada minuto: así aparece un aviso nuevo y desaparece a su hora de fin
+    // sin tener que recargar la página.
+    const t = setInterval(cargar, 60 * 1000)
     return () => { vivo = false; clearInterval(t) }
   }, [empresaId, rol])
 
