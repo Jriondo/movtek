@@ -301,6 +301,7 @@ export default function CotizacionBrochure() {
           .cb-sheet.s3 .cb-cta h2{ font-size:1.25rem; }
           .cb-sheet.s3 .cb-cta p{ font-size:.85rem; margin-top:6px; }
           .cb-sheet.s3 .cb-cta .row{ margin-top:12px; }
+          .cb-sheet.s3 .cb-cta{ margin-top:auto; } /* baja el CTA al fondo de la hoja */
           /* La franja Movtek queda pegada al borde inferior de cada hoja */
           .cb-foot{ position:fixed; left:0; right:0; bottom:0; }
         }
@@ -325,6 +326,7 @@ export default function CotizacionBrochure() {
         .cb-pdf .cb-sheet.s3 .cb-cta h2{ font-size:1.25rem; }
         .cb-pdf .cb-sheet.s3 .cb-cta p{ font-size:.85rem; margin-top:6px; }
         .cb-pdf .cb-sheet.s3 .cb-cta .row{ margin-top:12px; }
+        .cb-pdf .cb-sheet.s3 .cb-cta{ margin-top:auto; }
       `}</style>
 
       <div className="cb-bar no-print">
