@@ -98,7 +98,7 @@ export default function PreoperacionalReporte({ empresa, mes, registros = [], ve
           <div className="pr-sub">{empresa?.razon_social || empresa?.nombre}</div>
           <div className="pr-sub">NIT: {empresa?.nit || ''}</div>
         </div>
-        <div className="sl">{empresa?.eslogan || ''}</div>
+        {empresa?.eslogan ? <div className="sl">{empresa.eslogan}</div> : null}
       </div>
 
       {/* Información general */}

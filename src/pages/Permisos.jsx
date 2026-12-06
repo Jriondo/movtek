@@ -6,16 +6,31 @@ import { MODULOS_CONFIGURABLES, ROLES_PERMISO, moduloHabilitado } from '../lib/m
 
 // Configura, POR EMPRESA, qué módulos ve cada rol. Solo el superadministrador.
 // Lo que se cambia aquí aplica únicamente a la empresa activa (no afecta a las demás).
+// ¿Es la plataforma maestra (Movtek) y no una empresa real? Los permisos son por empresa.
+const esEmpresaMaestra = (e) => !e?.id || e.id === 'movtek' || !!e?.es_maestra || (e?.nombre || '').toLowerCase() === 'movtek'
+
 export default function Permisos() {
   const { esAdmin } = useAuth()
-  const { empresa, recargarEmpresas } = useEmpresa() || {}
+  const { empresa, empresas, recargarEmpresas } = useEmpresa() || {}
   const [config, setConfig] = useState({})
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
   // "Movtek" es la plataforma maestra (no es una empresa real en la base). Los permisos
   // son POR EMPRESA, así que aquí hay que elegir primero una empresa real.
-  const esMaestra = !empresa?.id || empresa.id === 'movtek' || !!empresa?.es_maestra || (empresa?.nombre || '').toLowerCase() === 'movtek'
+  const esMaestra = esEmpresaMaestra(empresa)
+
+  // Empresas reales (sin contar la plataforma Movtek): a estas se les puede aplicar permisos.
+  const empresasReales = (empresas || []).filter((e) => !esEmpresaMaestra(e))
+
+  // Convierte los checkboxes marcados en el formato que guarda la base (modulos_rol).
+  function configAModulosRol() {
+    const modulos_rol = {}
+    for (const r of ROLES_PERMISO) {
+      modulos_rol[r.value] = MODULOS_CONFIGURABLES.filter((m) => config[r.value]?.[m.to]).map((m) => m.to)
+    }
+    return modulos_rol
+  }
 
   // Inicializa (y re-inicializa al cambiar de empresa) con lo que ve hoy cada rol.
   useEffect(() => {
@@ -34,17 +49,36 @@ export default function Permisos() {
     if (!empresa?.id) return
     if (esMaestra) { setMsg('Primero elige una empresa (arriba, selector de empresa). Los permisos se configuran por empresa, no en Movtek.'); return }
     setBusy(true); setMsg('')
-    const modulos_rol = {}
-    for (const r of ROLES_PERMISO) {
-      modulos_rol[r.value] = MODULOS_CONFIGURABLES.filter((m) => config[r.value]?.[m.to]).map((m) => m.to)
-    }
     try {
-      await saveEmpresa({ id: empresa.id, modulos_rol })
+      await saveEmpresa({ id: empresa.id, modulos_rol: configAModulosRol() })
       await recargarEmpresas?.()
       setMsg(`✅ Permisos guardados para ${empresa?.nombre || 'la empresa'}.`)
     } catch (e) {
       setMsg('No se pudo guardar. ' + (e?.message || ''))
     }
+    setBusy(false)
+  }
+
+  // Aplica ESTA misma configuración a TODAS las empresas (para que todas tengan los mismos roles).
+  async function aplicarATodas() {
+    if (!empresasReales.length) return
+    const ok = window.confirm(
+      `Vas a dejar estos mismos permisos en las ${empresasReales.length} empresas:\n\n` +
+      empresasReales.map((e) => `• ${e.nombre}`).join('\n') +
+      `\n\nEsto reemplaza la configuración actual de cada una. ¿Continuar?`
+    )
+    if (!ok) return
+    setBusy(true); setMsg('')
+    const modulos_rol = configAModulosRol()
+    let hechas = 0
+    const fallidas = []
+    for (const e of empresasReales) {
+      try { await saveEmpresa({ id: e.id, modulos_rol }); hechas++ }
+      catch (err) { fallidas.push(e.nombre) }
+    }
+    await recargarEmpresas?.()
+    if (fallidas.length) setMsg(`⚠️ Aplicado a ${hechas} de ${empresasReales.length}. No se pudo en: ${fallidas.join(', ')}.`)
+    else setMsg(`✅ Mismos permisos aplicados a las ${hechas} empresas.`)
     setBusy(false)
   }
 
@@ -102,8 +136,16 @@ export default function Permisos() {
 
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={guardar} disabled={busy || esMaestra} className="btn-primary">{busy ? 'Guardando…' : '💾 Guardar permisos'}</button>
-        <p className="text-xs text-ink-faint">El superadministrador siempre ve todos los módulos. Los módulos del sistema (Empresas, Usuarios, etc.) son solo para el superadministrador.</p>
+        <button onClick={aplicarATodas} disabled={busy || empresasReales.length < 2}
+          className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100 disabled:opacity-50"
+          title="Deja estos mismos permisos en todas las empresas">
+          🏢 Aplicar a todas las empresas
+        </button>
       </div>
+      <p className="-mt-2 text-xs text-ink-faint">
+        «Aplicar a todas» deja esta misma configuración en las {empresasReales.length} empresas, para que todos los roles sean iguales en todas.
+        El superadministrador siempre ve todos los módulos; los módulos del sistema (Empresas, Usuarios, etc.) son solo para él.
+      </p>
     </div>
   )
 }
