@@ -130,6 +130,15 @@ export default function Layout() {
           )}
         </nav>
 
+        {/* Descargar la app de Movtek (APK) — solo superadmin */}
+        {rolReal === 'admin' && (
+          <a href="/apk/movtek.apk" download
+            className="mt-3 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100">
+            <span className="text-base">📲</span>
+            <span>Descargar app Movtek</span>
+          </a>
+        )}
+
         {/* Ver como (solo para el administrador real, para probar los roles) */}
         {rolReal === 'admin' && (
           <label className="mt-4 block">

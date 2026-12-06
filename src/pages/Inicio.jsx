@@ -73,6 +73,18 @@ export default function Inicio() {
         </button>
       )}
 
+      {esAdmin && (
+        <a href="/apk/movtek.apk" download
+          className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-left transition hover:bg-brand-100">
+          <span className="text-xl">📲</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-brand-700">Descarga la app de Movtek</p>
+            <p className="text-xs text-ink-soft">Instálala en tu celular para administrar todo desde la app. Toca para descargar el APK.</p>
+          </div>
+          <span className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-bold text-white">Descargar</span>
+        </a>
+      )}
+
       <div>
         <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-ink-faint">Módulos</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
