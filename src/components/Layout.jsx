@@ -155,6 +155,9 @@ export default function Layout() {
               </label>
             )}
 
+            {/* Tema: Automático / Claro / Oscuro (también dentro del menú del celular) */}
+            <SelectorTema />
+
             <div className="mt-4 flex items-center gap-3 border-t border-cloud-line pt-3">
               <div className="grid h-9 w-9 flex-none place-items-center rounded-full bg-brand-100 font-bold text-brand-600">{initial}</div>
               <div className="min-w-0 flex-1">
