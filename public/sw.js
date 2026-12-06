@@ -1,5 +1,5 @@
 // Service worker: instala la app (PWA/TWA) y acelera la carga con caché inteligente.
-const CACHE = 'movtek-app-v9'
+const CACHE = 'movtek-app-v10'
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

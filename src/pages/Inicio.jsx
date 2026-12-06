@@ -21,6 +21,11 @@ const MODULOS = [
   { label: 'Empresas', icon: 'empresa', to: '/empresas', desc: 'Plataforma de cada empresa', roles: ['admin'] },
   { label: 'Usuarios', icon: 'usuarios', to: '/usuarios', desc: 'Accesos y roles', roles: ['admin'] },
   { label: 'Reportes', icon: 'reportes', to: '/reportes', desc: 'Vencimientos del mes', roles: ['admin', 'admin_empresa', 'operativo'] },
+  { label: 'Avisos', icon: 'megafono', to: '/avisos', desc: 'Novedades para el equipo', roles: ['admin', 'admin_empresa', 'operativo'] },
+  { label: 'Cotizaciones', icon: 'cotizacion', to: '/cotizaciones', desc: 'Propuestas y brochure', roles: ['admin'] },
+  { label: 'Historial', icon: 'libro', to: '/historial', desc: 'Registro de cambios', roles: ['admin'] },
+  { label: 'Permisos por rol', icon: 'permisos', to: '/permisos', desc: 'Qué ve cada rol', roles: ['admin'] },
+  { label: 'Contenido del sitio', icon: 'contenido', to: '/contenido', desc: 'Textos de la página', roles: ['admin'] },
   { label: 'Almacenamiento', icon: 'almacenamiento', to: '/almacenamiento', desc: 'Espacio y optimización', roles: ['admin'] },
 ]
 
