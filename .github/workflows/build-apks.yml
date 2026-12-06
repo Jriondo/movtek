@@ -74,7 +74,12 @@ jobs:
           echo "Huella: $FP"
           EMP=$(curl -fsSL "$SUPABASE_URL/rest/v1/empresas?select=slug" \
                  -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY")
-          echo "$EMP" | jq --arg fp "$FP" '[ .[] | select(.slug!=null and .slug!="") | { relation:["delegate_permission/common.handle_all_urls"], target:{ namespace:"android_app", package_name:("com.movtek." + (.slug|ascii_downcase|gsub("[^a-z0-9]";""))), sha256_cert_fingerprints:[$fp] } } ]' > public/.well-known/assetlinks.json
+          # IMPORTANTE: siempre incluir el app de administrador de Movtek (com.movtek.movtek),
+          # aunque "movtek" NO sea una empresa en la base. Si no, su verificación TWA se rompe.
+          echo "$EMP" | jq --arg fp "$FP" '
+            [ { relation:["delegate_permission/common.handle_all_urls"], target:{ namespace:"android_app", package_name:"com.movtek.movtek", sha256_cert_fingerprints:[$fp] } } ]
+            + [ .[] | select(.slug!=null and .slug!="") | { relation:["delegate_permission/common.handle_all_urls"], target:{ namespace:"android_app", package_name:("com.movtek." + (.slug|ascii_downcase|gsub("[^a-z0-9]";""))), sha256_cert_fingerprints:[$fp] } } ]
+          ' > public/.well-known/assetlinks.json
           echo "assetlinks.json:"; cat public/.well-known/assetlinks.json
 
       - name: Publicar los APK nuevos (commit)
