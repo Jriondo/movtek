@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -51,9 +51,12 @@ export default function Layout() {
   const { user, logout, demo, rol, rolReal, verComo, setVerComo, nombreUsuario, usernameUsuario, actualizarPassword } = useAuth()
   const { empresa } = useEmpresa()
   const [modalPass, setModalPass] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const enInicio = pathname === '/inicio'
+  // Cerrar el menú del celular al cambiar de página.
+  useEffect(() => { setMenuOpen(false) }, [pathname])
   const email = user?.email || 'socio@movtek.app'
   // Mostrar el nombre; si no hay, el nombre de usuario; si no, el correo.
   const mostrar = nombreUsuario || usernameUsuario || email
@@ -74,9 +77,13 @@ export default function Layout() {
     <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
       {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
       <header className="app-topbar col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
+        <button onClick={() => setMenuOpen(true)} title="Menú" aria-label="Abrir menú"
+          className="-ml-1 grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-ink-soft hover:text-ink">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+        </button>
         {!enInicio && (
           <button onClick={() => navigate(-1)} title="Atrás" aria-label="Atrás"
-            className="-ml-1 grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-ink-soft hover:text-ink">
+            className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-ink-soft hover:text-ink">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
           </button>
         )}
@@ -93,6 +100,78 @@ export default function Layout() {
             className="rounded-xl bg-cloud px-3.5 py-2 text-sm font-bold text-ink-soft hover:text-coral-500">Salir</button>
         </div>
       </header>
+
+      {/* Menú del celular (cajón lateral) — da acceso a TODOS los módulos */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden print:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMenuOpen(false)} />
+          <div className="absolute left-0 top-0 flex h-full w-[84%] max-w-xs flex-col overflow-y-auto bg-white p-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex min-w-0 items-center overflow-hidden [&_img]:!h-8 [&_img]:!max-w-[130px]"><Logo /></div>
+              <button onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" title="Cerrar"
+                className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-lg text-ink-soft hover:text-ink">✕</button>
+            </div>
+
+            {rolReal === 'admin' && empresa && (
+              <div className="mt-3 rounded-xl border border-cloud-line bg-cloud px-3 py-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">Estás en</p>
+                <p className="truncate text-sm font-extrabold text-ink">{empresa.nombre}</p>
+              </div>
+            )}
+            {rolReal !== 'admin' && <SelectorEmpresaUsuario className="mt-3" />}
+
+            <nav className="mt-4 flex flex-col gap-1">
+              {navVisible.map((item) =>
+                item.soon ? (
+                  <span key={item.label} className="flex cursor-default items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-faint">
+                    <Icon name={item.icon} />
+                    <span>{item.label}</span>
+                    <span className="ml-auto rounded-full bg-cloud px-2 py-0.5 text-[10px] font-bold text-ink-faint">pronto</span>
+                  </span>
+                ) : (
+                  <NavLink key={item.label} to={item.to} end={item.end} onClick={() => setMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                        isActive ? 'bg-brand-500 text-white shadow-glow' : 'text-ink-soft hover:bg-cloud hover:text-ink'
+                      }`}>
+                    <Icon name={item.icon} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                )
+              )}
+            </nav>
+
+            {rolReal === 'admin' && (
+              <a href="/apk/movtek.apk" download
+                className="mt-3 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100">
+                <span className="text-base">📲</span>
+                <span>Descargar app Movtek</span>
+              </a>
+            )}
+
+            {rolReal === 'admin' && (
+              <label className="mt-4 block">
+                <span className="mb-1 block px-1 text-[11px] font-bold uppercase tracking-wide text-ink-faint">Ver como</span>
+                <select className="w-full rounded-xl border border-cloud-line bg-cloud px-3 py-2 text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-400"
+                  value={verComo} onChange={(e) => setVerComo(e.target.value)}>
+                  {ROLES_UI.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                </select>
+              </label>
+            )}
+
+            <div className="mt-4 flex items-center gap-3 border-t border-cloud-line pt-3">
+              <div className="grid h-9 w-9 flex-none place-items-center rounded-full bg-brand-100 font-bold text-brand-600">{initial}</div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-ink" title={email}>{mostrar}</p>
+                <p className="text-[11px] text-ink-faint">{rol === 'admin' ? 'Superadministrador' : rol === 'admin_empresa' ? 'Administrador' : rol === 'operativo' ? 'Operativo' : rol === 'contabilidad' ? 'Contabilidad' : rol === 'mantenimiento' ? 'Mantenimiento' : 'Propietario'}</p>
+              </div>
+              <button onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión" className="flex-none text-ink-faint hover:text-coral-500">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Menú lateral */}
       <aside className="hidden border-r border-cloud-line bg-white p-4 md:flex md:flex-col md:sticky md:top-0 md:h-screen md:overflow-y-auto print:hidden">
