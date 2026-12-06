@@ -40,8 +40,27 @@ export default function CotizacionBrochure() {
 
   useEffect(() => { getCotizacion(id).then(setC).catch(() => setC(null)) }, [id])
 
+  // ¿La página está abierta dentro de la app instalada (APK/PWA)? Ahí el navegador
+  // normalmente NO deja descargar archivos; en ese caso usamos Imprimir → Guardar como PDF.
+  function appInstalada() {
+    try {
+      return typeof window !== 'undefined' && (
+        window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        window.navigator.standalone === true ||
+        /MovtekApp/i.test(navigator.userAgent || '')
+      )
+    } catch { return false }
+  }
+
+  // Imprimir (en celular y PC permite "Guardar como PDF"). Es el método más confiable.
+  function imprimir() {
+    try { window.print() } catch { /* no-op */ }
+  }
+
   async function descargarPdf() {
     if (descargando || !docRef.current) return
+    // Dentro de la app instalada el navegador no descarga archivos: abrimos Imprimir.
+    if (appInstalada()) { imprimir(); return }
     setDescargando(true)
     const doc = docRef.current
     try {
@@ -53,15 +72,17 @@ export default function CotizacionBrochure() {
       const pdf = new jsPDF('p', 'mm', 'letter') // tamaño CARTA
       const pw = pdf.internal.pageSize.getWidth()
       const ph = pdf.internal.pageSize.getHeight()
+      // scale 1.6: nítido para carta y usa bastante menos memoria (importante en celulares).
+      const cap = (el, bg) => html2canvas(el, { scale: 1.6, backgroundColor: bg, useCORS: true, logging: false, imageTimeout: 15000 })
       // Pie de página (se dibuja igual al borde inferior de cada hoja).
       const footEl = doc.querySelector('.cb-foot')
-      const footCv = await html2canvas(footEl, { scale: 2, backgroundColor: '#0a1033', useCORS: true, logging: false })
+      const footCv = await cap(footEl, '#0a1033')
       const footH = (footCv.height * pw) / footCv.width
       const usable = ph - footH
       const footImg = footCv.toDataURL('image/jpeg', 0.92)
       const sheets = doc.querySelectorAll('.cb-sheet')
       for (let i = 0; i < sheets.length; i++) {
-        const cv = await html2canvas(sheets[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
+        const cv = await cap(sheets[i], '#ffffff')
         let w = pw, h = (cv.height * pw) / cv.width
         if (h > usable) { h = usable; w = (cv.width * usable) / cv.height } // que nunca se corte
         if (i > 0) pdf.addPage()
@@ -69,9 +90,13 @@ export default function CotizacionBrochure() {
         pdf.addImage(footImg, 'JPEG', 0, ph - footH, pw, footH)
       }
       const nombre = (c?.dirigido_a || 'cotizacion').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40)
+      doc.classList.remove('cb-pdf')
       pdf.save(`Propuesta-Movtek-${nombre}.pdf`)
     } catch (e) {
-      alert('No se pudo generar el PDF. ' + (e?.message || e))
+      // Si la descalga directa falla (celular, poca memoria, etc.), caemos a Imprimir.
+      doc.classList.remove('cb-pdf')
+      alert('Abriremos la vista de impresión: elige "Guardar como PDF" para bajar la propuesta.')
+      imprimir()
     } finally { doc.classList.remove('cb-pdf'); setDescargando(false) }
   }
 
