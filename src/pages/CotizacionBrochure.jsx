@@ -284,7 +284,23 @@ export default function CotizacionBrochure() {
           .cb-body{ padding:26px 40px; gap:22px; flex:1 1 auto; }
           .cb-sheet.s1 .cb-body{ justify-content:center; }
           .cb-sheet.s2 .cb-body{ justify-content:center; gap:30px; }
-          .cb-sheet.s3 .cb-body{ justify-content:flex-start; gap:20px; }
+          .cb-sheet.s3 .cb-body{ justify-content:flex-start; gap:14px; }
+          /* Hoja 3 compacta: inversión + CTA caben en UNA sola hoja */
+          .cb-sheet.s3 .cb-head{ margin-bottom:10px; }
+          .cb-sheet.s3 .cb-step{ padding:14px; }
+          .cb-sheet.s3 .cb-step h4{ font-size:.92rem; margin-top:8px; }
+          .cb-sheet.s3 .cb-step p{ font-size:.78rem; }
+          .cb-sheet.s3 .cb-quote{ padding:18px; }
+          .cb-sheet.s3 .cb-card{ padding:16px; }
+          .cb-sheet.s3 .cb-card .amt{ font-size:1.55rem; }
+          .cb-sheet.s3 .cb-total{ padding:14px 18px; margin-top:12px; }
+          .cb-sheet.s3 .cb-total .n{ font-size:1.4rem; }
+          .cb-sheet.s3 .cb-valid{ margin-top:10px; }
+          .cb-sheet.s3 .cb-notas{ padding:11px 16px; font-size:.84rem; }
+          .cb-sheet.s3 .cb-cta{ padding:20px; }
+          .cb-sheet.s3 .cb-cta h2{ font-size:1.25rem; }
+          .cb-sheet.s3 .cb-cta p{ font-size:.85rem; margin-top:6px; }
+          .cb-sheet.s3 .cb-cta .row{ margin-top:12px; }
           /* La franja Movtek queda pegada al borde inferior de cada hoja */
           .cb-foot{ position:fixed; left:0; right:0; bottom:0; }
         }
@@ -293,7 +309,22 @@ export default function CotizacionBrochure() {
         .cb-pdf .cb-body{ flex:1 1 auto; }
         .cb-pdf .cb-sheet.s1 .cb-body{ justify-content:center; }
         .cb-pdf .cb-sheet.s2 .cb-body{ justify-content:center; gap:30px; }
-        .cb-pdf .cb-sheet.s3 .cb-body{ justify-content:flex-start; gap:20px; }
+        .cb-pdf .cb-sheet.s3 .cb-body{ justify-content:flex-start; gap:14px; }
+        .cb-pdf .cb-sheet.s3 .cb-head{ margin-bottom:10px; }
+        .cb-pdf .cb-sheet.s3 .cb-step{ padding:14px; }
+        .cb-pdf .cb-sheet.s3 .cb-step h4{ font-size:.92rem; margin-top:8px; }
+        .cb-pdf .cb-sheet.s3 .cb-step p{ font-size:.78rem; }
+        .cb-pdf .cb-sheet.s3 .cb-quote{ padding:18px; }
+        .cb-pdf .cb-sheet.s3 .cb-card{ padding:16px; }
+        .cb-pdf .cb-sheet.s3 .cb-card .amt{ font-size:1.55rem; }
+        .cb-pdf .cb-sheet.s3 .cb-total{ padding:14px 18px; margin-top:12px; }
+        .cb-pdf .cb-sheet.s3 .cb-total .n{ font-size:1.4rem; }
+        .cb-pdf .cb-sheet.s3 .cb-valid{ margin-top:10px; }
+        .cb-pdf .cb-sheet.s3 .cb-notas{ padding:11px 16px; font-size:.84rem; }
+        .cb-pdf .cb-sheet.s3 .cb-cta{ padding:20px; }
+        .cb-pdf .cb-sheet.s3 .cb-cta h2{ font-size:1.25rem; }
+        .cb-pdf .cb-sheet.s3 .cb-cta p{ font-size:.85rem; margin-top:6px; }
+        .cb-pdf .cb-sheet.s3 .cb-cta .row{ margin-top:12px; }
       `}</style>
 
       <div className="cb-bar no-print">
