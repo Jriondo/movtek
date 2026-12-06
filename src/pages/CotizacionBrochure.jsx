@@ -43,24 +43,36 @@ export default function CotizacionBrochure() {
   async function descargarPdf() {
     if (descargando || !docRef.current) return
     setDescargando(true)
+    const doc = docRef.current
     try {
       const [{ jsPDF }, h2c] = await Promise.all([import('jspdf'), import('html2canvas-pro')])
       const html2canvas = h2c.default
-      const canvas = await html2canvas(docRef.current, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
-      const img = canvas.toDataURL('image/jpeg', 0.92)
+      // Activamos la variante "hoja completa" para que cada hoja llene su página.
+      doc.classList.add('cb-pdf')
+      await new Promise((r) => setTimeout(r, 80))
       const pdf = new jsPDF('p', 'mm', 'letter') // tamaño CARTA
       const pw = pdf.internal.pageSize.getWidth()
       const ph = pdf.internal.pageSize.getHeight()
-      const imgH = (canvas.height * pw) / canvas.width
-      let heightLeft = imgH, position = 0
-      pdf.addImage(img, 'JPEG', 0, position, pw, imgH)
-      heightLeft -= ph
-      while (heightLeft > 0) { position -= ph; pdf.addPage(); pdf.addImage(img, 'JPEG', 0, position, pw, imgH); heightLeft -= ph }
+      // Pie de página (se dibuja igual al borde inferior de cada hoja).
+      const footEl = doc.querySelector('.cb-foot')
+      const footCv = await html2canvas(footEl, { scale: 2, backgroundColor: '#0a1033', useCORS: true, logging: false })
+      const footH = (footCv.height * pw) / footCv.width
+      const usable = ph - footH
+      const footImg = footCv.toDataURL('image/jpeg', 0.92)
+      const sheets = doc.querySelectorAll('.cb-sheet')
+      for (let i = 0; i < sheets.length; i++) {
+        const cv = await html2canvas(sheets[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
+        let w = pw, h = (cv.height * pw) / cv.width
+        if (h > usable) { h = usable; w = (cv.width * usable) / cv.height } // que nunca se corte
+        if (i > 0) pdf.addPage()
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, 0, w, h)
+        pdf.addImage(footImg, 'JPEG', 0, ph - footH, pw, footH)
+      }
       const nombre = (c?.dirigido_a || 'cotizacion').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40)
       pdf.save(`Propuesta-Movtek-${nombre}.pdf`)
     } catch (e) {
       alert('No se pudo generar el PDF. ' + (e?.message || e))
-    } finally { setDescargando(false) }
+    } finally { doc.classList.remove('cb-pdf'); setDescargando(false) }
   }
 
   if (c === undefined) return <div style={{ display: 'grid', minHeight: '100vh', placeItems: 'center', color: '#64748b' }}>Cargando…</div>
@@ -230,24 +242,33 @@ export default function CotizacionBrochure() {
           .cb-stats{ grid-template-columns:repeat(3,1fr); }
         }
 
-        /* ===== IMPRESIÓN: tamaño CARTA, 3 hojas, pie al borde inferior ===== */
+        /* ===== IMPRESIÓN: tamaño CARTA, 3 hojas que llenan la página, pie al borde inferior ===== */
         @media print{
-          @page{ size:letter; margin:0 0 64px 0; } /* margen inferior = franja del pie */
+          @page{ size:letter; margin:0 0 0.64in 0; } /* margen inferior = franja del pie */
           html,body,.cb-page{ background:#fff !important; margin:0 !important; padding:0 !important; }
           *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
           header, aside, nav, .no-print, .cb-bar{ display:none !important; }
           main{ background:#fff !important; padding:0 !important; margin:0 !important; }
           .cb-doc{ box-shadow:none !important; margin:0 !important; max-width:none !important; width:100% !important; border-radius:0 !important; }
-          .cb-cover{ padding:34px 40px; }
-          .cb-body{ padding:26px 40px; gap:22px; }
           /* No partir piezas por la mitad */
-          .cb-feat, .cb-card, .cb-step, .cb-col, .cb-notas, .cb-quote{ break-inside:avoid; }
-          /* Hoja 1: portada+comparación · Hoja 2: funciones+incluye · Hoja 3: pasos+inversión+contacto */
-          .cb-funcs{ break-before:page; }
-          .cb-pasos{ break-before:page; }
+          .cb-feat, .cb-card, .cb-step, .cb-col, .cb-notas, .cb-quote, .cb-cta, .cb-compare{ break-inside:avoid; }
+          /* Cada hoja ocupa una página completa y reparte el contenido para llenarla */
+          .cb-sheet{ min-height:10.3in; box-sizing:border-box; display:flex; flex-direction:column; }
+          .cb-sheet + .cb-sheet{ break-before:page; }
+          .cb-cover{ padding:34px 40px; }
+          .cb-body{ padding:26px 40px; gap:22px; flex:1 1 auto; }
+          .cb-sheet.s1 .cb-body{ justify-content:center; }
+          .cb-sheet.s2 .cb-body{ justify-content:center; gap:30px; }
+          .cb-sheet.s3 .cb-body{ justify-content:flex-start; gap:20px; }
           /* La franja Movtek queda pegada al borde inferior de cada hoja */
           .cb-foot{ position:fixed; left:0; right:0; bottom:0; }
         }
+        /* Variante usada SOLO al generar el PDF descargable (captura hoja por hoja) */
+        .cb-pdf .cb-sheet{ aspect-ratio:8.5 / 10.36; box-sizing:border-box; display:flex; flex-direction:column; }
+        .cb-pdf .cb-body{ flex:1 1 auto; }
+        .cb-pdf .cb-sheet.s1 .cb-body{ justify-content:center; }
+        .cb-pdf .cb-sheet.s2 .cb-body{ justify-content:center; gap:30px; }
+        .cb-pdf .cb-sheet.s3 .cb-body{ justify-content:flex-start; gap:20px; }
       `}</style>
 
       <div className="cb-bar no-print">
@@ -258,6 +279,8 @@ export default function CotizacionBrochure() {
       </div>
 
       <div className="cb-doc" ref={docRef}>
+        {/* ===== HOJA 1 ===== */}
+        <div className="cb-sheet s1">
         {/* ===== PORTADA ===== */}
         <div className="cb-cover">
           <span className="cb-shapes" aria-hidden="true">
@@ -289,8 +312,9 @@ export default function CotizacionBrochure() {
         </div>
 
         <div className="cb-body">
-          {/* Antes / Con Movtek */}
+          {/* El cambio con Movtek */}
           <div className="cb-sec">
+            <div className="cb-head"><span className="acc" /><div><p className="cb-eyebrow">Antes y después</p><h2 className="cb-h2">El cambio con Movtek</h2></div></div>
             <div className="cb-compare">
               <div className="cb-col before">
                 <span className="lbl">Hoy, sin Movtek</span>
@@ -312,7 +336,12 @@ export default function CotizacionBrochure() {
               </div>
             </div>
           </div>
+        </div>
+        </div>
 
+        {/* ===== HOJA 2 ===== */}
+        <div className="cb-sheet s2">
+        <div className="cb-body">
           {/* Funciones */}
           <div className="cb-sec cb-funcs">
             <div className="cb-head"><span className="acc" /><div><p className="cb-eyebrow">La plataforma</p><h2 className="cb-h2">Todo lo que tu operación necesita</h2></div></div>
@@ -332,7 +361,12 @@ export default function CotizacionBrochure() {
               </ul>
             </div>
           )}
+        </div>
+        </div>
 
+        {/* ===== HOJA 3 ===== */}
+        <div className="cb-sheet s3">
+        <div className="cb-body">
           {/* Cómo empezamos */}
           <div className="cb-sec cb-pasos">
             <div className="cb-head"><span className="acc" /><div><p className="cb-eyebrow">Sin complicaciones</p><h2 className="cb-h2">Cómo empezamos</h2></div></div>
@@ -383,6 +417,7 @@ export default function CotizacionBrochure() {
               <a className="cb-chip" href="https://movtek.co" target="_blank" rel="noopener noreferrer">🌐 movtek.co</a>
             </div>
           </div>
+        </div>
         </div>
 
         {/* Pie */}
