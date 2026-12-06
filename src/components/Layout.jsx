@@ -7,6 +7,7 @@ import Icon from './Icon'
 import ModalCambiarPass from './ModalCambiarPass'
 import { esConfigurable, moduloHabilitado } from '../lib/modulos'
 import SelectorEmpresaUsuario from './SelectorEmpresaUsuario'
+import SelectorEmpresaAdmin from './SelectorEmpresaAdmin'
 import SelectorTema from './SelectorTema'
 import MenuTema from './MenuTema'
 import AvisoActualizacion from './AvisoActualizacion'
@@ -112,12 +113,7 @@ export default function Layout() {
                 className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-lg text-ink-soft hover:text-ink">✕</button>
             </div>
 
-            {rolReal === 'admin' && empresa && (
-              <div className="mt-3 rounded-xl border border-cloud-line bg-cloud px-3 py-2">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">Estás en</p>
-                <p className="truncate text-sm font-extrabold text-ink">{empresa.nombre}</p>
-              </div>
-            )}
+            {rolReal === 'admin' && <SelectorEmpresaAdmin className="mt-3" />}
             {rolReal !== 'admin' && <SelectorEmpresaUsuario className="mt-3" />}
 
             <nav className="mt-4 flex flex-col gap-1">
@@ -177,13 +173,8 @@ export default function Layout() {
       <aside className="hidden border-r border-cloud-line bg-white p-4 md:flex md:flex-col md:sticky md:top-0 md:h-screen md:overflow-y-auto print:hidden">
         <div className="px-2 py-2"><Logo /></div>
 
-        {/* Indicador de la empresa activa (sin selector): se cambia desde el módulo Empresas */}
-        {rolReal === 'admin' && empresa && (
-          <div className="mt-3 rounded-xl border border-cloud-line bg-cloud px-3 py-2">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">Estás en</p>
-            <p className="truncate text-sm font-extrabold text-ink">{empresa.nombre}</p>
-          </div>
-        )}
+        {/* Selector de empresa activa: la superadmin cambia de empresa SIN cerrar sesión. */}
+        {rolReal === 'admin' && <SelectorEmpresaAdmin className="mt-3" />}
 
         {/* Selector para usuarios que pertenecen a varias empresas (cambiar sin cerrar sesión). */}
         {rolReal !== 'admin' && <SelectorEmpresaUsuario className="mt-3" />}
