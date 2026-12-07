@@ -3,14 +3,15 @@ import { useNavigate, useParams } from 'react-router-dom'
 import {
   getVehiculo, saveVehiculo, buscarVehiculoPorPlaca,
   listPropietarios, listTransportadoras, nombrePropietario, nombreTransportadora,
-  listConductores, nombreConductor,
+  listConductores, nombreConductor, getCatalogoVeh,
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import ComboBuscar from '../components/ComboBuscar'
 import {
-  modelosDisponibles, CLASES, MARCAS, MARCAS_LINEAS, COLORES, CARROCERIAS,
+  modelosDisponibles, COLORES, CARROCERIAS,
   COMBUSTIBLES, PESO_UNIDADES, SERVICIO, ASEGURADORAS,
+  clasesCon, marcasCon, lineasDe,
 } from '../lib/vehiculoOpciones'
 import { DEPARTAMENTOS, DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
@@ -80,21 +81,13 @@ export default function VehiculoForm() {
   const [transportadoras, setTransportadoras] = useState([])
   const [conductores, setConductores] = useState([])
   const [selCond, setSelCond] = useState('')
+  // Catálogo propio (clases/marcas/líneas que agregó el administrador). Se mezcla con el base.
+  const [catVeh, setCatVeh] = useState({ clases: [], marcas: [], lineas: {} })
   const editando = Boolean(id)
   const modelos = useMemo(() => modelosDisponibles(), [])
-  // Líneas sugeridas según la marca. Toleramos variantes de cómo quedó escrita la marca
-  // (mayúsculas, acentos, guiones o espacios): p. ej. "MERCEDES B" o "MERCEDES BENZ" deben
-  // encontrar las líneas de "Mercedes-Benz". Antes, al no coincidir exacto, salía "Sin resultados".
-  const lineas = useMemo(() => {
-    const norm = (s) => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '')
-    const target = norm(form.marca)
-    if (!target) return []
-    const keys = Object.keys(MARCAS_LINEAS)
-    let key = keys.find((k) => norm(k) === target)
-    // Si no hay coincidencia exacta, intenta por prefijo (MERCEDES B -> MERCEDESBENZ).
-    if (!key && target.length >= 3) key = keys.find((k) => { const n = norm(k); return n.startsWith(target) || target.startsWith(n) })
-    return MARCAS_LINEAS[key] || []
-  }, [form.marca])
+  const clases = useMemo(() => clasesCon(catVeh), [catVeh])
+  const marcas = useMemo(() => marcasCon(catVeh), [catVeh])
+  const lineas = useMemo(() => lineasDe(form.marca, catVeh), [form.marca, catVeh])
   const conConvenio = form.tiene_convenio === 'SI'
 
   useEffect(() => {
@@ -102,6 +95,9 @@ export default function VehiculoForm() {
     listTransportadoras({ empresaId: empresa?.id }).then(setTransportadoras).catch(() => {})
     listConductores({ empresaId: empresa?.id }).then((cs) => setConductores(dedupConductores(cs))).catch(() => {})
   }, [empresa?.id])
+
+  // Carga el catálogo propio una vez (es global, no depende de la empresa).
+  useEffect(() => { getCatalogoVeh().then(setCatVeh).catch(() => {}) }, [])
 
   useEffect(() => {
     if (!id) return
@@ -180,10 +176,12 @@ export default function VehiculoForm() {
         {tab === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Modelo"><Select value={form.modelo} onChange={(v) => set('modelo', v)} options={modelos} /></Field>
-            <Field label="Clase de vehículo"><Select value={form.clase} onChange={(v) => set('clase', v)} options={CLASES} /></Field>
+            <Field label="Clase de vehículo">
+              <ComboBuscar value={form.clase} onChange={(v) => set('clase', v)} options={clases} />
+            </Field>
             <Field label="Número interno (móvil)"><input className="input" value={form.numero_interno} onChange={(e) => set('numero_interno', e.target.value)} /></Field>
             <Field label="Marca">
-              <ComboBuscar value={form.marca} onChange={setMarca} options={MARCAS} />
+              <ComboBuscar value={form.marca} onChange={setMarca} options={marcas} />
             </Field>
             <Field label="Línea">
               <ComboBuscar value={form.linea} onChange={(v) => set('linea', v)} options={lineas} />

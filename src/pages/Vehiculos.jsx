@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
 import BotonEliminar from '../components/BotonEliminar'
 import HojaVidaVehiculo, { DocsPendientes } from '../components/HojaVidaVehiculo'
+import CatalogoVehiculosModal from '../components/CatalogoVehiculosModal'
 
 // Módulo 4.5 — Consulta de vehículos.
 export default function Vehiculos() {
@@ -21,6 +22,7 @@ export default function Vehiculos() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [buscado, setBuscado] = useState(false)
+  const [catOpen, setCatOpen] = useState(false)
 
   async function cargar(filtros) {
     setLoading(true)
@@ -74,6 +76,7 @@ export default function Vehiculos() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           {!esPropietario && <button type="button" className="btn-accent" onClick={() => navigate('/vehiculos/nuevo')}>+ Nuevo</button>}
+          {esAdmin && <button type="button" className="btn-ghost" onClick={() => setCatOpen(true)} title="Agregar clases, marcas y líneas">⚙️ Catálogo</button>}
           <BotonExcel onClick={() => exportVehiculosCsv(rows, empresa)} disabled={!rows.length} />
         </div>
       </form>
@@ -167,6 +170,8 @@ export default function Vehiculos() {
       {hojaVida && (
         <HojaVidaVehiculo empresa={empresa} vehiculo={hojaVida} puedeGestionar={puedeGestionar} esAdmin={esAdmin} revisor={revisor} onClose={() => setHojaVida(null)} />
       )}
+
+      {catOpen && <CatalogoVehiculosModal onClose={() => setCatOpen(false)} />}
     </div>
   )
 }

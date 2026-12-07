@@ -225,6 +225,43 @@ export async function saveLogosSistema(data) {
   return payload
 }
 
+// --- Catálogo propio de vehículos (clases / marcas / líneas que agrega el admin) ---
+// Es GLOBAL para toda la plataforma. Se guarda en la columna ajustes.catalogo_veh (JSON).
+// Si esa columna aún no existe (no se ha corrido el SQL), funciona igual guardando en
+// este dispositivo (localStorage) como respaldo; al correr el SQL queda compartido para todos.
+const LS_KEY_CAT = 'movtek_catalogo_veh'
+function normCatVeh(c) {
+  const arr = (x) => Array.isArray(x) ? x.map((s) => String(s || '').trim()).filter(Boolean) : []
+  const obj = (x) => { const o = {}; if (x && typeof x === 'object') for (const k of Object.keys(x)) { const v = arr(x[k]); if (v.length) o[k] = v } return o }
+  return { clases: arr(c?.clases), marcas: arr(c?.marcas), lineas: obj(c?.lineas) }
+}
+export async function getCatalogoVeh() {
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error } = await supabase.from('ajustes').select('catalogo_veh').eq('id', 1).limit(1)
+      if (!error && data && data[0] && data[0].catalogo_veh) return normCatVeh(data[0].catalogo_veh)
+    } catch {}
+  }
+  try { return normCatVeh(JSON.parse(localStorage.getItem(LS_KEY_CAT) || '{}')) } catch { return normCatVeh({}) }
+}
+export async function saveCatalogoVeh(cat) {
+  const limpio = normCatVeh(cat)
+  // Respaldo local SIEMPRE: así funciona aunque no exista la columna todavía.
+  try { localStorage.setItem(LS_KEY_CAT, JSON.stringify(limpio)) } catch {}
+  if (isSupabaseConfigured) {
+    try {
+      // upsert sobre la fila única (id=1); solo toca catalogo_veh, no borra los logos.
+      const { error } = await supabase.from('ajustes').upsert({ id: 1, catalogo_veh: limpio })
+      if (error) throw error
+      return { ok: true, nube: true }
+    } catch {
+      // La columna catalogo_veh probablemente aún no existe: queda solo local.
+      return { ok: true, nube: false }
+    }
+  }
+  return { ok: true, nube: false }
+}
+
 export async function deleteEmpresa(id) {
   if (id === 'movtek') return
   if (isSupabaseConfigured) {
