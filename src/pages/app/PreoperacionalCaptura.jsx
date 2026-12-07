@@ -7,8 +7,8 @@ import SignaturePad from '../../components/SignaturePad'
 // Paso 1: elegir estado del día → Operaciones / Taller / Descanso.
 //   - Operaciones: kilometraje → checklist (preguntas de la empresa) → encuesta de salud → firma.
 //   - Taller / Descanso: solo una nota opcional y Enviar.
-export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, onDone, onCancel }) {
-  const [estado, setEstado] = useState('')   // '' | 'operaciones' | 'taller' | 'descanso'
+export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, onDone, onCancel, estadoInicial = '' }) {
+  const [estado, setEstado] = useState(estadoInicial)   // '' | 'operaciones' | 'taller' | 'descanso'
   const [preguntas, setPreguntas] = useState([])
   const [km, setKm] = useState('')
   const [salud, setSalud] = useState({})

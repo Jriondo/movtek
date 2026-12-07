@@ -20,7 +20,7 @@ import PreoperacionalCaptura from './PreoperacionalCaptura'
 import DocumentosApp from './DocumentosApp'
 import SelectorTema from '../../components/SelectorTema'
 import BannerAvisos from '../../components/BannerAvisos'
-import { ModalMant, ModalResultado, dentroPeriodo } from '../PlanMantenimiento'
+import { ModalMant, ModalResultado, dentroPeriodo, derivarVencimientos } from '../PlanMantenimiento'
 
 // App de conductores (PWA) por empresa: movtek.app/e/<slug>/app
 export default function AppConductor() {
@@ -146,6 +146,17 @@ export default function AppConductor() {
 function Pantalla({ children }) {
   // Mismo fondo oscuro que la app, para que no haya parpadeo claro→oscuro al cargar.
   return <div className="grid min-h-screen place-items-center p-6" style={{ background: 'var(--app-bg)', color: 'var(--app-text-soft)' }}>{children}</div>
+}
+
+// Botón para que el ADMINISTRADOR que está "viendo como" otro rol (p. ej. mantenimiento)
+// regrese a su rol original. Solo aparece para el superadmin mientras previsualiza otro rol.
+function BotonVolverRol() {
+  const { rolReal, verComo, setVerComo } = useAuth()
+  if (rolReal !== 'admin' || !verComo) return null
+  return (
+    <button onClick={() => setVerComo('')} title="Volver a mi rol de administrador"
+      className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">↩︎ Mi rol</button>
+  )
 }
 
 // ---------- LOGIN / REGISTRO del conductor (marca de la empresa) ----------
@@ -371,7 +382,9 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento }) {
 
   async function refrescarHoy() {
     if (!vehiculo) { setHoy(null); return }
-    const r = await preoperacionalHoy({ empresaId: empresa.id, vehiculoId: vehiculo.id, conductorId: conductor?.id }).catch(() => null)
+    // Cuenta como hecha si CUALQUIER conductor ya hizo la preoperacional de este vehículo hoy
+    // (un mismo vehículo lo manejan varios conductores: no se repite la del día).
+    const r = await preoperacionalHoy({ empresaId: empresa.id, vehiculoId: vehiculo.id }).catch(() => null)
     setHoy(r)
   }
   useEffect(() => { refrescarHoy() }, [selId, conductor?.id])
@@ -418,6 +431,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento }) {
         ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
         : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
       <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
+      <BotonVolverRol />
       <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
     </header>
   )
@@ -532,9 +546,9 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento }) {
             {hoy ? (
               <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold"
                 style={hoy.tipo === TIPO.PREOP ? { background: 'var(--app-surface-2)', color: '#8ff0bd' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
-                {hoy.tipo === TIPO.PREOP && `✅ Ya hiciste la preoperacional hoy (${hoy.hora || ''}).`}
-                {hoy.tipo === TIPO.TALLER && '🔧 Reportaste este vehículo EN TALLER hoy.'}
-                {hoy.tipo === TIPO.DESCANSO && '🛌 Reportaste este vehículo EN DESCANSO hoy.'}
+                {hoy.tipo === TIPO.PREOP && `✅ Preoperacional ya hecha hoy${hoy.conductor_nombre ? ` por ${hoy.conductor_nombre}` : ''}${hoy.hora ? ` (${hoy.hora})` : ''}.`}
+                {hoy.tipo === TIPO.TALLER && `🔧 Este vehículo está EN TALLER hoy${hoy.conductor_nombre ? ` (lo reportó ${hoy.conductor_nombre})` : ''}.`}
+                {hoy.tipo === TIPO.DESCANSO && `🛌 Este vehículo está EN DESCANSO hoy${hoy.conductor_nombre ? ` (lo reportó ${hoy.conductor_nombre})` : ''}.`}
               </div>
             ) : (
               <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: '#2a2410', color: '#f5d98a' }}>
@@ -989,6 +1003,7 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
           ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
           : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
         <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
+        <BotonVolverRol />
         <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
       </header>
 
@@ -1115,6 +1130,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
   const [seccion, setSeccion] = useState('plan')      // (ficha) plan | ultimos
   const [preopTab, setPreopTab] = useState('hacer')   // (preop) hacer | realizadas | novedades
   const [vehSel, setVehSel] = useState(null)
+  const [preopInicial, setPreopInicial] = useState('')   // '' (flujo normal) | 'taller' (acceso rápido)
   const [vehiculos, setVehiculos] = useState([])
   const [planes, setPlanes] = useState([])
   const [kmPorVeh, setKmPorVeh] = useState({})
@@ -1180,6 +1196,28 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
     .filter((p) => fMant.pasa(fechaDePlan(p)))
     .sort((a, b) => String(fechaDePlan(b)).localeCompare(String(fechaDePlan(a)))), [planes, vehiculos, fMant.periodo, fMant.valor])
 
+  // Vencimientos de documentos de los vehículos como mantenimientos "por hacer" (automáticos).
+  const virtuales = useMemo(() => derivarVencimientos(vehiculos, planes), [vehiculos, planes])
+  const vencFiltrados = useMemo(() => virtuales.filter((r) => fMant.pasa(r.fecha_programada)), [virtuales, fMant.periodo, fMant.valor])
+  // Ocultar los vencimientos SOLO por el día de hoy: se guarda la fecha; mañana vuelven solos.
+  const VENC_HIDE_KEY = `movtek_mant_venc_oculto_${empresa?.id}`
+  const [vencOculto, setVencOculto] = useState(() => { try { return localStorage.getItem(VENC_HIDE_KEY) === hoy } catch { return false } })
+  function toggleVenc() {
+    setVencOculto((o) => {
+      const nv = !o
+      try { nv ? localStorage.setItem(VENC_HIDE_KEY, hoy) : localStorage.removeItem(VENC_HIDE_KEY) } catch {}
+      return nv
+    })
+  }
+  // Colores (tema app) para la etiqueta del vencimiento según cuántos días falten.
+  const vencEstiloApp = (dias) => {
+    if (dias == null) return { bg: '#f59e0b', color: '#3a2600', txt: 'Por hacer' }
+    if (dias < 0) return { bg: '#3a1510', color: '#ffb4a2', txt: `Vencido hace ${Math.abs(dias)} día${Math.abs(dias) === 1 ? '' : 's'}` }
+    if (dias === 0) return { bg: '#3a1510', color: '#ffb4a2', txt: 'Vence hoy' }
+    if (dias <= 15) return { bg: '#f59e0b', color: '#3a2600', txt: `Faltan ${dias} día${dias === 1 ? '' : 's'}` }
+    return { bg: 'var(--app-surface-2)', color: '#9ff0c2', txt: `Faltan ${dias} días` }
+  }
+
   const preopsHoy = useMemo(() => preops.filter((r) => (r.fecha || '') === hoy), [preops, hoy])
   // Preoperacionales realizadas (toda la empresa), filtradas por fecha.
   const preopsRealizadas = useMemo(() => preops.filter((r) => fRealiz.pasa(r.fecha)), [preops, fRealiz.periodo, fRealiz.valor])
@@ -1204,15 +1242,16 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
             ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
             : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
       <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
+      <BotonVolverRol />
       {onLogout && <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>}
     </header>
   )
 
   // --- Preoperacional: captura del vehículo elegido ---
   if (pantalla === 'preopCaptura' && vehSel) {
-    return <PreoperacionalCaptura empresa={empresa} vehiculo={vehSel} conductor={revisor}
-      onCancel={() => setPantalla('preop')}
-      onDone={() => { setPantalla('preop'); cargar() }} />
+    return <PreoperacionalCaptura empresa={empresa} vehiculo={vehSel} conductor={revisor} estadoInicial={preopInicial}
+      onCancel={() => { setPreopInicial(''); setPantalla('preop') }}
+      onDone={() => { setPreopInicial(''); setPantalla('preop'); cargar() }} />
   }
 
   // --- Preoperacional: elegir vehículo + estado del día ---
@@ -1249,16 +1288,17 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
                 ) : vehiculos.map((v) => {
                   const hecha = vehConPreop.has(String(v.id))
                   return (
-                    <button key={v.id} onClick={() => { setVehSel(v); setPantalla('preopCaptura') }}
-                      className="flex items-center gap-3 rounded-xl border px-4 py-3 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
-                      <span className="min-w-0">
+                    <div key={v.id} className="flex items-center gap-2 rounded-xl border px-4 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                      <button onClick={() => { setPreopInicial(''); setVehSel(v); setPantalla('preopCaptura') }} className="min-w-0 flex-1 text-left">
                         <span className="block font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{v.placa}</span>
                         <span className="block text-xs" style={{ color: 'var(--app-text-soft)' }}>{v.marca} {v.modelo} · Móvil {v.numero_interno || '—'}</span>
-                      </span>
-                      <span className="ml-auto rounded-full px-2.5 py-1 text-[11px] font-bold" style={hecha ? { background: 'var(--app-surface-2)', color: '#9ff0c2' } : { background: '#33280d', color: '#ffd98a' }}>
+                      </button>
+                      <span className="rounded-full px-2.5 py-1 text-[11px] font-extrabold" style={hecha ? { background: '#16a34a', color: '#ffffff' } : { background: '#f59e0b', color: '#3a2600' }}>
                         {hecha ? '✅ Hecha hoy' : '⏳ Pendiente'}
                       </span>
-                    </button>
+                      <button onClick={() => { setPreopInicial('taller'); setVehSel(v); setPantalla('preopCaptura') }} title="Marcar este vehículo EN TALLER"
+                        className="flex-none rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>🔧 Taller</button>
+                    </div>
                   )
                 })}
               </div>
@@ -1382,11 +1422,39 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
             <p className="mt-5 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
           ) : seccion === 'plan' ? (
             <div className="mt-3 flex flex-col gap-2">
+              {/* Vencimientos de documentos (automáticos). Se pueden ocultar solo por hoy. */}
+              <label className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+                <span>📄 Vencimientos de documentos{!vencOculto && vencFiltrados.length ? ` (${vencFiltrados.length})` : ''}</span>
+                <span className="flex items-center gap-1.5" style={{ color: 'var(--app-text)' }}>
+                  <input type="checkbox" checked={!vencOculto} onChange={toggleVenc} />
+                  {vencOculto ? 'Ocultos hoy' : 'Mostrar'}
+                </span>
+              </label>
+              {vencOculto && (
+                <p className="rounded-xl px-3 py-2 text-[11px]" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text-soft)' }}>Los vencimientos están ocultos <b>solo por hoy</b>; mañana vuelven a aparecer automáticamente.</p>
+              )}
+              {!vencOculto && vencFiltrados.map((r) => {
+                const e = vencEstiloApp(r.dias)
+                return (
+                  <div key={r.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'rgb(var(--brand-400))', background: 'var(--app-surface)' }}>
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.placa || '—'}</span>
+                      <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {r.numero_interno || '—'}</span>
+                      <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-extrabold" style={{ background: e.bg, color: e.color }}>{e.txt}</span>
+                    </div>
+                    <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>📄 {r.descripcion}</p>
+                    <button onClick={() => setModalAsignar({ placa: r.placa, vehiculo_id: r.vehiculo_id, tipo: r.tipo, fecha_programada: r.fecha_programada, descripcion: r.descripcion })}
+                      className="mt-2 w-full rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: primary }}>➕ Programar seguimiento</button>
+                  </div>
+                )
+              })}
               {pendientes.length > 0 && fMant.periodo === 'todas' && (
-                <p className="rounded-xl px-4 py-2.5 text-xs font-bold" style={{ background: '#33280d', color: '#ffd98a' }}>⚠️ {pendientes.length} mantenimiento(s) por hacer (vencido/próximo). Los demás están al día.</p>
+                <p className="rounded-xl px-4 py-2.5 text-xs font-bold" style={{ background: '#f59e0b', color: '#3a2600' }}>⚠️ {pendientes.length} mantenimiento(s) por hacer (vencido/próximo). Los demás están al día.</p>
               )}
               {planesFiltrados.length === 0 ? (
-                <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos en ese periodo. Usa <b>➕ Asignar mantenimiento</b> para programar uno.</p>
+                ((vencOculto || vencFiltrados.length === 0) && (
+                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos en ese periodo. Usa <b>➕ Asignar mantenimiento</b> para programar uno.</p>
+                ))
               ) : planesFiltrados.map(({ plan, veh, est, km }) => (
                 <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                   <div className="flex items-center gap-2">
