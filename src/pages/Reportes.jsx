@@ -29,7 +29,9 @@ function estadoVenc(iso, doc) {
   if (dias == null) return null
   if (dias < 0) return 'vencido'
   if (doc === DOC_TARJETA) {
-    return dias <= 15 ? 'vence_mes' : 'proximo'
+    if (dias <= 15) return 'vence_mes'       // faltan 15 días o menos
+    if (dias <= 60) return 'por_vencer'      // alerta desde 2 meses antes
+    return 'proximo'
   }
   if (dias <= 5) return 'por_vencer'
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
