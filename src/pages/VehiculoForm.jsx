@@ -82,9 +82,19 @@ export default function VehiculoForm() {
   const [selCond, setSelCond] = useState('')
   const editando = Boolean(id)
   const modelos = useMemo(() => modelosDisponibles(), [])
-  const lineas = MARCAS_LINEAS[form.marca]
-    || MARCAS_LINEAS[Object.keys(MARCAS_LINEAS).find((k) => k.toUpperCase() === String(form.marca || '').toUpperCase())]
-    || []
+  // Líneas sugeridas según la marca. Toleramos variantes de cómo quedó escrita la marca
+  // (mayúsculas, acentos, guiones o espacios): p. ej. "MERCEDES B" o "MERCEDES BENZ" deben
+  // encontrar las líneas de "Mercedes-Benz". Antes, al no coincidir exacto, salía "Sin resultados".
+  const lineas = useMemo(() => {
+    const norm = (s) => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '')
+    const target = norm(form.marca)
+    if (!target) return []
+    const keys = Object.keys(MARCAS_LINEAS)
+    let key = keys.find((k) => norm(k) === target)
+    // Si no hay coincidencia exacta, intenta por prefijo (MERCEDES B -> MERCEDESBENZ).
+    if (!key && target.length >= 3) key = keys.find((k) => { const n = norm(k); return n.startsWith(target) || target.startsWith(n) })
+    return MARCAS_LINEAS[key] || []
+  }, [form.marca])
   const conConvenio = form.tiene_convenio === 'SI'
 
   useEffect(() => {
