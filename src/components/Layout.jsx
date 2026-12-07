@@ -76,10 +76,12 @@ export default function Layout() {
   })
 
   return (
-    <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
-      {/* Selector de tema flotante (solo PC): además del de la barra lateral. En el celular
-          el tema se cambia desde la barra de arriba y el menú ☰. */}
+    <>
+      {/* Selector de tema flotante (solo PC): va FUERA de la grilla a propósito. Es un elemento
+          flotante (position:fixed), así que NO debe ser hijo de la grilla; si no, su contenedor
+          ocuparía la primera columna (250px) y descuadraría el menú y el contenido. */}
       <div className="hidden md:block"><SelectorTemaFlotante /></div>
+    <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
       {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
       <header className="app-topbar col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
         <button onClick={() => setMenuOpen(true)} title="Menú" aria-label="Abrir menú"
@@ -256,5 +258,6 @@ export default function Layout() {
 
       {modalPass && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModalPass(false)} />}
     </div>
+    </>
   )
 }
