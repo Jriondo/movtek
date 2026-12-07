@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCatalogoVeh, saveCatalogoVeh } from '../lib/db'
-import { marcasCon, lineasDe } from '../lib/vehiculoOpciones'
+import { marcasCon, lineasDe, compactarLinea } from '../lib/vehiculoOpciones'
 
 // Administrador de LÍNEAS por marca. Las líneas base vienen en la app; aquí el
 // superadministrador AGREGA o QUITA las líneas propias que falten para cada marca.
@@ -33,7 +33,7 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
   const yaExiste = (lista, valor) => lista.some((x) => norm(x) === norm(valor))
 
   function agregarLinea() {
-    const v = nuevaLinea.trim(); if (!v || !marcaSel) return
+    const v = compactarLinea(nuevaLinea.trim()); if (!v || !marcaSel) return
     if (yaExiste(lineasTotales, v)) { setNuevaLinea(''); return }
     setCat((c) => {
       const lineas = { ...c.lineas }
@@ -95,7 +95,7 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
               <div>
                 <label className="label">Nueva línea de {marcaSel}</label>
                 <div className="flex gap-2">
-                  <input className="input flex-1" value={nuevaLinea} onChange={(e) => setNuevaLinea(e.target.value)} onKeyDown={onEnter(agregarLinea)} placeholder={`Ej. una línea de ${marcaSel}…`} />
+                  <input className="input flex-1" value={nuevaLinea} onChange={(e) => setNuevaLinea(compactarLinea(e.target.value))} onKeyDown={onEnter(agregarLinea)} placeholder={`Ej. una línea de ${marcaSel}…`} />
                   <button type="button" className="btn-primary flex-none" onClick={agregarLinea}>+ Agregar</button>
                 </div>
                 <p className="mt-2 text-xs text-ink-faint">{lineasTotales.length} línea{lineasTotales.length !== 1 ? 's' : ''} en total para {marcaSel} (las de la plataforma + las tuyas).</p>

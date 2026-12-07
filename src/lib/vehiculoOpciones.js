@@ -113,6 +113,10 @@ const dedupOpt = (arr) => {
   return out
 }
 
+// Compacta un nombre de LÍNEA: en MAYÚSCULA, sin espacios ni barras/guiones.
+// Ej. "OF-917" -> "OF917", "N300 Move" -> "N300MOVE".
+export const compactarLinea = (s) => String(s || '').toUpperCase().replace(/[\s/\\-]+/g, '')
+
 // Clases = base + propias del administrador.
 export function clasesCon(extra) {
   return dedupOpt([...CLASES, ...((extra && Array.isArray(extra.clases)) ? extra.clases : [])])
@@ -137,5 +141,6 @@ export function lineasDe(marca, extra) {
     const mk = Object.keys(extra.lineas).find((k) => normOpt(k) === target)
     if (mk && Array.isArray(extra.lineas[mk])) propias = extra.lineas[mk]
   }
-  return dedupOpt([...base, ...propias])
+  // Se muestran SIEMPRE compactas (sin espacios ni guiones): OF-1721 -> OF1721.
+  return dedupOpt([...base, ...propias].map(compactarLinea))
 }

@@ -11,7 +11,7 @@ import ComboBuscar from '../components/ComboBuscar'
 import {
   modelosDisponibles, CLASES, COLORES, CARROCERIAS,
   COMBUSTIBLES, PESO_UNIDADES, SERVICIO, ASEGURADORAS,
-  marcasCon, lineasDe,
+  marcasCon, lineasDe, compactarLinea,
 } from '../lib/vehiculoOpciones'
 import { DEPARTAMENTOS, DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
@@ -181,7 +181,7 @@ export default function VehiculoForm() {
               <ComboBuscar value={form.marca} onChange={setMarca} options={marcas} />
             </Field>
             <Field label="Línea">
-              <ComboBuscar value={form.linea} onChange={(v) => set('linea', v)} options={lineas} />
+              <ComboBuscar value={form.linea} onChange={(v) => set('linea', compactarLinea(v))} options={lineas} />
             </Field>
             <Field label="Placa"><input className="input uppercase" value={form.placa} onChange={(e) => set('placa', e.target.value.toUpperCase())} onBlur={verificarPlaca} placeholder="ABC-1234" /></Field>
             <Field label="Cilindraje (cm³)"><input className="input" value={form.cilindraje} onChange={(e) => set('cilindraje', e.target.value)} /></Field>
