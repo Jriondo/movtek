@@ -67,7 +67,7 @@ export const COLORES = [
   'NA',
   // Blancos
   'BLANCO', 'BLANCO ARTICO - (A)', 'BLANCO CERAMICA', 'BLANCO DIAMANTE', 'BLANCO GALAXIA',
-  'BLANCO GLACIAL (V)',
+  'BLANCO GLACIAL (V)', 'BLANCO VERDE',
   'BLANCO LUNA', 'BLANCO METALICO', 'BLANCO NEVADO', 'BLANCO PERLA', 'BLANCO PURO SOLIDO',
   'BLANCO SOLIDO', 'BLANCO TITANIO', 'BLANCO VAINILLA', 'SUPER BLANCO',
   // Verdes
@@ -97,7 +97,7 @@ export const ASEGURADORAS = [
   'Sura', 'Seguros del Estado', 'Mapfre', 'AXA Colpatria', 'La Previsora', 'Seguros Mundial',
   'Allianz', 'Liberty Seguros', 'La Equidad', 'Seguros Bolívar', 'HDI Seguros', 'Seguros Solidaria',
   'Positiva', 'Zurich', 'SBS Seguros', 'Berkley', 'Mundial de Seguros',
-]
+].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }))
 
 // ============================================================================
 // CATÁLOGO PROPIO (lo que el administrador agrega): se MEZCLA con el de arriba.
