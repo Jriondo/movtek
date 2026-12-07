@@ -26,6 +26,10 @@ export default function ComboBuscar({ value = '', onChange, options = [], placeh
         value={value}
         placeholder={placeholder}
         onFocus={(e) => { setAbierto(true); setBuscando(false); e.target.select() }}
+        // Un clic SIEMPRE abre la lista y muestra todas las opciones (aunque ya haya
+        // un valor elegido y el campo siga enfocado), para poder cambiar de opción
+        // sin tener que borrar y escribir de nuevo.
+        onClick={(e) => { setAbierto(true); setBuscando(false); e.target.select() }}
         onChange={(e) => { onChange(e.target.value); setBuscando(true); setAbierto(true) }}
       />
       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint">▾</span>
