@@ -129,11 +129,15 @@ body {
      claro). Con '.pagina-clara' se fuerzan SIEMPRE en claro y legibles.
      (El portal de cada empresa SÍ soporta oscuro y tiene su propio selector.)
      ========================================================= */
-  html.movtek-dark .pagina-clara { color-scheme: light; color: #141829; }
-  html.movtek-dark .pagina-clara .text-ink       { color: #141829 !important; }
+  html.movtek-dark .pagina-clara { color-scheme: light; color: #141829 !important; }
+  /* Cubrimos tanto los hijos (.pagina-clara .x) como el MISMO elemento raíz (.pagina-clara.x),
+     porque el texto/fondo base a veces va en la misma etiqueta que .pagina-clara. */
+  html.movtek-dark .pagina-clara .text-ink,
+  html.movtek-dark .pagina-clara.text-ink        { color: #141829 !important; }
   html.movtek-dark .pagina-clara .text-ink-soft  { color: #5b6472 !important; }
   html.movtek-dark .pagina-clara .text-ink-faint { color: #8a90a0 !important; }
-  html.movtek-dark .pagina-clara .bg-white       { background-color: #ffffff !important; }
+  html.movtek-dark .pagina-clara .bg-white,
+  html.movtek-dark .pagina-clara.bg-white        { background-color: #ffffff !important; }
   html.movtek-dark .pagina-clara .bg-cloud       { background-color: #f1f4fb !important; }
   html.movtek-dark .pagina-clara .bg-cloud-line  { background-color: #e4e9f5 !important; }
   html.movtek-dark .pagina-clara .border-cloud-line { border-color: #e4e9f5 !important; }
