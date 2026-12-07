@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCatalogoVeh, saveCatalogoVeh } from '../lib/db'
-import { CLASES, MARCAS, marcasCon, lineasDe } from '../lib/vehiculoOpciones'
+import { CLASES, marcasCon, lineasDe } from '../lib/vehiculoOpciones'
 
 // Administrador del CATÁLOGO PROPIO de vehículos (clases, marcas y líneas).
 // Es GLOBAL para toda la plataforma. Lo base viene en la app y aquí solo se AGREGAN
@@ -14,7 +14,6 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
   const [aviso, setAviso] = useState('')
   // Entradas de texto
   const [nuevaClase, setNuevaClase] = useState('')
-  const [nuevaMarca, setNuevaMarca] = useState('')
   const [marcaSel, setMarcaSel] = useState('')
   const [nuevaLinea, setNuevaLinea] = useState('')
 
@@ -40,20 +39,6 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
     setCat((c) => ({ ...c, clases: [...c.clases, v] })); setNuevaClase('')
   }
   function quitarClase(v) { setCat((c) => ({ ...c, clases: c.clases.filter((x) => x !== v) })) }
-
-  function agregarMarca() {
-    const v = nuevaMarca.trim(); if (!v) return
-    if (yaExiste(MARCAS, v) || yaExiste(cat.marcas, v)) { setNuevaMarca(''); return }
-    setCat((c) => ({ ...c, marcas: [...c.marcas, v] })); setNuevaMarca('')
-  }
-  function quitarMarca(v) {
-    setCat((c) => {
-      const lineas = { ...c.lineas }
-      const mk = Object.keys(lineas).find((k) => norm(k) === norm(v))
-      if (mk) delete lineas[mk]
-      return { ...c, marcas: c.marcas.filter((x) => x !== v), lineas }
-    })
-  }
 
   function agregarLinea() {
     const v = nuevaLinea.trim(); if (!v || !marcaSel) return
@@ -89,10 +74,12 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
   }
 
   const Chip = ({ children, onRemove }) => (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-cloud-line bg-cloud px-3 py-1 text-xs font-semibold text-ink">
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${onRemove ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-cloud-line bg-cloud text-ink-soft'}`}>
       {children}
-      <button type="button" onClick={onRemove} title="Quitar" aria-label="Quitar"
-        className="grid h-4 w-4 place-items-center rounded-full bg-ink-faint/20 text-ink-soft hover:bg-coral-500 hover:text-white">✕</button>
+      {onRemove && (
+        <button type="button" onClick={onRemove} title="Quitar" aria-label="Quitar"
+          className="grid h-4 w-4 place-items-center rounded-full bg-ink-faint/20 text-ink-soft hover:bg-coral-500 hover:text-white">✕</button>
+      )}
     </span>
   )
 
@@ -121,25 +108,19 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
                 <input className="input flex-1" value={nuevaClase} onChange={(e) => setNuevaClase(e.target.value)} onKeyDown={onEnter(agregarClase)} placeholder="Ej. Busetón, Vagoneta…" />
                 <button type="button" className="btn-primary flex-none" onClick={agregarClase}>+ Agregar</button>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {cat.clases.length === 0
-                  ? <span className="text-xs text-ink-faint">Aún no has agregado clases propias.</span>
-                  : cat.clases.map((v) => <Chip key={v} onRemove={() => quitarClase(v)}>{v}</Chip>)}
+              {/* Listado completo: las que trae la plataforma (gris, fijas) + las tuyas (verde, con ✕). */}
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-ink-faint">En la plataforma</p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {CLASES.map((v) => <Chip key={v}>{v}</Chip>)}
               </div>
-            </section>
-
-            {/* MARCAS */}
-            <section className="border-t border-cloud-line pt-5">
-              <h3 className="text-sm font-bold text-ink">Marcas</h3>
-              <div className="mt-2 flex gap-2">
-                <input className="input flex-1" value={nuevaMarca} onChange={(e) => setNuevaMarca(e.target.value)} onKeyDown={onEnter(agregarMarca)} placeholder="Ej. Agrale, Marcopolo…" />
-                <button type="button" className="btn-primary flex-none" onClick={agregarMarca}>+ Agregar</button>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {cat.marcas.length === 0
-                  ? <span className="text-xs text-ink-faint">Aún no has agregado marcas propias.</span>
-                  : cat.marcas.map((v) => <Chip key={v} onRemove={() => quitarMarca(v)}>{v}</Chip>)}
-              </div>
+              {cat.clases.length > 0 && (
+                <>
+                  <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-ink-faint">Agregadas por ti</p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {cat.clases.map((v) => <Chip key={v} onRemove={() => quitarClase(v)}>{v}</Chip>)}
+                  </div>
+                </>
+              )}
             </section>
 
             {/* LÍNEAS */}
