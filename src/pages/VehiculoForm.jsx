@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import {
   getVehiculo, saveVehiculo, buscarVehiculoPorPlaca,
   listPropietarios, listTransportadoras, nombrePropietario, nombreTransportadora,
-  listConductores, nombreConductor, getCatalogoVeh,
+  listConductores, nombreConductor, getCatalogoVeh, getCatalogoVehEmpresa,
 } from '../lib/db'
 import { errorAmigable } from '../lib/errorAmigable'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -95,7 +95,7 @@ export default function VehiculoForm() {
     listPropietarios({ empresaId: empresa?.id }).then(setPropietarios).catch(() => {})
     listTransportadoras({ empresaId: empresa?.id }).then(setTransportadoras).catch(() => {})
     listConductores({ empresaId: empresa?.id }).then((cs) => setConductores(dedupConductores(cs))).catch(() => {})
-    getCatalogoVeh().then(setCatVeh).catch(() => {})
+    getCatalogoVehEmpresa(empresa?.id).then(setCatVeh).catch(() => {})
   }
 
   // Al abrir el formulario y al cambiar de empresa.

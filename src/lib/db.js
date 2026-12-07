@@ -238,7 +238,30 @@ const LS_KEY_CAT = 'movtek_catalogo_veh'
 function normCatVeh(c) {
   const arr = (x) => Array.isArray(x) ? x.map((s) => String(s || '').trim()).filter(Boolean) : []
   const obj = (x) => { const o = {}; if (x && typeof x === 'object') for (const k of Object.keys(x)) { const v = arr(x[k]); if (v.length) o[k] = v } return o }
-  return { clases: arr(c?.clases), marcas: arr(c?.marcas), lineas: obj(c?.lineas) }
+  // Líneas propias POR EMPRESA (las que el admin eligió NO compartir con todas):
+  // { [empresaId]: { lineas: { marca: [..] } } }
+  const porEmp = {}
+  if (c?.porEmpresa && typeof c.porEmpresa === 'object') {
+    for (const id of Object.keys(c.porEmpresa)) {
+      const ln = obj(c.porEmpresa[id]?.lineas)
+      if (Object.keys(ln).length) porEmp[id] = { lineas: ln }
+    }
+  }
+  return { clases: arr(c?.clases), marcas: arr(c?.marcas), lineas: obj(c?.lineas), porEmpresa: porEmp }
+}
+
+// Une dos mapas de líneas { marca: [..] } sin repetir (ignora mayúsculas/acentos/signos).
+const _normMk = (s) => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '')
+export function mezclarLineasVeh(base = {}, extra = {}) {
+  const out = {}
+  for (const k of Object.keys(base || {})) out[k] = [...(base[k] || [])]
+  for (const k of Object.keys(extra || {})) {
+    const ex = Object.keys(out).find((x) => _normMk(x) === _normMk(k)) || k
+    const vistos = new Set((out[ex] || []).map(_normMk))
+    out[ex] = [...(out[ex] || [])]
+    for (const v of (extra[k] || [])) if (!vistos.has(_normMk(v))) { out[ex].push(v); vistos.add(_normMk(v)) }
+  }
+  return out
 }
 export async function getCatalogoVeh() {
   if (isSupabaseConfigured) {
@@ -248,6 +271,15 @@ export async function getCatalogoVeh() {
     } catch {}
   }
   try { return normCatVeh(JSON.parse(localStorage.getItem(LS_KEY_CAT) || '{}')) } catch { return normCatVeh({}) }
+}
+
+// Catálogo EFECTIVO para una empresa: líneas globales + las propias de esa empresa.
+// El formulario de vehículos usa esto para ofrecer marca/línea.
+export async function getCatalogoVehEmpresa(empresaId) {
+  const raw = await getCatalogoVeh()
+  const extra = empresaId && raw.porEmpresa && raw.porEmpresa[empresaId]?.lineas
+  if (!extra) return raw
+  return { ...raw, lineas: mezclarLineasVeh(raw.lineas, extra) }
 }
 export async function saveCatalogoVeh(cat) {
   const limpio = normCatVeh(cat)

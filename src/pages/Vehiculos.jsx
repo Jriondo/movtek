@@ -202,7 +202,7 @@ export default function Vehiculos() {
         <HojaVidaVehiculo empresa={empresa} vehiculo={hojaVida} puedeGestionar={puedeGestionar} esAdmin={esAdmin} revisor={revisor} onClose={() => setHojaVida(null)} onCambiarVehiculo={puedeGestionar ? (v) => setHojaVida(v) : undefined} />
       )}
 
-      {catOpen && <CatalogoVehiculosModal onClose={() => setCatOpen(false)} />}
+      {catOpen && <CatalogoVehiculosModal empresa={empresa} onClose={() => setCatOpen(false)} />}
     </div>
   )
 }
