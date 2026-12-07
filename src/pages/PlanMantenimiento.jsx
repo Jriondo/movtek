@@ -29,6 +29,60 @@ function resultadoInfo(r) {
   return { txt: '• Pendiente', cls: 'bg-cloud text-ink-soft' }
 }
 
+// ---- Vencimientos de documentos del vehículo → mantenimientos "por realizar" (automáticos) ----
+const DOCS_VENC = [
+  { campo: 'fecha_venc_soat', etq: 'SOAT' },
+  { campo: 'fecha_venc_tecnomecanica', etq: 'Tecnomecánica' },
+  { campo: 'fecha_venc_toperacion', etq: 'Tarjeta de operación' },
+  { campo: 'fecha_venc_rcc_rce', etq: 'RCC / RCE' },
+  { campo: 'fecha_venc_preventiva', etq: 'Revisión preventiva' },
+]
+const VENC_DIAS_AVISO = 60   // se muestran desde 60 días antes (y los que ya están vencidos)
+function diasHasta(iso) {
+  const f = String(iso || '').slice(0, 10)
+  if (!f) return null
+  const [y, m, d] = f.split('-').map(Number)
+  if (!y || !m || !d) return null
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
+  return Math.round((new Date(y, m - 1, d) - hoy) / 86400000)
+}
+function vencPill(dias) {
+  if (dias == null) return { cls: 'bg-cloud text-ink-soft', txt: 'Por realizar' }
+  if (dias < 0) return { cls: 'bg-coral-400/15 text-coral-500', txt: `Vencido hace ${Math.abs(dias)} día${Math.abs(dias) === 1 ? '' : 's'}` }
+  if (dias === 0) return { cls: 'bg-coral-400/15 text-coral-500', txt: 'Vence hoy' }
+  if (dias <= 15) return { cls: 'bg-amber-400/20 text-amber-700', txt: `Faltan ${dias} día${dias === 1 ? '' : 's'}` }
+  return { cls: 'bg-brand-50 text-brand-600', txt: `Faltan ${dias} días` }
+}
+const fFechaCortaVenc = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/')
+// Genera las tarjetas automáticas a partir de los vencimientos de cada vehículo activo.
+export function derivarVencimientos(vehiculos, rowsReales) {
+  const reales = rowsReales || []
+  const out = []
+  for (const v of (vehiculos || [])) {
+    if ((v.estado || 'activo') === 'inactivo') continue
+    for (const { campo, etq } of DOCS_VENC) {
+      const fecha = v[campo]
+      if (!fecha) continue
+      const dias = diasHasta(fecha)
+      if (dias == null || dias > VENC_DIAS_AVISO) continue   // aún está lejos: todavía no se lista
+      // ¿Ya hay un mantenimiento abierto para este documento de este vehículo? → no duplicar.
+      const yaProgramado = reales.some((r) =>
+        (r.estado_caso || 'abierto') !== 'cerrado' &&
+        String(r.vehiculo_id || '') === String(v.id || '') &&
+        (r.descripcion || '').toLowerCase().includes(etq.toLowerCase()))
+      if (yaProgramado) continue
+      out.push({
+        id: `venc:${v.id}:${campo}`, virtual: true, origen_venc: campo,
+        vehiculo_id: v.id, placa: v.placa || '', numero_interno: v.numero_interno || '',
+        tipo: 'Preventivo', fecha_programada: String(fecha).slice(0, 10),
+        descripcion: `Renovar ${etq} — vence ${fFechaCortaVenc(fecha)}`,
+        estado_caso: 'abierto', resultado: '', dias,
+      })
+    }
+  }
+  return out
+}
+
 // ¿La fecha del mantenimiento cae en el periodo elegido? (compara por texto AAAA-MM-DD)
 export function dentroPeriodo(fecha, periodo, ref) {
   const f = String(fecha || '').slice(0, 10)
@@ -67,6 +121,7 @@ export default function PlanMantenimiento() {
   const [cargando, setCargando] = useState(true)
   const [estadoF, setEstadoF] = useState('abierto')
   const [q, setQ] = useState('')
+  const [incluirVenc, setIncluirVenc] = useState(true)   // mostrar vencimientos de documentos como "por realizar"
   const [periodo, setPeriodo] = useState('todas')   // todas | dia | semana | mes | anio | rango
   const [fechaRef, setFechaRef] = useState('')       // referencia (o fecha de inicio en "rango")
   const [fechaFin, setFechaFin] = useState('')       // fecha final (solo en "rango")
@@ -143,8 +198,11 @@ export default function PlanMantenimiento() {
     descargarExcel(`Ficha_mantenimiento_${fechaLocalISO()}`, cols, filtrados, `FICHA DE MANTENIMIENTO · ${empresa?.nombre || ''}`, { empresa })
   }
 
+  // Vencimientos de documentos de los vehículos convertidos en tarjetas "por realizar".
+  const virtuales = useMemo(() => derivarVencimientos(vehiculos, rows), [vehiculos, rows])
+
   const filtrados = useMemo(() => {
-    let base = rows
+    let base = incluirVenc ? [...rows, ...virtuales] : rows
     if (esPropietario && propietarioId) {
       const placas = new Set(vehiculos.map((v) => (v.placa || '').toUpperCase()))
       base = base.filter((r) => placas.has((r.placa || '').toUpperCase()))
@@ -164,7 +222,12 @@ export default function PlanMantenimiento() {
     const t = q.trim().toLowerCase()
     if (t) base = base.filter((r) => [r.placa, r.descripcion, r.tipo, r.responsable].some((x) => (x || '').toLowerCase().includes(t)))
     return [...base].sort((a, b) => (a.fecha_programada || '').localeCompare(b.fecha_programada || ''))
-  }, [rows, estadoF, q, periodo, fechaRef, fechaFin, esPropietario, propietarioId, vehiculos])
+  }, [rows, virtuales, incluirVenc, estadoF, q, periodo, fechaRef, fechaFin, esPropietario, propietarioId, vehiculos])
+
+  // Abre el formulario de mantenimiento ya rellenado a partir de un vencimiento automático.
+  function programarVenc(r) {
+    setModal({ placa: r.placa, vehiculo_id: r.vehiculo_id, tipo: r.tipo || 'Preventivo', fecha_programada: r.fecha_programada, descripcion: r.descripcion })
+  }
 
   async function borrar(r) {
     if (!confirm('¿Eliminar este mantenimiento?')) return
@@ -224,6 +287,10 @@ export default function PlanMantenimiento() {
             <button onClick={() => cambiarPeriodo('todas')} className="rounded-full bg-cloud px-3 py-1.5 text-xs font-bold text-ink-soft hover:text-ink" title="Quitar filtro de fecha">✕ Limpiar</button>
           )}
         </div>
+        <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs font-semibold text-ink-soft" title="Agrega automáticamente los vencimientos de SOAT, tecnomecánica, tarjeta de operación, etc. como mantenimientos por realizar">
+          <input type="checkbox" checked={incluirVenc} onChange={(e) => setIncluirVenc(e.target.checked)} />
+          📄 Vencimientos de documentos{incluirVenc && virtuales.length > 0 ? ` (${virtuales.length})` : ''}
+        </label>
         <span className="text-sm font-bold text-ink-soft">{filtrados.length}</span>
       </div>
 
@@ -232,14 +299,15 @@ export default function PlanMantenimiento() {
           {/* TARJETAS (celular) — con las acciones del personal */}
           <div className="flex flex-col gap-3 md:hidden">
             {filtrados.map((r) => {
-              const info = resultadoInfo(r)
+              const info = r.virtual ? vencPill(r.dias) : resultadoInfo(r)
               const cerrado = (r.estado_caso || 'abierto') === 'cerrado'
               return (
-                <div key={r.id} className="card p-4">
+                <div key={r.id} className={`card p-4${r.virtual ? ' border-l-4 border-l-brand-400' : ''}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-ink-soft">{fechaCorta(r.fecha_programada)} · {r.tipo || '—'}{cerrado ? ' · cerrado' : ''}</p>
                       <h3 className="truncate font-display text-lg font-extrabold text-ink">{r.placa || 'Equipo'}</h3>
+                      {r.virtual && <span className="mt-0.5 inline-block rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-600">📄 Vencimiento de documento (automático)</span>}
                       {r.descripcion && <p className="text-sm text-ink-soft">{r.descripcion}</p>}
                       {r.responsable && <p className="text-xs text-ink-faint">Responsable: {r.responsable}</p>}
                       {r.resultado && r.resultado !== 'realizado' && r.motivo && <p className="mt-1 text-xs text-amber-700">Motivo: {r.motivo}</p>}
@@ -260,6 +328,15 @@ export default function PlanMantenimiento() {
                     </div>
                     <span className={`pill flex-none ${info.cls}`}>{info.txt}</span>
                   </div>
+                  {r.virtual ? (
+                    puedeGestionar && (
+                      <div className="mt-3">
+                        <button onClick={() => programarVenc(r)} className="w-full rounded-xl bg-brand-500 py-2 text-sm font-extrabold text-white hover:bg-brand-600">➕ Programar este mantenimiento</button>
+                        <p className="mt-1.5 text-[11px] text-ink-faint">Se agregó solo por el vencimiento del documento. Prográmalo para hacerle seguimiento (responsable, resultado, evidencia).</p>
+                      </div>
+                    )
+                  ) : (
+                  <>
                   {!cerrado && (
                     <div className="mt-3 grid grid-cols-3 gap-2">
                       <button onClick={() => setAccion({ r, tipo: 'realizado' })} className="rounded-xl py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>✓ Se realizó</button>
@@ -277,6 +354,8 @@ export default function PlanMantenimiento() {
                       </div>
                     )
                   })()}
+                  </>
+                  )}
                 </div>
               )
             })}
@@ -299,15 +378,15 @@ export default function PlanMantenimiento() {
               </thead>
               <tbody>
                 {filtrados.map((r) => {
-                  const info = resultadoInfo(r)
+                  const info = r.virtual ? vencPill(r.dias) : resultadoInfo(r)
                   const cerrado = (r.estado_caso || 'abierto') === 'cerrado'
                   return (
-                    <tr key={r.id} className="border-t border-cloud-line align-top hover:bg-cloud/50">
+                    <tr key={r.id} className={`border-t border-cloud-line align-top hover:bg-cloud/50${r.virtual ? ' bg-brand-50/30' : ''}`}>
                       <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{r.fecha_programada || '—'}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 font-bold">{r.placa || '—'}</td>
                       <td className="whitespace-nowrap px-3 py-2.5">{r.tipo || '—'}</td>
-                      <td className="px-3 py-2.5 max-w-[220px]">{r.descripcion || '—'}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5">{cerrado ? 'Cerrado' : 'Abierto'}</td>
+                      <td className="px-3 py-2.5 max-w-[220px]">{r.descripcion || '—'}{r.virtual && <span className="ml-1 whitespace-nowrap rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-600">📄 automático</span>}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{r.virtual ? 'Por realizar' : (cerrado ? 'Cerrado' : 'Abierto')}</td>
                       <td className="whitespace-nowrap px-3 py-2.5"><span className={`pill ${info.cls}`}>{info.txt}</span></td>
                       <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{r.fecha_ejecucion || '—'}</td>
                       <td className="px-3 py-2.5 max-w-[220px]">
@@ -330,6 +409,7 @@ export default function PlanMantenimiento() {
                       {puedeGestionar && (
                         <td className="whitespace-nowrap px-3 py-2.5 text-right">
                           {(() => {
+                            if (r.virtual) return <button onClick={() => programarVenc(r)} className="font-bold text-brand-600" title="Programarlo como mantenimiento para hacerle seguimiento">➕ Programar</button>
                             if (cerrado && !esAdmin) return <span className="text-ink-faint" title="Caso cerrado: no editable">🔒</span>
                             return <>
                               {!cerrado && <button onClick={() => setModal(r)} className="mr-2 font-bold text-brand-600">Editar</button>}
