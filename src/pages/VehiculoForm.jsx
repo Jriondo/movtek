@@ -9,9 +9,9 @@ import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import ComboBuscar from '../components/ComboBuscar'
 import {
-  modelosDisponibles, COLORES, CARROCERIAS,
+  modelosDisponibles, CLASES, COLORES, CARROCERIAS,
   COMBUSTIBLES, PESO_UNIDADES, SERVICIO, ASEGURADORAS,
-  clasesCon, marcasCon, lineasDe,
+  marcasCon, lineasDe,
 } from '../lib/vehiculoOpciones'
 import { DEPARTAMENTOS, DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
@@ -85,7 +85,6 @@ export default function VehiculoForm() {
   const [catVeh, setCatVeh] = useState({ clases: [], marcas: [], lineas: {} })
   const editando = Boolean(id)
   const modelos = useMemo(() => modelosDisponibles(), [])
-  const clases = useMemo(() => clasesCon(catVeh), [catVeh])
   const marcas = useMemo(() => marcasCon(catVeh), [catVeh])
   const lineas = useMemo(() => lineasDe(form.marca, catVeh), [form.marca, catVeh])
   const conConvenio = form.tiene_convenio === 'SI'
@@ -176,9 +175,7 @@ export default function VehiculoForm() {
         {tab === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Modelo"><Select value={form.modelo} onChange={(v) => set('modelo', v)} options={modelos} /></Field>
-            <Field label="Clase de vehículo">
-              <ComboBuscar value={form.clase} onChange={(v) => set('clase', v)} options={clases} />
-            </Field>
+            <Field label="Clase de vehículo"><Select value={form.clase} onChange={(v) => set('clase', v)} options={CLASES} /></Field>
             <Field label="Número interno (móvil)"><input className="input" value={form.numero_interno} onChange={(e) => set('numero_interno', e.target.value)} /></Field>
             <Field label="Marca">
               <ComboBuscar value={form.marca} onChange={setMarca} options={marcas} />
