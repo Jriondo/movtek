@@ -242,6 +242,11 @@ export function AuthProvider({ children }) {
     try { localStorage.removeItem('movtek_empresa_root'); localStorage.removeItem('movtek_empresa_snap_root') } catch {}
     setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setEmpresaAjena(false); setNombreUsuario(''); setUsernameUsuario('')
     if (isSupabaseConfigured) {
+      // IMPORTANTE: detenemos el auto-refresco de token ANTES de cerrar. Si un refresco
+      // está en curso, Supabase podría volver a GUARDAR la sesión unos milisegundos
+      // después de que la borramos y, al reingresar, "entrar sola" con la credencial
+      // anterior sin pedir el ingreso. Al pararlo, eso ya no ocurre.
+      try { supabase.auth.stopAutoRefresh() } catch {}
       // scope 'local': borra la sesión de ESTE dispositivo de inmediato, SIN esperar a
       // internet. Así el botón "Salir" siempre cierra, aunque la red esté lenta o caída.
       try { await supabase.auth.signOut({ scope: 'local' }) } catch {}
@@ -251,7 +256,10 @@ export function AuthProvider({ children }) {
     // recargar podría "volver a entrar sola".
     try {
       const purgar = (st) => {
-        try { for (let i = st.length - 1; i >= 0; i--) { const k = st.key(i); if (k && /^sb-.*-auth-token/.test(k)) st.removeItem(k) } } catch {}
+        // Borra CUALQUIER rastro de sesión de Supabase (token, token troceado .0/.1,
+        // verificadores PKCE, etc.), no solo "-auth-token", para que no quede nada que
+        // reviva la sesión al reingresar.
+        try { for (let i = st.length - 1; i >= 0; i--) { const k = st.key(i); if (k && (/^sb-/.test(k) || /-auth-token/.test(k))) st.removeItem(k) } } catch {}
       }
       purgar(window.localStorage)
       purgar(window.sessionStorage)
