@@ -20,6 +20,11 @@ function lsSave(rows) { try { localStorage.setItem(LS_KEY, JSON.stringify(rows))
 export const slugify = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
+// Orden alfabético en español: tolera acentos/mayúsculas y ordena números de forma
+// natural (Móvil 2 antes que Móvil 10). Se usa para que TODOS los listados salgan en orden.
+const cmpAlfa = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', { sensitivity: 'base', numeric: true })
+const ordenarPor = (arr, fn) => Array.isArray(arr) ? [...arr].sort((a, b) => cmpAlfa(fn(a), fn(b))) : arr
+
 // Empresa maestra por defecto (Movtek). El super-administrador crea las demás.
 const MOVTEK_MASTER = {
   id: 'movtek', nombre: 'Movtek', slug: 'movtek', es_maestra: true,
@@ -309,7 +314,7 @@ export async function listClientes({ empresaId = null, documento = '', nombre = 
     if (nombre) q = q.or(`nombres.ilike.%${nombre}%,apellidos.ilike.%${nombre}%,compania.ilike.%${nombre}%`)
     const { data, error } = await q
     if (error) throw error
-    return data
+    return ordenarPor(data, nombreMostrar)
   }
   seedDemo()
   let rows = lsAll()
@@ -320,7 +325,7 @@ export async function listClientes({ empresaId = null, documento = '', nombre = 
     const n = nombre.toLowerCase()
     rows = rows.filter((r) => `${r.nombres || ''} ${r.apellidos || ''} ${r.compania || ''}`.toLowerCase().includes(n))
   }
-  return rows
+  return ordenarPor(rows, nombreMostrar)
 }
 
 export async function getCliente(id) {
@@ -472,7 +477,7 @@ export async function listConductores({ empresaId = null, documento = '', nombre
     if (nombre) q = q.or(`nombres.ilike.%${nombre}%,apellidos.ilike.%${nombre}%`)
     const { data, error } = await q
     if (error) throw error
-    return data
+    return ordenarPor(data, nombreConductor)
   }
   seedConductores()
   let rows = lsAllC()
@@ -483,7 +488,7 @@ export async function listConductores({ empresaId = null, documento = '', nombre
     const n = nombre.toLowerCase()
     rows = rows.filter((r) => `${r.nombres || ''} ${r.apellidos || ''}`.toLowerCase().includes(n))
   }
-  return rows
+  return ordenarPor(rows, nombreConductor)
 }
 
 export async function getConductor(id) {
@@ -590,7 +595,7 @@ export async function listPropietarios({ empresaId = null, documento = '', nombr
     if (nombre) q = q.or(`nombres.ilike.%${nombre}%,apellidos.ilike.%${nombre}%,compania.ilike.%${nombre}%`)
     const { data, error } = await q
     if (error) throw error
-    return data
+    return ordenarPor(data, nombrePropietario)
   }
   seedPropietarios()
   let rows = lsAllP()
@@ -601,7 +606,7 @@ export async function listPropietarios({ empresaId = null, documento = '', nombr
     const n = nombre.toLowerCase()
     rows = rows.filter((r) => `${r.nombres || ''} ${r.apellidos || ''} ${r.compania || ''}`.toLowerCase().includes(n))
   }
-  return rows
+  return ordenarPor(rows, nombrePropietario)
 }
 
 export async function getPropietario(id) {
@@ -715,7 +720,7 @@ export async function listTransportadoras({ empresaId = null, documento = '', no
     if (nombre) q = q.or(`nombres.ilike.%${nombre}%,apellidos.ilike.%${nombre}%,compania.ilike.%${nombre}%`)
     const { data, error } = await q
     if (error) throw error
-    return data
+    return ordenarPor(data, nombreTransportadora)
   }
   seedTransportadoras()
   let rows = lsAllT()
@@ -726,7 +731,7 @@ export async function listTransportadoras({ empresaId = null, documento = '', no
     const n = nombre.toLowerCase()
     rows = rows.filter((r) => `${r.nombres || ''} ${r.apellidos || ''} ${r.compania || ''}`.toLowerCase().includes(n))
   }
-  return rows
+  return ordenarPor(rows, nombreTransportadora)
 }
 
 export async function getTransportadora(id) {
@@ -827,7 +832,7 @@ export async function listVehiculos({ empresaId = null, placa = '', movil = '', 
     if (estado) q = q.eq('estado', estado)
     const { data, error } = await q
     if (error) throw error
-    return data
+    return ordenarPor(data, (v) => v.placa)
   }
   seedVehiculos()
   let rows = lsAllV()
@@ -835,7 +840,7 @@ export async function listVehiculos({ empresaId = null, placa = '', movil = '', 
   if (placa) rows = rows.filter((r) => (r.placa || '').toLowerCase().includes(placa.toLowerCase()))
   if (movil) rows = rows.filter((r) => (r.numero_interno || '').toLowerCase().includes(movil.toLowerCase()))
   if (estado) rows = rows.filter((r) => (r.estado || 'activo') === estado)
-  return rows
+  return ordenarPor(rows, (v) => v.placa)
 }
 
 export async function getVehiculo(id) {
@@ -1239,12 +1244,12 @@ export async function listUsuarios({ empresaId = null } = {}) {
     if (empresaId) q = q.eq('empresa_id', empresaId)
     const { data, error } = await q
     if (error) throw error
-    return data
+    return ordenarPor(data, (u) => u.nombre || u.email)
   }
   seedUsuarios()
   let rows = lsAllU()
   if (empresaId) rows = rows.filter((r) => r.empresa_id === empresaId)
-  return rows
+  return ordenarPor(rows, (u) => u.nombre || u.email)
 }
 
 export async function getUsuario(id) {
