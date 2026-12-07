@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { TIPOS_DOC_VEHICULO, docTipoLabel, listDocsVehiculo, listDocsPendientes, crearDocVehiculo, aprobarDocVehiculo, rechazarDocVehiculo, deleteDocVehiculo, fechaLocalISO } from '../lib/db'
+import { TIPOS_DOC_VEHICULO, docTipoLabel, listDocsVehiculo, listDocsPendientes, crearDocVehiculo, aprobarDocVehiculo, rechazarDocVehiculo, deleteDocVehiculo, fechaLocalISO, listVehiculos } from '../lib/db'
 import { subirDocumentoVehiculo } from '../lib/storage'
 import { descargarHojaVidaPdf } from '../lib/hojaVidaPdf'
 
@@ -9,8 +9,12 @@ const estadoPill = (e) => e === 'aprobado' ? 'bg-mint-500/15 text-mint-600' : e 
 const estadoTxt = (e) => e === 'aprobado' ? '✓ Aprobado' : e === 'rechazado' ? '✕ Rechazado' : '• Pendiente'
 
 // Hoja de vida de un vehículo: documentos vigentes, subir (admin), e historial (bitácora).
-export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, esAdmin, revisor, onClose }) {
+export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, esAdmin, revisor, onClose, onCambiarVehiculo }) {
   const [docs, setDocs] = useState([])
+  // Buscador de placa para cambiar de vehículo sin cerrar la hoja de vida.
+  const [flota, setFlota] = useState([])
+  const [buscaPlaca, setBuscaPlaca] = useState('')
+  const [abiertoPlaca, setAbiertoPlaca] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [tipo, setTipo] = useState('soat')
   const [subiendo, setSubiendo] = useState(false)
@@ -49,6 +53,18 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
   }
   useEffect(() => { cargar() }, [vehiculo?.id])
 
+  // Carga la flota (una vez por empresa) para el buscador de placa.
+  useEffect(() => {
+    if (!onCambiarVehiculo) return
+    listVehiculos({ empresaId: empresa?.id }).then((vs) => setFlota(vs || [])).catch(() => {})
+  }, [empresa?.id, onCambiarVehiculo])
+
+  // Opciones del buscador: ordenadas por placa y filtradas por lo que se escribe.
+  const qPlaca = buscaPlaca.trim().toUpperCase().replace(/[\s-]/g, '')
+  const opcionesPlaca = [...flota]
+    .sort((a, b) => String(a.placa || '').localeCompare(String(b.placa || ''), 'es', { sensitivity: 'base', numeric: true }))
+    .filter((v) => !qPlaca || String(v.placa || '').toUpperCase().replace(/[\s-]/g, '').includes(qPlaca))
+
   const vigentes = {}
   docs.filter((d) => d.vigente && d.estado === 'aprobado').forEach((d) => { vigentes[d.tipo] = d })
   const foto = vigentes.foto
@@ -78,9 +94,34 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
       <div className="card max-h-[92vh] w-full max-w-2xl overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="font-display text-lg font-extrabold text-ink">🚗 Hoja de vida — {vehiculo.placa}</h2>
             <p className="text-xs text-ink-soft">{[vehiculo.marca, vehiculo.linea, vehiculo.modelo].filter(Boolean).join(' ')}</p>
+            {/* Buscador para cambiar de vehículo sin cerrar la hoja de vida. */}
+            {onCambiarVehiculo && flota.length > 1 && (
+              <div className="relative mt-2 max-w-xs">
+                <input
+                  className="input uppercase !py-1.5 text-sm"
+                  value={buscaPlaca}
+                  onChange={(e) => { setBuscaPlaca(e.target.value); setAbiertoPlaca(true) }}
+                  onFocus={() => { setAbiertoPlaca(true); setBuscaPlaca('') }}
+                  onBlur={() => setTimeout(() => setAbiertoPlaca(false), 150)}
+                  placeholder="🔍 Cambiar de vehículo (placa)…"
+                />
+                {abiertoPlaca && (
+                  <div className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-cloud-line bg-white py-1 shadow-card">
+                    {opcionesPlaca.map((v) => (
+                      <button key={v.id} type="button"
+                        onMouseDown={() => { onCambiarVehiculo(v); setBuscaPlaca(''); setAbiertoPlaca(false) }}
+                        className={`block w-full px-3 py-2 text-left text-sm hover:bg-cloud ${String(v.id) === String(vehiculo.id) ? 'bg-brand-50 font-bold text-brand-600' : 'text-ink'}`}>
+                        <span className="uppercase">{v.placa || '—'}</span> · {v.marca || ''} {v.linea || ''}{v.estado === 'inactivo' ? ' (inactivo)' : ''}
+                      </button>
+                    ))}
+                    {opcionesPlaca.length === 0 && <p className="px-3 py-2 text-sm text-ink-faint">Ninguna placa coincide.</p>}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <button onClick={() => setElegir((v) => !v)} className="btn-primary flex-none !px-3 !py-1.5 text-xs">📥 Descargar PDF</button>
         </div>
