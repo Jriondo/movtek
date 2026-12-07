@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCatalogoVeh, saveCatalogoVeh } from '../lib/db'
-import { CLASES, marcasCon, lineasDe } from '../lib/vehiculoOpciones'
+import { CLASES, clasesCon, marcasCon, lineasDe } from '../lib/vehiculoOpciones'
 
 // Administrador del CATÁLOGO PROPIO de vehículos (clases, marcas y líneas).
 // Es GLOBAL para toda la plataforma. Lo base viene en la app y aquí solo se AGREGAN
@@ -14,6 +14,7 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
   const [aviso, setAviso] = useState('')
   // Entradas de texto
   const [nuevaClase, setNuevaClase] = useState('')
+  const [claseSel, setClaseSel] = useState('')
   const [marcaSel, setMarcaSel] = useState('')
   const [nuevaLinea, setNuevaLinea] = useState('')
 
@@ -21,6 +22,8 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
     getCatalogoVeh().then((c) => { setCat(c); setCargando(false) }).catch(() => setCargando(false))
   }, [])
 
+  const clasesTodas = useMemo(() => clasesCon(cat), [cat])
+  const esClasePropia = (v) => cat.clases.some((x) => norm(x) === norm(v))
   const marcasTodas = useMemo(() => marcasCon(cat), [cat])
   // Líneas que el admin agregó para la marca elegida (solo las propias, que sí se pueden quitar).
   const lineasPropias = useMemo(() => {
@@ -104,22 +107,19 @@ export default function CatalogoVehiculosModal({ onClose, onSaved }) {
             {/* CLASES */}
             <section>
               <h3 className="text-sm font-bold text-ink">Clases</h3>
+              <p className="mt-1 text-xs text-ink-soft">Agrega una clase nueva o revisa el listado.</p>
               <div className="mt-2 flex gap-2">
                 <input className="input flex-1" value={nuevaClase} onChange={(e) => setNuevaClase(e.target.value)} onKeyDown={onEnter(agregarClase)} placeholder="Ej. Busetón, Vagoneta…" />
                 <button type="button" className="btn-primary flex-none" onClick={agregarClase}>+ Agregar</button>
               </div>
-              {/* Listado completo: las que trae la plataforma (gris, fijas) + las tuyas (verde, con ✕). */}
-              <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-ink-faint">En la plataforma</p>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {CLASES.map((v) => <Chip key={v}>{v}</Chip>)}
-              </div>
-              {cat.clases.length > 0 && (
-                <>
-                  <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-ink-faint">Agregadas por ti</p>
-                  <div className="mt-1.5 flex flex-wrap gap-2">
-                    {cat.clases.map((v) => <Chip key={v} onRemove={() => quitarClase(v)}>{v}</Chip>)}
-                  </div>
-                </>
+              {/* Listado desplegable, igual que "Líneas por marca". */}
+              <select className="input mt-2" value={claseSel} onChange={(e) => setClaseSel(e.target.value)}>
+                <option value="">— Ver clases ({clasesTodas.length}) —</option>
+                {clasesTodas.map((v) => <option key={v} value={v}>{v}{esClasePropia(v) ? ' (tuya)' : ''}</option>)}
+              </select>
+              {claseSel && (esClasePropia(claseSel)
+                ? <button type="button" className="btn-ghost mt-2 text-coral-500" onClick={() => { quitarClase(claseSel); setClaseSel('') }}>✕ Quitar “{claseSel}”</button>
+                : <p className="mt-2 text-xs text-ink-faint">“{claseSel}” viene en la plataforma (no se puede quitar).</p>
               )}
             </section>
 
