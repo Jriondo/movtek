@@ -209,11 +209,30 @@ export default function Contenido() {
   const delItem = (clave, idx) => setCont((c) => { const b = c[clave] || {}; return { ...c, [clave]: { ...b, items: (b.items || []).filter((_, i) => i !== idx) } } })
   const moveItem = (clave, idx, dir) => setCont((c) => { const b = c[clave] || {}; const items = [...(b.items || [])]; const j = idx + dir; if (j < 0 || j >= items.length) return c;[items[idx], items[j]] = [items[j], items[idx]]; return { ...c, [clave]: { ...b, items } } })
 
+  // ¿El contenido que volvió de la base coincide con lo que intentamos guardar?
+  // Si NO coincide, la base aceptó la orden pero no conservó el cambio (típico de un
+  // permiso RLS): hay que avisar de verdad, no mostrar "Guardado" en falso.
+  const mismoContenido = (a, b) => {
+    a = a || {}; b = b || {}
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+    for (const k of keys) {
+      const va = a[k], vb = b[k]
+      if (va && typeof va === 'object' || vb && typeof vb === 'object') {
+        if (JSON.stringify(va ?? null) !== JSON.stringify(vb ?? null)) return false
+      } else if (String(va ?? '').trim() !== String(vb ?? '').trim()) return false
+    }
+    return true
+  }
+  const MSG_NO_GUARDO = '⚠️ Se envió, pero la base de datos NO conservó los cambios (suele ser un permiso). Tu texto sigue aquí, no se perdió. Reintenta; si persiste, avísame para revisar los permisos.'
+
   async function guardarVarias(claves) {
     setGuardando(true); setMsg('')
     try {
       for (const k of claves) await saveSiteContent(k, cont[k] || {}, empresaId)
-      setMsg('✅ Guardado. Los cambios ya se ven en la página.')
+      // Relee de la base y confirma que de verdad quedó guardado.
+      const fresco = await getSiteContent(empresaId).catch(() => null)
+      const ok = !fresco || claves.every((k) => mismoContenido(fresco[k], cont[k]))
+      setMsg(ok ? '✅ Guardado. Los cambios ya se ven en la página.' : MSG_NO_GUARDO)
     } catch (e) { setMsg('⚠️ No se pudo guardar: ' + (e?.message || e)) }
     setGuardando(false)
   }
@@ -222,7 +241,10 @@ export default function Contenido() {
     setGuardando(true); setMsg('')
     try {
       await saveSiteContent(clave, cont[clave] || {}, empresaId)
-      setMsg('✅ Guardado. Los cambios ya se ven en la página.')
+      // Relee de la base y confirma que de verdad quedó guardado (no "Guardado" en falso).
+      const fresco = await getSiteContent(empresaId).catch(() => null)
+      const ok = !fresco || mismoContenido(fresco[clave], cont[clave])
+      setMsg(ok ? '✅ Guardado. Los cambios ya se ven en la página.' : MSG_NO_GUARDO)
     } catch (e) {
       setMsg('⚠️ No se pudo guardar: ' + (e?.message || e))
     }
