@@ -147,13 +147,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // Conductores disponibles. El PROPIETARIO solo puede usar los asignados a la placa elegida.
   // El admin / admin de empresa / operativo pueden elegir CUALQUIER conductor activo.
   const conductoresDisponibles = useMemo(() => {
+    const porNombre = (a, b) => nombreConductor(a).localeCompare(nombreConductor(b), 'es', { sensitivity: 'base' })
     const activos = conductores.filter((c) => c.estado_habilitacion !== 'inactivo')
     const asignados = vehiculo?.conductores_asignados || []
     if (esPropietario && asignados.length) {
       const ids = new Set(asignados.map((a) => String(a.id)))
-      return activos.filter((c) => ids.has(String(c.id)))
+      return activos.filter((c) => ids.has(String(c.id))).sort(porNombre)
     }
-    return activos
+    return [...activos].sort(porNombre)
   }, [conductores, vehiculo, esPropietario])
 
   // Aviso de vigencia del contrato del contratante (recordatorio: a un mes o menos de vencer).
