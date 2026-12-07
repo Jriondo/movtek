@@ -159,6 +159,7 @@ export default function Landing() {
             <a href="#como" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Cómo funciona</a>
             <a href="#empresas" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Empresas</a>
             <a href="#contacto" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Contacto</a>
+            <a href="/directorio" target="_blank" rel="noreferrer" className="hidden rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 sm:inline-flex">Ingresa a tu empresa</a>
             <a href="/login" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
         </div>

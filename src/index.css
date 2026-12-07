@@ -22,12 +22,12 @@
 
 /* Tema OSCURO: superficies de la app tintadas con el color de la empresa. */
 html.movtek-dark {
-  --app-bg: #0b0d11;        --app-bg: color-mix(in srgb, rgb(var(--brand-900)) 16%, #090a0d);
-  --app-surface: #141821;   --app-surface: color-mix(in srgb, rgb(var(--brand-900)) 24%, #0e1014);
-  --app-surface-2: #172231; --app-surface-2: color-mix(in srgb, rgb(var(--brand-700)) 20%, #121722);
-  --app-line: #2b313d;      --app-line: color-mix(in srgb, rgb(var(--brand-700)) 26%, #222732);
+  --app-bg: #0a0c12;        --app-bg: color-mix(in srgb, rgb(var(--brand-900)) 20%, #080a0e);
+  --app-surface: #161c28;   --app-surface: color-mix(in srgb, rgb(var(--brand-800)) 24%, #141a27);
+  --app-surface-2: #1e2636; --app-surface-2: color-mix(in srgb, rgb(var(--brand-700)) 24%, #1a2130);
+  --app-line: #333c4d;      --app-line: color-mix(in srgb, rgb(var(--brand-600)) 30%, #2b3342);
   --app-text: #eef1f6;
-  --app-text-soft: #aeb6c6;
+  --app-text-soft: #b4bccb;
 }
 
 html, body, #root { height: 100%; }
@@ -68,8 +68,8 @@ body {
   /* Fondo: respaldo NEUTRO (gris oscuro) y, si el navegador lo soporta, tintado con el
      color de la empresa (color-mix con --brand-*). Así azul/rojo/verde cada empresa se ve con su tono. */
   html.movtek-dark body {
-    background: radial-gradient(1200px 600px at 20% -10%, rgba(var(--brand-500), .20), transparent 60%), #0b0d11;
-    background: radial-gradient(1200px 600px at 20% -10%, rgba(var(--brand-500), .24), transparent 60%), color-mix(in srgb, rgb(var(--brand-900)) 16%, #090a0d);
+    background: radial-gradient(1100px 620px at 12% -14%, rgba(var(--brand-500), .20), transparent 58%), #0a0c12;
+    background: radial-gradient(1100px 620px at 12% -14%, rgba(var(--brand-400), .16), transparent 58%), color-mix(in srgb, rgb(var(--brand-900)) 20%, #080a0e);
     color: #e8eaf1;
   }
   /* Texto NEUTRO (sirve para cualquier color de empresa) */
@@ -77,31 +77,31 @@ body {
   html.movtek-dark .text-ink-soft  { color: #b2b7c4 !important; }
   html.movtek-dark .text-ink-faint { color: #878ca0 !important; }
   /* Superficies: respaldo neutro + tinte de marca */
-  html.movtek-dark .bg-white       { background-color: #141821 !important; background-color: color-mix(in srgb, rgb(var(--brand-900)) 22%, #0e1014) !important; }
-  html.movtek-dark .bg-cloud       { background-color: #1a1f29 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 18%, #141821) !important; }
-  html.movtek-dark .bg-cloud-line  { background-color: #2b313d !important; background-color: color-mix(in srgb, rgb(var(--brand-700)) 26%, #222732) !important; }
+  html.movtek-dark .bg-white       { background-color: #161c28 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 24%, #141a27) !important; }
+  html.movtek-dark .bg-cloud       { background-color: #1e2636 !important; background-color: color-mix(in srgb, rgb(var(--brand-700)) 24%, #1a2130) !important; }
+  html.movtek-dark .bg-cloud-line  { background-color: #333c4d !important; background-color: color-mix(in srgb, rgb(var(--brand-600)) 30%, #2b3342) !important; }
   /* Bordes */
-  html.movtek-dark .border-cloud-line { border-color: #2b313d !important; border-color: color-mix(in srgb, rgb(var(--brand-700)) 26%, #222732) !important; }
-  html.movtek-dark .divide-cloud-line > :not([hidden]) ~ :not([hidden]) { border-color: #2b313d !important; border-color: color-mix(in srgb, rgb(var(--brand-700)) 26%, #222732) !important; }
-  /* Componentes base */
-  html.movtek-dark .card    { background-color: #141821 !important; background-color: color-mix(in srgb, rgb(var(--brand-900)) 22%, #0e1014) !important; border-color: #2b313d !important; border-color: color-mix(in srgb, rgb(var(--brand-700)) 24%, #222732) !important; }
-  html.movtek-dark .input   { background-color: #0f131a !important; background-color: color-mix(in srgb, rgb(var(--brand-900)) 18%, #0b0e13) !important; border-color: #343b49 !important; border-color: color-mix(in srgb, rgb(var(--brand-600)) 26%, #2a3240) !important; color: #e8eaf1 !important; }
+  html.movtek-dark .border-cloud-line { border-color: #333c4d !important; border-color: color-mix(in srgb, rgb(var(--brand-600)) 32%, #2d3544) !important; }
+  html.movtek-dark .divide-cloud-line > :not([hidden]) ~ :not([hidden]) { border-color: #333c4d !important; border-color: color-mix(in srgb, rgb(var(--brand-600)) 32%, #2d3544) !important; }
+  /* Componentes base — las tarjetas se "elevan" sobre el fondo con borde + sombra sutil. */
+  html.movtek-dark .card    { background-color: #161c28 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 24%, #141a27) !important; border-color: #333c4d !important; border-color: color-mix(in srgb, rgb(var(--brand-600)) 28%, #2d3544) !important; box-shadow: 0 14px 34px -22px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.045) !important; }
+  html.movtek-dark .input   { background-color: #0e131d !important; background-color: color-mix(in srgb, rgb(var(--brand-900)) 24%, #0b0e15) !important; border-color: #3a4457 !important; border-color: color-mix(in srgb, rgb(var(--brand-600)) 30%, #2f3848) !important; color: #e8eaf1 !important; }
   html.movtek-dark .input::placeholder { color: #828796 !important; }
   html.movtek-dark .input option { background: #141821; color: #e8eaf1; }
   html.movtek-dark .btn-ghost { background-color: #171c26 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 16%, #141922) !important; border-color: #343b49 !important; border-color: color-mix(in srgb, rgb(var(--brand-600)) 22%, #2a3240) !important; color: #e4e7ee !important; }
   html.movtek-dark .btn-ghost:hover { background-color: #212735 !important; color: #fff !important; }
   html.movtek-dark .label   { color: #b2b7c4 !important; }
   /* Tintes de marca (badges claros -> translúcidos en oscuro) */
-  html.movtek-dark .bg-brand-50  { background-color: rgba(var(--brand-400), .18) !important; }
-  html.movtek-dark .bg-brand-100 { background-color: rgba(var(--brand-400), .26) !important; }
+  html.movtek-dark .bg-brand-50  { background-color: rgba(var(--brand-400), .20) !important; }
+  html.movtek-dark .bg-brand-100 { background-color: rgba(var(--brand-400), .30) !important; }
   html.movtek-dark .text-brand-600,
   html.movtek-dark .text-brand-500 { color: rgb(var(--brand-300)) !important; }
   /* Mensajes de éxito / error legibles sobre oscuro */
   html.movtek-dark .text-mint-600  { color: #6ee7b7 !important; }
   html.movtek-dark .text-coral-500 { color: #fda4af !important; }
   /* Tablas */
-  html.movtek-dark thead { background-color: #171c26 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 16%, #141922) !important; }
-  html.movtek-dark tbody tr:hover { background-color: #161a23 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 14%, #12151c) !important; }
+  html.movtek-dark thead { background-color: #1b2230 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 32%, #161d2a) !important; }
+  html.movtek-dark tbody tr:hover { background-color: #1a222f !important; background-color: color-mix(in srgb, rgb(var(--brand-700)) 20%, #141a25) !important; }
 
   /* Barra superior (móvil/APK) con degradado del color de la empresa, como la app del conductor. */
   html.movtek-dark .app-topbar {
