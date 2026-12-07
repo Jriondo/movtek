@@ -354,14 +354,16 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
 
       {/* Vehículo */}
       <div className="card p-5">
-        <h2 className="mb-4 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wide text-brand-600"><span className="h-4 w-1.5 rounded-full bg-brand-500" />🚐 Características del vehículo</h2>
+        <h2 className="mb-4 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wide text-brand-600"><span className="h-4 w-1.5 rounded-full bg-brand-500" />🚐 Placa y características del vehículo</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label">Placa</label>
-            <select className="input" value={form.vehiculo_id} onChange={(e) => set('vehiculo_id', e.target.value)}>
-              <option value="">Seleccione un vehículo…</option>
-              {vehiculosDisponibles.map((v) => <option key={v.id} value={v.id}>{v.placa} · {v.marca} {v.linea}</option>)}
-            </select>
+            {/* Buscador: escribe la placa (o marca/línea) para filtrar; ordenado por placa. */}
+            <Picker value={form.vehiculo_id} onChange={(id) => set('vehiculo_id', id)}
+              options={[...vehiculosDisponibles]
+                .sort((a, b) => String(a.placa || '').localeCompare(String(b.placa || ''), 'es', { sensitivity: 'base', numeric: true }))
+                .map((v) => ({ id: v.id, label: `${v.placa || ''} · ${v.marca || ''} ${v.linea || ''}`.trim() }))}
+              placeholder="🔍 Buscar por placa…" />
           </div>
           {vehiculo && (
             <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-cloud p-3 text-sm sm:grid-cols-3">
@@ -642,7 +644,7 @@ function Picker({ value, onChange, onAdd, options, placeholder }) {
           </div>
         )}
       </div>
-      <button type="button" onClick={onAdd} className="btn-accent !px-3">+</button>
+      {onAdd && <button type="button" onClick={onAdd} className="btn-accent !px-3">+</button>}
     </div>
   )
 }
