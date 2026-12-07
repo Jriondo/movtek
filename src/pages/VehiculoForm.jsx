@@ -89,14 +89,26 @@ export default function VehiculoForm() {
   const lineas = useMemo(() => lineasDe(form.marca, catVeh), [form.marca, catVeh])
   const conConvenio = form.tiene_convenio === 'SI'
 
-  useEffect(() => {
+  // Carga las listas (propietarios, transportadoras, conductores) y el catálogo de líneas.
+  function recargarListas() {
     listPropietarios({ empresaId: empresa?.id }).then(setPropietarios).catch(() => {})
     listTransportadoras({ empresaId: empresa?.id }).then(setTransportadoras).catch(() => {})
     listConductores({ empresaId: empresa?.id }).then((cs) => setConductores(dedupConductores(cs))).catch(() => {})
-  }, [empresa?.id])
+    getCatalogoVeh().then(setCatVeh).catch(() => {})
+  }
 
-  // Carga el catálogo propio una vez (es global, no depende de la empresa).
-  useEffect(() => { getCatalogoVeh().then(setCatVeh).catch(() => {}) }, [])
+  // Al abrir el formulario y al cambiar de empresa.
+  useEffect(() => { recargarListas() }, [empresa?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recarga AUTOMÁTICA al volver a esta pestaña (p. ej. después de crear un propietario,
+  // o de agregar una línea, en otra pestaña): así aparece solo, sin salir y volver a entrar.
+  // No toca lo que ya escribiste: solo actualiza las listas de opciones.
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState !== 'hidden') recargarListas() }
+    window.addEventListener('focus', alVolver)
+    document.addEventListener('visibilitychange', alVolver)
+    return () => { window.removeEventListener('focus', alVolver); document.removeEventListener('visibilitychange', alVolver) }
+  }, [empresa?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!id) return
