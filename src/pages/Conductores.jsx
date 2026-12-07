@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion } from '../lib/db'
+import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion, autoInactivarPorFuec, reactivarConductor, FUEC_INACTIVIDAD_MESES } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
@@ -17,6 +17,7 @@ export default function Conductores() {
   const [loading, setLoading] = useState(false)
   const [buscado, setBuscado] = useState(false)
   const [probando, setProbando] = useState(null)
+  const [avisoAuto, setAvisoAuto] = useState(null)
 
   async function probar(c) {
     setProbando(c.id)
@@ -32,6 +33,11 @@ export default function Conductores() {
     setLoading(true)
     setBuscado(true)
     try {
+      // Inactivación automática de vehículos/conductores sin FUEC por 3 meses.
+      if (esAdmin && empresa?.id) {
+        const r = await autoInactivarPorFuec({ empresaId: empresa.id }).catch(() => null)
+        if (r && (r.vehiculos.length || r.conductores.length)) setAvisoAuto(r)
+      }
       setRows(await listConductores({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }))
     } finally {
       setLoading(false)
@@ -60,6 +66,25 @@ export default function Conductores() {
         <h1 className="font-display text-2xl font-extrabold text-ink">Conductores</h1>
         <p className="mt-1 text-sm text-ink-soft">Administra a los conductores de la empresa y sus documentos.</p>
       </div>
+
+      {/* Aviso de inactivación automática por falta de FUEC (3 meses). */}
+      {avisoAuto && (avisoAuto.vehiculos.length > 0 || avisoAuto.conductores.length > 0) && (
+        <div className="card border border-amber-300/60 bg-amber-50/70 p-4 text-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-bold text-amber-700">Inactivación automática por {FUEC_INACTIVIDAD_MESES} meses sin FUEC</p>
+              {avisoAuto.conductores.length > 0 && (
+                <p className="mt-1 text-ink-soft"><b>Conductores:</b> {avisoAuto.conductores.join(', ')}</p>
+              )}
+              {avisoAuto.vehiculos.length > 0 && (
+                <p className="mt-1 text-ink-soft"><b>Vehículos:</b> {avisoAuto.vehiculos.join(', ')}</p>
+              )}
+              <p className="mt-2 text-ink-faint">Puedes reactivar cualquiera con el botón <b>Reactivar</b> (filtra por <b>Inactivos</b>). Reactivar le da {FUEC_INACTIVIDAD_MESES} meses más.</p>
+            </div>
+            <button className="btn-ghost flex-none !px-3 !py-1.5 text-xs" onClick={() => setAvisoAuto(null)}>Entendido</button>
+          </div>
+        </div>
+      )}
 
       {/* Filtros */}
       <form onSubmit={consultar} className="card p-4">
@@ -120,6 +145,9 @@ export default function Conductores() {
                       : <span className="pill flex-none bg-mint-500/15 text-mint-600">Activo</span>}
                   </div>
                   <div className="mt-3 flex gap-2">
+                    {esAdmin && c.estado_habilitacion === 'inactivo' && (
+                      <button className="btn-ghost flex-1 !py-1.5 text-xs text-mint-600" title={`Reactivar (le da ${FUEC_INACTIVIDAD_MESES} meses más)`} onClick={async () => { await reactivarConductor(c.id); consultar() }}>↺ Reactivar</button>
+                    )}
                     <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/conductores/${c.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
                     {esAdmin && <button className="btn-ghost !px-3 !py-1.5 text-xs" disabled={probando === c.id} onClick={() => probar(c)}>{probando === c.id ? '⏳' : '🔔'}</button>}
                     {esAdmin && <button className="btn-ghost !px-3 !py-1.5 text-xs text-coral-500" onClick={() => eliminar(c)}>🗑️</button>}
@@ -159,6 +187,9 @@ export default function Conductores() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="flex justify-end gap-1">
+                          {esAdmin && c.estado_habilitacion === 'inactivo' && (
+                            <button className="btn-ghost !px-3 !py-1.5 text-xs text-mint-600" title={`Reactivar (le da ${FUEC_INACTIVIDAD_MESES} meses más)`} onClick={async () => { await reactivarConductor(c.id); consultar() }}>↺ Reactivar</button>
+                          )}
                           <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/conductores/${c.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
                           {esAdmin && <button className="btn-ghost !px-2 !py-1.5 text-xs" title="Enviar notificación de prueba" disabled={probando === c.id} onClick={() => probar(c)}>{probando === c.id ? '⏳' : '🔔 Probar'}</button>}
                           {/* ⚠️ SOLO PRUEBAS · el propietario no puede eliminar */}

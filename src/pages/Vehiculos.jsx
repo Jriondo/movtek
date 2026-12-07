@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listVehiculos, exportVehiculosCsv, propietarioTieneVehiculo, deleteVehiculo } from '../lib/db'
+import { listVehiculos, exportVehiculosCsv, propietarioTieneVehiculo, deleteVehiculo, autoInactivarPorFuec, reactivarVehiculo, FUEC_INACTIVIDAD_MESES } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
@@ -23,11 +23,17 @@ export default function Vehiculos() {
   const [loading, setLoading] = useState(false)
   const [buscado, setBuscado] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
+  const [avisoAuto, setAvisoAuto] = useState(null)
 
   async function cargar(filtros) {
     setLoading(true)
     setBuscado(true)
     try {
+      // Inactivación automática de vehículos/conductores sin FUEC por 3 meses.
+      if (esAdmin && empresa?.id) {
+        const r = await autoInactivarPorFuec({ empresaId: empresa.id }).catch(() => null)
+        if (r && (r.vehiculos.length || r.conductores.length)) setAvisoAuto(r)
+      }
       const f = filtros || { estado }
       let vs = await listVehiculos({ empresaId: empresa?.id, ...f })
       // El propietario solo ve SUS vehículos (propietario o tenedor).
@@ -49,6 +55,25 @@ export default function Vehiculos() {
         <h1 className="font-display text-2xl font-extrabold text-ink">Vehículos</h1>
         <p className="mt-1 text-sm text-ink-soft">Flota de la empresa, con su propietario y empresa transportadora.</p>
       </div>
+
+      {/* Aviso de inactivación automática por falta de FUEC (3 meses). */}
+      {avisoAuto && (avisoAuto.vehiculos.length > 0 || avisoAuto.conductores.length > 0) && (
+        <div className="card border border-amber-300/60 bg-amber-50/70 p-4 text-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-bold text-amber-700">Inactivación automática por {FUEC_INACTIVIDAD_MESES} meses sin FUEC</p>
+              {avisoAuto.vehiculos.length > 0 && (
+                <p className="mt-1 text-ink-soft"><b>Vehículos:</b> {avisoAuto.vehiculos.join(', ')}</p>
+              )}
+              {avisoAuto.conductores.length > 0 && (
+                <p className="mt-1 text-ink-soft"><b>Conductores:</b> {avisoAuto.conductores.join(', ')}</p>
+              )}
+              <p className="mt-2 text-ink-faint">Puedes reactivar cualquiera con el botón <b>Reactivar</b> (filtra por <b>Inactivos</b>). Reactivar le da {FUEC_INACTIVIDAD_MESES} meses más.</p>
+            </div>
+            <button className="btn-ghost flex-none !px-3 !py-1.5 text-xs" onClick={() => setAvisoAuto(null)}>Entendido</button>
+          </div>
+        </div>
+      )}
 
       {/* Cola de documentos por revisar (admin / operativo) */}
       {puedeGestionar && <DocsPendientes empresa={empresa} revisor={revisor} />}
@@ -113,6 +138,9 @@ export default function Vehiculos() {
                     : <span className="pill flex-none bg-mint-500/15 text-mint-600">Activo</span>}
                 </div>
                 <div className="mt-3 flex gap-2">
+                  {puedeGestionar && v.estado === 'inactivo' && (
+                    <button className="btn-ghost flex-1 !py-1.5 text-xs text-mint-600" title={`Reactivar (le da ${FUEC_INACTIVIDAD_MESES} meses más)`} onClick={async () => { await reactivarVehiculo(v.id); cargar({ placa, movil, estado }) }}>↺ Reactivar</button>
+                  )}
                   <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
                   <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => setHojaVida(v)}>🚗 Hoja de vida</button>
                   <BotonEliminar nombre={`el vehículo ${v.placa || ''}`.trim()} onConfirm={async () => { await deleteVehiculo(v.id); cargar({ placa, movil, estado }) }} />
@@ -153,6 +181,9 @@ export default function Vehiculos() {
                         : <span className="pill bg-mint-500/15 text-mint-600">Activo</span>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
+                      {puedeGestionar && v.estado === 'inactivo' && (
+                        <button className="btn-ghost mr-1 !px-3 !py-1.5 text-xs text-mint-600" title={`Reactivar (le da ${FUEC_INACTIVIDAD_MESES} meses más)`} onClick={async () => { await reactivarVehiculo(v.id); cargar({ placa, movil, estado }) }}>↺ Reactivar</button>
+                      )}
                       <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/vehiculos/${v.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
                       <button className="btn-ghost ml-1 !px-3 !py-1.5 text-xs" onClick={() => setHojaVida(v)} title="Hoja de vida y documentos">🚗 Hoja de vida</button>
                       <BotonEliminar className="ml-1" nombre={`el vehículo ${v.placa || ''}`.trim()} onConfirm={async () => { await deleteVehiculo(v.id); cargar({ placa, movil, estado }) }} />

@@ -531,6 +531,8 @@ export async function saveConductor(data) {
     } else { payload.id = newId(); rows.unshift(payload); res = payload }
     lsSaveC(rows); res = res || payload
   }
+  // Si queda activo, reinicia el reloj de inactividad por FUEC (no se auto-apaga).
+  if ((res.estado_habilitacion || 'activo') !== 'inactivo' && res.id) marcarReactivado('cond', res.id)
   registrarCambio({ accion: data.id ? 'editar' : 'crear', entidad: 'Conductor', descripcion: nombreConductor(res), empresa_id: res.empresa_id })
   return res
 }
@@ -886,6 +888,8 @@ export async function saveVehiculo(data) {
     } else { payload.id = newId(); rows.unshift(payload); res = payload }
     lsSaveV(rows); res = res || payload
   }
+  // Si queda activo, reinicia el reloj de inactividad por FUEC (no se auto-apaga).
+  if ((res.estado || 'activo') !== 'inactivo' && res.id) marcarReactivado('veh', res.id)
   registrarCambio({ accion: data.id ? 'editar' : 'crear', entidad: 'Vehículo', descripcion: res.placa || '', empresa_id: res.empresa_id })
   return res
 }
@@ -1122,6 +1126,108 @@ export async function deleteFuec(id) {
     return
   }
   lsSaveF(lsAllF().filter((r) => String(r.id) !== String(id)))
+}
+
+// ---------- Inactivación automática por inactividad de FUEC ----------
+// Un vehículo o conductor que lleve este número de meses SIN aparecer en un FUEC
+// se marca automáticamente como inactivo. Si nunca tuvo FUEC, se cuenta desde la
+// fecha en que se registró (created_at). Siempre se puede reactivar con un clic
+// (reactivarVehiculo / reactivarConductor), y reactivar reinicia el reloj.
+export const FUEC_INACTIVIDAD_MESES = 3
+
+// "Escudo": al reactivar (o editar) un registro activo se guarda la fecha para no
+// volver a apagarlo durante otros 3 meses. Se guarda local (por dispositivo).
+const LS_KEY_REACT = 'movtek_fuec_reactivados'
+function lsReact() { try { return JSON.parse(localStorage.getItem(LS_KEY_REACT) || '{}') } catch { return {} } }
+export function marcarReactivado(tipo, id) {
+  if (!id) return
+  try { const o = lsReact(); o[`${tipo}:${id}`] = new Date().toISOString(); localStorage.setItem(LS_KEY_REACT, JSON.stringify(o)) } catch {}
+}
+function reactivadoMs(tipo, id) { const v = lsReact()[`${tipo}:${id}`]; const t = v ? Date.parse(v) : 0; return t || 0 }
+
+// Marca activo un vehículo/conductor y reinicia su reloj de inactividad (3 meses).
+export async function reactivarVehiculo(id) {
+  if (isSupabaseConfigured) { const { error } = await supabase.from('vehiculos').update({ estado: 'activo' }).eq('id', id); if (error) throw error }
+  else { const rows = lsAllV(); const i = rows.findIndex((r) => String(r.id) === String(id)); if (i >= 0) { rows[i].estado = 'activo'; lsSaveV(rows) } }
+  marcarReactivado('veh', id)
+}
+export async function reactivarConductor(id) {
+  if (isSupabaseConfigured) { const { error } = await supabase.from('conductores').update({ estado_habilitacion: 'activo' }).eq('id', id); if (error) throw error }
+  else { const rows = lsAllC(); const i = rows.findIndex((r) => String(r.id) === String(id)); if (i >= 0) { rows[i].estado_habilitacion = 'activo'; lsSaveC(rows) } }
+  marcarReactivado('cond', id)
+}
+
+const LS_KEY_AUTOFUEC = 'movtek_fuec_auto_run' // { [empresaId]: isoTimestamp } para no repetir la pasada
+
+// Recorre vehículos y conductores ACTIVOS de la empresa y marca inactivos los que
+// llevan >= FUEC_INACTIVIDAD_MESES meses sin FUEC. Devuelve lo que inactivó:
+// { vehiculos: [placas], conductores: [nombres] }.
+export async function autoInactivarPorFuec({ empresaId, forzar = false } = {}) {
+  const vacio = { vehiculos: [], conductores: [] }
+  if (!empresaId) return vacio
+  // Throttle: como mucho una pasada cada 6 h por empresa.
+  if (!forzar) {
+    try {
+      const prev = JSON.parse(localStorage.getItem(LS_KEY_AUTOFUEC) || '{}')
+      const last = prev[empresaId] ? Date.parse(prev[empresaId]) : 0
+      if (last && Date.now() - last < 6 * 3600 * 1000) return vacio
+    } catch {}
+  }
+  const dc = new Date(); dc.setMonth(dc.getMonth() - FUEC_INACTIVIDAD_MESES)
+  const corte = dc.getTime()
+
+  const [fuecs, vehiculos, conductores] = await Promise.all([
+    listFuec({ empresaId }).catch(() => []),
+    listVehiculos({ empresaId }).catch(() => []),
+    listConductores({ empresaId }).catch(() => []),
+  ])
+
+  // Fecha del último FUEC por vehículo y por conductor (por id y por documento).
+  const ultVeh = {}, ultCond = {}
+  const anota = (map, key, iso) => { if (!key) return; const t = Date.parse(iso || '') || 0; if (t > (map[key] || 0)) map[key] = t }
+  for (const f of fuecs || []) {
+    anota(ultVeh, String(f.vehiculo_id || ''), f.created_at)
+    for (const c of (f.conductores || [])) { anota(ultCond, String(c.id || ''), f.created_at); anota(ultCond, `doc:${c.documento || ''}`, f.created_at) }
+  }
+  // Fecha de referencia = último FUEC; si nunca tuvo, su fecha de registro; y nunca
+  // antes de una reactivación manual reciente. 0 = desconocida → NO se toca.
+  const referencia = (ultimo, createdAt, reMs) => {
+    const base = ultimo || (Date.parse(createdAt || '') || 0)
+    return Math.max(base, reMs || 0)
+  }
+
+  const cambV = []
+  for (const v of vehiculos || []) {
+    if ((v.estado || 'activo') === 'inactivo') continue
+    const re = reactivadoMs('veh', v.id)
+    const ref = referencia(ultVeh[String(v.id)], v.created_at, re)
+    if (ref && ref < corte) cambV.push(v)
+  }
+  const cambC = []
+  for (const c of conductores || []) {
+    if ((c.estado_habilitacion || 'activo') === 'inactivo') continue
+    const re = reactivadoMs('cond', c.id)
+    const ultimo = Math.max(ultCond[String(c.id)] || 0, ultCond[`doc:${c.documento || ''}`] || 0)
+    const ref = referencia(ultimo, c.created_at, re)
+    if (ref && ref < corte) cambC.push(c)
+  }
+
+  for (const v of cambV) {
+    try {
+      if (isSupabaseConfigured) await supabase.from('vehiculos').update({ estado: 'inactivo' }).eq('id', v.id)
+      else { const rows = lsAllV(); const i = rows.findIndex((r) => String(r.id) === String(v.id)); if (i >= 0) { rows[i].estado = 'inactivo'; lsSaveV(rows) } }
+      registrarCambio({ accion: 'editar', entidad: 'Vehículo', descripcion: `${v.placa || ''} → inactivo automático (${FUEC_INACTIVIDAD_MESES} meses sin FUEC)`, empresa_id: v.empresa_id })
+    } catch {}
+  }
+  for (const c of cambC) {
+    try {
+      if (isSupabaseConfigured) await supabase.from('conductores').update({ estado_habilitacion: 'inactivo' }).eq('id', c.id)
+      else { const rows = lsAllC(); const i = rows.findIndex((r) => String(r.id) === String(c.id)); if (i >= 0) { rows[i].estado_habilitacion = 'inactivo'; lsSaveC(rows) } }
+      registrarCambio({ accion: 'editar', entidad: 'Conductor', descripcion: `${nombreConductor(c)} → inactivo automático (${FUEC_INACTIVIDAD_MESES} meses sin FUEC)`, empresa_id: c.empresa_id })
+    } catch {}
+  }
+  try { const prev = JSON.parse(localStorage.getItem(LS_KEY_AUTOFUEC) || '{}'); prev[empresaId] = new Date().toISOString(); localStorage.setItem(LS_KEY_AUTOFUEC, JSON.stringify(prev)) } catch {}
+  return { vehiculos: cambV.map((v) => v.placa || v.numero_interno || 'Vehículo'), conductores: cambC.map((c) => nombreConductor(c)) }
 }
 
 // Verificación PÚBLICA (QR, sin login): devuelve SOLO el FUEC consultado + su empresa,
