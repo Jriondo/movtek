@@ -77,6 +77,8 @@ export default function Reportes() {
   const [cargando, setCargando] = useState(true)
   const [filas, setFilas] = useState([])
   const [filtro, setFiltro] = useState('todos')
+  const [fCat, setFCat] = useState('todos')      // categoría (Vehículos, Conductores…)
+  const [fDoc, setFDoc] = useState('todos')      // tipo de documento (SOAT, Tarjeta…)
   const [q, setQ] = useState('')
   const [periodo, setPeriodo] = useState('todos')
   const [fDia, setFDia] = useState(fechaLocalISO())
@@ -124,10 +126,15 @@ export default function Reportes() {
     return () => { vivo = false }
   }, [empresa?.id])
 
+  // Tipos de documento presentes (para el desplegable), en orden alfabético.
+  const tiposDoc = useMemo(() => [...new Set(filas.map((f) => f.doc).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })), [filas])
+
   const visibles = useMemo(() => {
     const t = q.trim().toLowerCase()
     return filas.filter((f) => {
       if (filtro !== 'todos' && f.estado !== filtro) return false
+      if (fCat !== 'todos' && f.cat !== fCat) return false
+      if (fDoc !== 'todos' && f.doc !== fDoc) return false
       if (t && !(`${f.item} ${f.cond} ${f.doc} ${f.cat}`.toLowerCase().includes(t))) return false
       if (periodo === 'dia' && f.fecha !== fDia) return false
       if (periodo === 'semana') { const [a, b] = rangoSemana(fSem); if (!(f.fecha >= a && f.fecha <= b)) return false }
@@ -135,7 +142,7 @@ export default function Reportes() {
       if (periodo === 'anio' && !(f.fecha || '').startsWith(`${fAnio}-`)) return false
       return true
     })
-  }, [filas, filtro, q, periodo, fDia, fSem, fMes, fAnio])
+  }, [filas, filtro, fCat, fDoc, q, periodo, fDia, fSem, fMes, fAnio])
 
   const conteo = useMemo(() => {
     const c = { vencido: 0, por_vencer: 0, vence_mes: 0 }; const porCat = {}
@@ -183,6 +190,20 @@ export default function Reportes() {
         <div className="min-w-[180px] flex-1">
           <label className="label">Buscar (placa o conductor)</label>
           <input className="input mt-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej. ABC123 o Juan Pérez…" />
+        </div>
+        <div>
+          <label className="label">Categoría</label>
+          <select className="input mt-1 w-auto" value={fCat} onChange={(e) => setFCat(e.target.value)}>
+            <option value="todos">Todas las categorías</option>
+            {CATS.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label">Documento</label>
+          <select className="input mt-1 w-auto" value={fDoc} onChange={(e) => setFDoc(e.target.value)}>
+            <option value="todos">Todos los documentos</option>
+            {tiposDoc.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
         </div>
         <div>
           <label className="label">Por fecha</label>
