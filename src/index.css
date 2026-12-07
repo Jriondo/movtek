@@ -123,30 +123,21 @@ body {
   html.movtek-dark .doc-light .border-cloud-line { border-color: #e5e7eb !important; }
 
   /* =========================================================
-     PÁGINAS PÚBLICAS CON DISEÑO CLARO FIJO (Inicio público y Directorio).
-     No fueron diseñadas para modo oscuro: su fondo es claro, así que el
-     tema oscuro volvía el TEXTO claro y se perdía (texto claro sobre fondo
-     claro). Con '.pagina-clara' se fuerzan SIEMPRE en claro y legibles.
-     (El portal de cada empresa SÍ soporta oscuro y tiene su propio selector.)
+     INICIO PÚBLICO y DIRECTORIO con MODO OSCURO propio.
+     Siguen el tema general (texto claro, tarjetas oscuras, etc.). Aquí solo
+     corregimos los fondos que NO cambian solos (utilidades con opacidad y
+     degradados claros), para que el texto NUNCA quede sobre fondo claro y
+     se pierda. Los recuadros de logo se mantienen en blanco para que los
+     logos de las empresas se vean bien también en oscuro.
      ========================================================= */
-  html.movtek-dark .pagina-clara { color-scheme: light; color: #141829 !important; }
-  /* Cubrimos tanto los hijos (.pagina-clara .x) como el MISMO elemento raíz (.pagina-clara.x),
-     porque el texto/fondo base a veces va en la misma etiqueta que .pagina-clara. */
-  html.movtek-dark .pagina-clara .text-ink,
-  html.movtek-dark .pagina-clara.text-ink        { color: #141829 !important; }
-  html.movtek-dark .pagina-clara .text-ink-soft  { color: #5b6472 !important; }
-  html.movtek-dark .pagina-clara .text-ink-faint { color: #8a90a0 !important; }
-  html.movtek-dark .pagina-clara .bg-white,
-  html.movtek-dark .pagina-clara.bg-white        { background-color: #ffffff !important; }
-  html.movtek-dark .pagina-clara .bg-cloud       { background-color: #f1f4fb !important; }
-  html.movtek-dark .pagina-clara .bg-cloud-line  { background-color: #e4e9f5 !important; }
-  html.movtek-dark .pagina-clara .border-cloud-line { border-color: #e4e9f5 !important; }
-  html.movtek-dark .pagina-clara .card    { background-color:#ffffff !important; border-color:#e8edf7 !important; box-shadow: 0 10px 30px -18px rgba(16,24,64,.18) !important; }
-  html.movtek-dark .pagina-clara .input   { background-color:#ffffff !important; border-color:#e4e9f5 !important; color:#141829 !important; }
-  html.movtek-dark .pagina-clara .input::placeholder { color:#8a90a0 !important; }
-  html.movtek-dark .pagina-clara .bg-brand-50  { background-color: rgb(var(--brand-50)) !important; }
-  html.movtek-dark .pagina-clara .bg-brand-100 { background-color: rgb(var(--brand-100)) !important; }
-  html.movtek-dark .pagina-clara .text-brand-600 { color: rgb(var(--brand-600)) !important; }
-  html.movtek-dark .pagina-clara .text-brand-500 { color: rgb(var(--brand-500)) !important; }
-  html.movtek-dark .pagina-clara thead { background-color:#f1f4fb !important; }
+  html.movtek-dark .pub-tema .bg-white\/80 { background-color: rgba(11,14,20,.82) !important; }
+  html.movtek-dark .pub-tema .bg-cloud\/40,
+  html.movtek-dark .pub-tema .bg-cloud\/50 { background-color: color-mix(in srgb, rgb(var(--brand-900)) 30%, #10141f) !important; }
+  /* Degradados claros -> fondo oscuro plano: sección "clientes" y raíz del Directorio. */
+  html.movtek-dark .pub-tema .from-white,
+  html.movtek-dark .pub-tema.from-white { background-image: none !important; background-color: color-mix(in srgb, rgb(var(--brand-900)) 24%, #0b0e14) !important; }
+  /* Recuadros de logo SIEMPRE en blanco (si no, los logos con fondo transparente desaparecen). */
+  html.movtek-dark .pub-tema .logo-claro { background-color: #ffffff !important; }
+  /* Logo de Movtek sobre fondo oscuro: chip blanco para que "MOV" no se pierda. */
+  html.movtek-dark .pub-tema .logo-movtek { background:#fff; border-radius:9px; padding:4px 8px; box-shadow:0 2px 12px -4px rgba(0,0,0,.55); }
 }

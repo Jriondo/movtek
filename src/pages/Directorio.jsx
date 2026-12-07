@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { listEmpresasPublicas } from '../lib/db'
 import { linkEmpresa } from '../lib/baseUrl'
 import movtekLogo from '../assets/movtek-logo.webp'
+import SelectorTemaFlotante from '../components/SelectorTemaFlotante'
 
 // Directorio público de empresas: se abre en otra pestaña desde la página principal.
 // Muestra el logo de cada empresa; al tocarlo, lleva a su propia plataforma (subdominio).
@@ -19,7 +20,7 @@ function TarjetaEmpresa({ e }) {
       className="group relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-cloud-line bg-white p-6 shadow-card transition duration-300 hover:-translate-y-1.5 hover:border-brand-300 hover:shadow-glow"
     >
       <span className="pointer-events-none absolute inset-x-0 -top-10 h-20 bg-gradient-to-b from-brand-500/10 to-transparent opacity-0 transition group-hover:opacity-100" />
-      <div className="grid h-24 w-full place-items-center overflow-hidden rounded-xl bg-white">
+      <div className="logo-claro grid h-24 w-full place-items-center overflow-hidden rounded-xl bg-white">
         {e.logo_url && !err ? (
           <img src={e.logo_url} alt={e.nombre} onError={() => setErr(true)} className="max-h-24 w-auto max-w-full object-contain transition duration-300 group-hover:scale-105" />
         ) : (
@@ -57,7 +58,8 @@ export default function Directorio() {
   }, [empresas, q])
 
   return (
-    <div className="pagina-clara relative min-h-screen overflow-hidden bg-gradient-to-b from-white via-cloud/40 to-brand-50/50 text-ink">
+    <div className="pub-tema relative min-h-screen overflow-hidden bg-gradient-to-b from-white via-cloud/40 to-brand-50/50 text-ink">
+      <SelectorTemaFlotante />
       {/* Fondo decorativo: resplandores de marca + puntitos sutiles */}
       <div className="pointer-events-none absolute -left-32 -top-32 h-[460px] w-[460px] rounded-full bg-brand-500/15 blur-[130px]" />
       <div className="pointer-events-none absolute -right-28 top-32 h-[420px] w-[420px] rounded-full bg-mint-500/15 blur-[130px]" />
@@ -67,7 +69,7 @@ export default function Directorio() {
       {/* Barra superior con marca Movtek */}
       <header className="sticky top-0 z-20 border-b border-cloud-line/70 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-5">
-          <a href="/"><img src={movtekLogo} alt="Movtek" className="h-9 w-auto object-contain" /></a>
+          <a href="/"><img src={movtekLogo} alt="Movtek" className="logo-movtek h-9 w-auto object-contain" /></a>
           <a href="/" className="text-sm font-semibold text-ink-soft hover:text-ink">← Volver</a>
         </div>
       </header>

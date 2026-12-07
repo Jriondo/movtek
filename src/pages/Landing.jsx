@@ -4,6 +4,7 @@ import { linkEmpresa } from '../lib/baseUrl'
 import { DEF_HERO, DEF_CONTACTO, DEF_FUNCIONES, DEF_PASOS, DEF_CTA, pick } from '../lib/contenidoDefaults'
 import { setSEO } from '../lib/seo'
 import movtekLogo from '../assets/movtek-logo.webp'
+import SelectorTemaFlotante from '../components/SelectorTemaFlotante'
 
 // Página pública de Movtek (movtek.co, sin subdominio y sin sesión).
 // Lee las empresas (función pública) para mostrar sus logos y enviar a cada
@@ -140,7 +141,8 @@ export default function Landing() {
   const marquee = empresas.length ? [...empresas, ...empresas] : []
 
   return (
-    <div className="pagina-clara min-h-screen bg-white text-ink">
+    <div className="pub-tema min-h-screen bg-white text-ink">
+      <SelectorTemaFlotante />
       <style>{`
         html { scroll-behavior: smooth; }
         @keyframes flota { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
@@ -153,7 +155,7 @@ export default function Landing() {
       {/* Barra superior */}
       <header className="sticky top-0 z-30 border-b border-cloud-line bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-5">
-          <img src={movtekLogo} alt="Movtek" className="h-9 w-auto object-contain" />
+          <img src={movtekLogo} alt="Movtek" className="logo-movtek h-9 w-auto object-contain" />
           <nav className="flex items-center gap-1 sm:gap-2">
             <a href="#funciones" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Funciones</a>
             <a href="#como" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Cómo funciona</a>
@@ -461,7 +463,7 @@ export default function Landing() {
       <footer className="border-t border-cloud-line bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-10 sm:flex-row sm:px-5">
           <div className="flex flex-col items-center gap-2 sm:items-start">
-            <img src={movtekLogo} alt="Movtek" className="h-7 w-auto object-contain" />
+            <img src={movtekLogo} alt="Movtek" className="logo-movtek h-7 w-auto object-contain" />
             <p className="text-xs text-ink-faint">Software para transporte especial de pasajeros.</p>
           </div>
           <div className="flex items-center gap-5 text-sm font-semibold text-ink-soft">
