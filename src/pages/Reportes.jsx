@@ -7,21 +7,56 @@ import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 
-// 'vencido' (ya pasó), 'vence_mes' (de hoy a fin de mes) o 'proximo' (futuro). null = no aplica.
-function estadoVenc(iso) {
+const DOC_TARJETA = 'Tarjeta de operación'
+
+// Días que faltan para la fecha (negativo = ya pasó). null = fecha inválida.
+function diasPara(iso) {
   if (!iso) return null
   const [y, m, d] = String(iso).split('-').map(Number)
   if (!y || !m || !d) return null
-  const f = new Date(y, m - 1, d)
+  const f = new Date(y, m - 1, d); f.setHours(0, 0, 0, 0)
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
-  if (f < hoy) return 'vencido'
-  const fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0, 23, 59, 59)
-  return f <= fin ? 'vence_mes' : 'proximo'
+  return Math.round((f - hoy) / 86400000)
+}
+
+// Estado del vencimiento. Depende del tipo de documento:
+//  · Tarjeta de operación: avisa "Próximo" desde 2 meses (60 días) antes y pasa a
+//    "Vence este mes" cuando faltan 15 días o menos.
+//  · Otros documentos: "Está por vencer" cuando faltan 5 días o menos; "Vence este
+//    mes" dentro del mes calendario; "Próximo" más adelante.
+function estadoVenc(iso, doc) {
+  const dias = diasPara(iso)
+  if (dias == null) return null
+  if (dias < 0) return 'vencido'
+  if (doc === DOC_TARJETA) {
+    return dias <= 15 ? 'vence_mes' : 'proximo'
+  }
+  if (dias <= 5) return 'por_vencer'
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
+  const [y, m, d] = String(iso).split('-').map(Number)
+  const f = new Date(y, m - 1, d)
+  const finMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0, 23, 59, 59)
+  return f <= finMes ? 'vence_mes' : 'proximo'
+}
+
+// Etiqueta, colores y texto del contador de días por estado.
+const ESTADO_INFO = {
+  vencido:    { label: 'Vencido',         pill: 'bg-coral-400/15 text-coral-500', excel: 'FFDC2626' },
+  por_vencer: { label: 'Está por vencer', pill: 'bg-orange-500/20 text-orange-700', excel: 'FFEA580C' },
+  vence_mes:  { label: 'Vence este mes',  pill: 'bg-amber-400/20 text-amber-700', excel: 'FFB45309' },
+  proximo:    { label: 'Próximo',         pill: 'bg-mint-500/15 text-mint-600', excel: 'FF16A34A' },
+}
+// Texto del contador: "faltan X días" / "vence hoy" / "venció hace X días".
+function textoDias(dias) {
+  if (dias == null) return ''
+  if (dias < 0) return `venció hace ${-dias} día${-dias === 1 ? '' : 's'}`
+  if (dias === 0) return 'vence hoy'
+  return `falta${dias === 1 ? '' : 'n'} ${dias} día${dias === 1 ? '' : 's'}`
 }
 const fmtFecha = (iso) => iso ? String(iso).split('-').reverse().join('/') : '—'
 
 const CATS = ['Conductores', 'Vehículos', 'Contratos maestros', 'Mantenimientos']
-const FILTROS = [['todos', 'Todo'], ['vencido', 'Vencidos'], ['vence_mes', 'Vence este mes'], ['proximo', 'Próximos']]
+const FILTROS = [['todos', 'Todo'], ['vencido', 'Vencidos'], ['por_vencer', 'Por vencer'], ['vence_mes', 'Vence este mes'], ['proximo', 'Próximos']]
 const PERIODOS = [['todos', 'Todas las fechas'], ['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]
 
 // [lunes, domingo] de la semana que contiene la fecha ISO.
@@ -58,7 +93,7 @@ export default function Reportes() {
         listMantPlan({ empresaId: empresa?.id }).catch(() => []),
       ])
       const out = []
-      const add = (cat, item, cond, doc, fecha) => { const e = estadoVenc(fecha); if (e) out.push({ cat, item, cond: cond || '', doc, fecha, estado: e }) }
+      const add = (cat, item, cond, doc, fecha) => { const e = estadoVenc(fecha, doc); if (e) out.push({ cat, item, cond: cond || '', doc, fecha, estado: e, dias: diasPara(fecha) }) }
 
       conductores.filter((c) => c.estado_habilitacion !== 'inactivo').forEach((c) => {
         const n = nombreConductor(c)
@@ -79,7 +114,7 @@ export default function Reportes() {
         add('Mantenimientos', m.placa || '—', m.responsable || '', m.tipo || 'Mantenimiento', m.fecha_programada)
       })
 
-      const orden = { vencido: 0, vence_mes: 1, proximo: 2 }
+      const orden = { vencido: 0, por_vencer: 1, vence_mes: 2, proximo: 3 }
       out.sort((a, b) => (orden[a.estado] - orden[b.estado]) || (a.fecha || '').localeCompare(b.fecha || ''))
       if (vivo) { setFilas(out); setCargando(false) }
     }
@@ -101,8 +136,8 @@ export default function Reportes() {
   }, [filas, filtro, q, periodo, fDia, fSem, fMes, fAnio])
 
   const conteo = useMemo(() => {
-    const c = { vencido: 0, vence_mes: 0 }; const porCat = {}
-    for (const f of filas) { if (f.estado === 'vencido') c.vencido++; if (f.estado === 'vence_mes') c.vence_mes++; porCat[f.cat] = (porCat[f.cat] || 0) + 1 }
+    const c = { vencido: 0, por_vencer: 0, vence_mes: 0 }; const porCat = {}
+    for (const f of filas) { if (c[f.estado] != null) c[f.estado]++; porCat[f.cat] = (porCat[f.cat] || 0) + 1 }
     return { ...c, porCat }
   }, [filas])
 
@@ -114,8 +149,9 @@ export default function Reportes() {
       { label: 'Conductor / Responsable', get: (f) => f.cond },
       { label: 'Documento / Concepto', get: (f) => f.doc },
       { label: 'Fecha', get: (f) => f.fecha || '' },
-      { label: 'Estado', get: (f) => f.estado === 'vencido' ? 'Vencido' : f.estado === 'vence_mes' ? 'Vence este mes' : 'Próximo',
-        color: (f) => f.estado === 'vencido' ? 'FFDC2626' : f.estado === 'vence_mes' ? 'FFB45309' : 'FF16A34A' },
+      { label: 'Días restantes', get: (f) => f.dias == null ? '' : f.dias },
+      { label: 'Estado', get: (f) => (ESTADO_INFO[f.estado] || {}).label || f.estado,
+        color: (f) => (ESTADO_INFO[f.estado] || {}).excel || 'FF16A34A' },
     ]
     descargarExcel(`Reporte_vencimientos_${fechaLocalISO()}`, cols, visibles, `VENCIMIENTOS · ${empresa?.nombre || ''}`, { empresa })
   }
@@ -131,8 +167,9 @@ export default function Reportes() {
       </div>
 
       {/* Tarjetas resumen */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
         <div className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">Vencidos</p><p className="mt-1 font-display text-2xl font-extrabold text-coral-500">{conteo.vencido}</p></div>
+        <div className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">Por vencer</p><p className="mt-1 font-display text-2xl font-extrabold text-orange-600">{conteo.por_vencer}</p></div>
         <div className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">Vence este mes</p><p className="mt-1 font-display text-2xl font-extrabold text-amber-600">{conteo.vence_mes}</p></div>
         {CATS.map((cat) => (
           <div key={cat} className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">{cat}</p><p className="mt-1 font-display text-2xl font-extrabold text-ink">{conteo.porCat[cat] || 0}</p></div>
@@ -185,11 +222,12 @@ export default function Reportes() {
                   <td className="px-4 py-2.5 font-semibold text-ink">{f.item}</td>
                   <td className="px-4 py-2.5 text-ink-soft">{f.cond || '—'}</td>
                   <td className="px-4 py-2.5">{f.doc}</td>
-                  <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">{fmtFecha(f.fecha)}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">
+                    {fmtFecha(f.fecha)}
+                    <span className="block text-xs font-semibold text-ink-faint">{textoDias(f.dias)}</span>
+                  </td>
                   <td className="whitespace-nowrap px-4 py-2.5">
-                    {f.estado === 'vencido' ? <span className="pill bg-coral-400/15 text-coral-500">🔴 Vencido</span>
-                      : f.estado === 'vence_mes' ? <span className="pill bg-amber-400/20 text-amber-700">🟠 Vence este mes</span>
-                        : <span className="pill bg-mint-500/15 text-mint-600">🟢 Próximo</span>}
+                    <span className={`pill ${(ESTADO_INFO[f.estado] || {}).pill || ''}`}>{(ESTADO_INFO[f.estado] || {}).label || f.estado}</span>
                   </td>
                 </tr>
               ))}
