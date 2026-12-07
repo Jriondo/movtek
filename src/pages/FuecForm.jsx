@@ -74,7 +74,16 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // Si actualizas el SOAT u otro documento en otra pantalla y vuelves aquí,
   // se recargan los vencimientos frescos (no se queda con la fecha vieja).
   useEffect(() => {
-    const refrescar = () => { if (document.visibilityState === 'visible') recargarFlota() }
+    // Al volver a esta pestaña, recarga TODO lo que pudo cambiar en otra parte
+    // (vehículos, conductores, clientes, transportadoras y destinos): así, lo que
+    // crees o actualices aparece solo, sin salir y volver a entrar al FUEC.
+    const refrescar = () => {
+      if (document.visibilityState === 'hidden') return
+      recargarFlota()
+      listClientes({ empresaId: empresa?.id }).then(setClientes).catch(() => {})
+      listTransportadoras({ empresaId: empresa?.id }).then(setTransportadoras).catch(() => {})
+      listDestinos({}).then((d) => setDestinos(d.filter((x) => x.estado !== 'inactivo'))).catch(() => {})
+    }
     window.addEventListener('focus', refrescar)
     document.addEventListener('visibilitychange', refrescar)
     return () => {
