@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCliente, saveCliente, contarFuecCliente, listVehiculos } from '../lib/db'
 import { TIPOS_CONTRATO } from '../lib/tiposContrato'
@@ -40,7 +40,17 @@ export default function ClienteForm() {
   const [msg, setMsg] = useState('')
   const [fuecCount, setFuecCount] = useState(0)
   const [vehiculos, setVehiculos] = useState([])
+  const [vehBusca, setVehBusca] = useState('')
   const editando = Boolean(id)
+
+  // Vehículos en orden alfabético por placa y filtrados por lo que se escribe.
+  const vehiculosMostrar = useMemo(() => {
+    const q = vehBusca.trim().toUpperCase().replace(/[\s-]/g, '')
+    const orden = [...vehiculos].sort((a, b) =>
+      String(a.placa || '').localeCompare(String(b.placa || ''), 'es', { sensitivity: 'base', numeric: true }))
+    if (!q) return orden
+    return orden.filter((v) => String(v.placa || '').toUpperCase().replace(/[\s-]/g, '').includes(q))
+  }, [vehiculos, vehBusca])
 
   useEffect(() => {
     if (!id) return
@@ -228,8 +238,15 @@ export default function ClienteForm() {
                   <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-faint">
                     Vehículos asociados {form.vehiculos_ids?.length ? `(${form.vehiculos_ids.length})` : ''}
                   </p>
+                  {/* Buscador por placa (escribe para filtrar) */}
+                  <input
+                    className="input mb-3 uppercase"
+                    value={vehBusca}
+                    onChange={(e) => setVehBusca(e.target.value)}
+                    placeholder="🔍 Buscar por placa… (ej. SOP584)"
+                  />
                   <div className="flex flex-wrap gap-2">
-                    {vehiculos.map((v) => {
+                    {vehiculosMostrar.map((v) => {
                       const on = (form.vehiculos_ids || []).map(String).includes(String(v.id))
                       return (
                         <label key={v.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? 'border-brand-400 bg-brand-50 text-brand-600' : 'border-cloud-line text-ink-soft'}`}>
@@ -239,6 +256,9 @@ export default function ClienteForm() {
                       )
                     })}
                     {vehiculos.length === 0 && <span className="text-sm text-ink-faint">No hay vehículos registrados.</span>}
+                    {vehiculos.length > 0 && vehiculosMostrar.length === 0 && (
+                      <span className="text-sm text-ink-faint">Ninguna placa coincide con “{vehBusca}”.</span>
+                    )}
                   </div>
                 </div>
               )}
