@@ -232,12 +232,12 @@ export default function VehiculoForm() {
             <Field label="Tarjeta de operación"><input className="input uppercase" value={form.tarjeta_operacion} onChange={(e) => set('tarjeta_operacion', e.target.value.toUpperCase())} /></Field>
             <Field label="Fecha venc. tarjeta de operación"><FechaInput value={form.fecha_venc_toperacion} onChange={(v) => set('fecha_venc_toperacion', v)} /></Field>
 
-            <Field label="Propietario"><BuscarSelect value={form.propietario_id} onChange={(v) => set('propietario_id', v)} items={propietarios} label={nombrePropietario} placeholder="Busca por nombre o documento…" /></Field>
+            <Field label="Propietario"><BuscarSelect value={form.propietario_id} onChange={(v) => set('propietario_id', v)} items={propietarios} label={nombrePropietario} placeholder="Busca por nombre o documento…" onOpen={recargarListas} /></Field>
             <Field label="Tenedor">
-              <BuscarSelect value={form.tenedor_id} onChange={(v) => set('tenedor_id', v)} items={propietarios} label={nombrePropietario} placeholder="Busca por nombre o documento…" />
+              <BuscarSelect value={form.tenedor_id} onChange={(v) => set('tenedor_id', v)} items={propietarios} label={nombrePropietario} placeholder="Busca por nombre o documento…" onOpen={recargarListas} />
               <p className="mt-1 text-xs text-ink-soft">El tenedor tiene los mismos accesos que el propietario sobre este vehículo.</p>
             </Field>
-            <Field label="Empresa transportadora" className="sm:col-span-2"><BuscarSelect value={form.transportadora_id} onChange={(v) => set('transportadora_id', v)} items={transportadoras} label={nombreTransportadora} placeholder="Busca por nombre o documento…" /></Field>
+            <Field label="Empresa transportadora" className="sm:col-span-2"><BuscarSelect value={form.transportadora_id} onChange={(v) => set('transportadora_id', v)} items={transportadoras} label={nombreTransportadora} placeholder="Busca por nombre o documento…" onOpen={recargarListas} /></Field>
 
             <Field label="Estado">
               <div className="flex gap-5 pt-1.5">
@@ -294,6 +294,7 @@ export default function VehiculoForm() {
           texto={(c) => `${nombreConductor(c)} ${c.documento || ''}`}
           onAdd={(c) => set('conductores_asignados', [...form.conductores_asignados, { id: c.id, nombre: nombreConductor(c), documento: c.documento || '' }])}
           placeholder="Busca el conductor por nombre o identificación…"
+          onOpen={recargarListas}
         />
         {form.conductores_asignados.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-1">
@@ -343,7 +344,7 @@ function Radio({ label, checked, onChange }) {
 }
 
 // Selector con búsqueda por nombre o documento.
-function BuscarSelect({ value, onChange, items, label, placeholder }) {
+function BuscarSelect({ value, onChange, items, label, placeholder, onOpen }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const sel = items.find((i) => String(i.id) === String(value))
@@ -352,7 +353,7 @@ function BuscarSelect({ value, onChange, items, label, placeholder }) {
   return (
     <div className="relative">
       <input className="input" value={open ? q : texto} placeholder={placeholder}
-        onFocus={() => { setOpen(true); setQ('') }}
+        onFocus={() => { setOpen(true); setQ(''); onOpen && onOpen() }}
         onChange={(e) => { setQ(e.target.value); setOpen(true) }}
         onBlur={() => setTimeout(() => setOpen(false), 150)} />
       {open && (

@@ -5,7 +5,7 @@ import { useState } from 'react'
 // - label(i): texto que se muestra
 // - texto(i): texto sobre el que se busca (nombre, documento, placa…)
 // - onAdd(i): agrega el elemento elegido
-export default function BuscarAgregar({ items, onAdd, label, texto, placeholder = 'Escribe para buscar…' }) {
+export default function BuscarAgregar({ items, onAdd, label, texto, placeholder = 'Escribe para buscar…', onOpen }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const base = (i) => (texto ? texto(i) : label(i)).toLowerCase()
@@ -18,7 +18,7 @@ export default function BuscarAgregar({ items, onAdd, label, texto, placeholder 
         value={q}
         placeholder={placeholder}
         onChange={(e) => { setQ(e.target.value); setOpen(true) }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => { setOpen(true); onOpen && onOpen() }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => { if (e.key === 'Enter' && filtered.length) { e.preventDefault(); add(filtered[0]) } }}
       />
