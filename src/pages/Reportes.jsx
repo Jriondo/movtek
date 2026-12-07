@@ -176,7 +176,8 @@ export default function Reportes() {
       </div>
 
       {/* Tarjetas resumen */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-8">
+        <div className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">Reportes</p><p className="mt-1 font-display text-2xl font-extrabold text-ink">{filas.length}</p></div>
         <div className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">Vencidos</p><p className="mt-1 font-display text-2xl font-extrabold text-coral-500">{conteo.vencido}</p></div>
         <div className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">Por vencer</p><p className="mt-1 font-display text-2xl font-extrabold text-orange-600">{conteo.por_vencer}</p></div>
         <div className="card p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink-faint">Vence este mes</p><p className="mt-1 font-display text-2xl font-extrabold text-amber-600">{conteo.vence_mes}</p></div>
