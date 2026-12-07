@@ -8,6 +8,7 @@ import ModalCambiarPass from './ModalCambiarPass'
 import { esConfigurable, moduloHabilitado } from '../lib/modulos'
 import SelectorEmpresaUsuario from './SelectorEmpresaUsuario'
 import SelectorEmpresaAdmin from './SelectorEmpresaAdmin'
+import SelectorTemaFlotante from './SelectorTemaFlotante'
 import SelectorTema from './SelectorTema'
 import MenuTema from './MenuTema'
 import AvisoActualizacion from './AvisoActualizacion'
@@ -76,6 +77,9 @@ export default function Layout() {
 
   return (
     <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
+      {/* Selector de tema flotante (solo PC): además del de la barra lateral. En el celular
+          el tema se cambia desde la barra de arriba y el menú ☰. */}
+      <div className="hidden md:block"><SelectorTemaFlotante /></div>
       {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
       <header className="app-topbar col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
         <button onClick={() => setMenuOpen(true)} title="Menú" aria-label="Abrir menú"
