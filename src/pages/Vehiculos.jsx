@@ -105,7 +105,7 @@ export default function Vehiculos() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate font-bold text-ink">{v.placa || '—'}{v.numero_interno ? ` · Móvil ${v.numero_interno}` : ''}</h3>
-                    <p className="truncate text-xs text-ink-soft">{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}{v.modelo ? ` · ${v.modelo}` : ''}</p>
+                    <p className="truncate text-xs uppercase text-ink-soft">{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}{v.modelo ? ` · ${v.modelo}` : ''}</p>
                     <p className="text-xs text-ink-faint">{(v.clase || '').toUpperCase() || '—'}{v.vehiculo_servicio ? ` · ${v.vehiculo_servicio}` : ''}</p>
                   </div>
                   {v.estado === 'inactivo'
@@ -142,7 +142,7 @@ export default function Vehiculos() {
                     <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-ink">{v.placa || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink-soft">{v.numero_interno || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{(v.clase || '').toUpperCase() || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-ink">{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-3 uppercase text-ink">{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink-soft">{v.modelo || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="pill bg-brand-50 text-brand-600">{v.vehiculo_servicio || '—'}</span>
