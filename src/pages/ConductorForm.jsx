@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getConductor, saveConductor, buscarPersonaPorDocumento, datosComunes, correoDuplicado } from '../lib/db'
+import { errorAmigable } from '../lib/errorAmigable'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import DocumentoAviso from '../components/DocumentoAviso'
@@ -84,7 +85,7 @@ export default function ConductorForm() {
       await saveConductor(payload)
       navigate('/conductores')
     } catch (e) {
-      setMsg('No se pudo grabar. ' + (e?.message || ''))
+      setMsg(errorAmigable(e, form))
       setBusy(false)
     }
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getPropietario, savePropietario, buscarPersonaPorDocumento, datosComunes, listVehiculos, correoDuplicado } from '../lib/db'
+import { errorAmigable } from '../lib/errorAmigable'
 import { useEmpresa } from '../context/EmpresaContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import BuscarAgregar from '../components/BuscarAgregar'
@@ -117,7 +118,7 @@ export default function PropietarioForm() {
       await savePropietario(payload)
       navigate('/propietarios')
     } catch (e) {
-      setMsg('No se pudo grabar. ' + (e?.message || ''))
+      setMsg(errorAmigable(e, form))
       setBusy(false)
     }
   }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCliente, saveCliente, contarFuecCliente, listVehiculos } from '../lib/db'
+import { errorAmigable } from '../lib/errorAmigable'
 import { TIPOS_CONTRATO } from '../lib/tiposContrato'
 import { useEmpresa } from '../context/EmpresaContext'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
@@ -108,7 +109,7 @@ export default function ClienteForm() {
       await saveCliente(payload)
       navigate('/clientes')
     } catch (e) {
-      setMsg('No se pudo grabar. ' + (e?.message || ''))
+      setMsg(errorAmigable(e, form))
       setBusy(false)
     }
   }

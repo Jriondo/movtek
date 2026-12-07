@@ -5,6 +5,7 @@ import {
   listPropietarios, listTransportadoras, nombrePropietario, nombreTransportadora,
   listConductores, nombreConductor, getCatalogoVeh,
 } from '../lib/db'
+import { errorAmigable } from '../lib/errorAmigable'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import ComboBuscar from '../components/ComboBuscar'
@@ -160,7 +161,7 @@ export default function VehiculoForm() {
       await saveVehiculo(payload)
       navigate('/vehiculos')
     } catch (e) {
-      setMsg('No se pudo grabar. ' + (e?.message || ''))
+      setMsg(errorAmigable(e, form))
       setBusy(false)
     }
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getTransportadora, saveTransportadora, buscarTransportadoraPorDocumento } from '../lib/db'
+import { errorAmigable } from '../lib/errorAmigable'
 import { useEmpresa } from '../context/EmpresaContext'
 import DocumentoAviso from '../components/DocumentoAviso'
 import { faltantes, mensajeFaltantes } from '../lib/validar'
@@ -68,7 +69,7 @@ export default function TransportadoraForm() {
       await saveTransportadora(payload)
       navigate('/transportadoras')
     } catch (e) {
-      setMsg('No se pudo grabar. ' + (e?.message || ''))
+      setMsg(errorAmigable(e, form))
       setBusy(false)
     }
   }
