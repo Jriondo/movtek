@@ -169,13 +169,19 @@ export function AuthProvider({ children }) {
   }
 
   // Autoregistro del conductor desde la app: solo si ya existe su ficha Y tiene vehículo activo asignado.
-  async function registrarConductor({ empresaId, documento, email, password }) {
+  async function registrarConductor({ empresaId, documento, email, password, telefono = '', direccion = '' }) {
     const correoIn = String(email || '').trim()
     if (isSupabaseConfigured) {
       // La validación la hace una función SEGURA en la base (anon no puede leer conductores).
-      const { data, error } = await supabase.rpc('registrar_conductor_auto', {
-        p_empresa_id: empresaId, p_documento: String(documento || '').trim(), p_email: correoIn,
+      const argsBase = { p_empresa_id: empresaId, p_documento: String(documento || '').trim(), p_email: correoIn }
+      // Intenta con teléfono/dirección (versión nueva de la función en la base).
+      let { data, error } = await supabase.rpc('registrar_conductor_auto', {
+        ...argsBase, p_tel: String(telefono || '').trim(), p_dir: String(direccion || '').trim(),
       })
+      // Si la base todavía tiene la versión vieja (sin esos campos), reintenta sin ellos.
+      if (error && /could not find|does not exist|schema cache|without parameters|registrar_conductor_auto/i.test(error.message || '')) {
+        ;({ data, error } = await supabase.rpc('registrar_conductor_auto', argsBase))
+      }
       if (error) {
         // Si la función aún no existe en la base, avisa claro.
         if (/function .*registrar_conductor_auto.* does not exist|not find/i.test(error.message || '')) {

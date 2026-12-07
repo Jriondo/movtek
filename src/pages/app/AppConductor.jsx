@@ -155,6 +155,8 @@ function LoginConductor({ empresa, onLogin }) {
   const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
   const [doc, setDoc] = useState('')
+  const [tel, setTel] = useState('')
+  const [dir, setDir] = useState('')
   const [err, setErr] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
@@ -185,7 +187,7 @@ function LoginConductor({ empresa, onLogin }) {
   async function crearAcceso(e) {
     e.preventDefault()
     setErr(''); setInfo(''); setBusy(true)
-    const r = await registrarConductor({ empresaId: empresa.id, documento: doc.trim(), email: email.trim(), password: pass })
+    const r = await registrarConductor({ empresaId: empresa.id, documento: doc.trim(), email: email.trim(), password: pass, telefono: tel.trim(), direccion: dir.trim() })
     setBusy(false)
     if (r.ok) {
       if (r.needsConfirmation) setInfo('✅ ¡Acceso creado! Te enviamos un correo para confirmar tu cuenta. Ábrelo y luego ingresa aquí con tu correo y contraseña.')
@@ -239,6 +241,8 @@ function LoginConductor({ empresa, onLogin }) {
               <p className="text-xs text-ink-soft">Crea tu acceso con tu <b>documento</b> (debes estar registrado por tu empresa y tener un vehículo asignado).</p>
               <input className="input" inputMode="numeric" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="Número de documento" required />
               <input type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Tu correo" autoComplete="email" required />
+              <input className="input" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="Teléfono (opcional)" autoComplete="tel" />
+              <input className="input" value={dir} onChange={(e) => setDir(e.target.value)} placeholder="Dirección (opcional)" autoComplete="street-address" />
               <PasswordInput value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Crea una contraseña" autoComplete="new-password" required />
               {err && <p className="rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-semibold text-coral-500">{err}</p>}
               {info && <p className="rounded-lg bg-mint-500/15 px-3 py-2 text-sm font-semibold text-mint-600">{info}</p>}

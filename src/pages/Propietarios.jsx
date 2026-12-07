@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { listPropietarios, exportPropietariosCsv, nombrePropietario, deletePropietario, registrarCambio, listUsuarios, saveUsuario, rolLabel } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -41,6 +41,16 @@ export default function Propietarios() {
       setLoading(false)
     }
   }
+
+  // Al volver a esta pestaña, si ya hay una búsqueda hecha, se vuelve a consultar para
+  // ver los datos frescos (p. ej. un propietario que actualizó su teléfono/dirección al
+  // registrarse): así aparece solo, sin volver a buscar.
+  useEffect(() => {
+    const refrescar = () => { if (document.visibilityState !== 'hidden' && buscado) consultar() }
+    window.addEventListener('focus', refrescar)
+    document.addEventListener('visibilitychange', refrescar)
+    return () => { window.removeEventListener('focus', refrescar); document.removeEventListener('visibilitychange', refrescar) }
+  }, [buscado, documento, nombre, estado, empresa?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Da acceso a la app al propietario: crea su usuario con rol "propietario" (automático),
   // vinculado a su ficha, y le envía el correo para crear su contraseña. Así entra a SU app

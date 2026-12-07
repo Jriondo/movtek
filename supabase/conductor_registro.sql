@@ -3,14 +3,20 @@
 --  La app usa la llave pública (anon) ANTES de iniciar sesión, y por seguridad
 --  no puede leer la tabla de conductores. Esta función lo hace con permisos
 --  elevados: valida que el conductor exista y tenga vehículo ACTIVO asignado,
---  y crea/liga su usuario (rol conductor).
+--  crea/liga su usuario (rol conductor) y, si los escribe, guarda su
+--  TELÉFONO y DIRECCIÓN en su ficha (sin borrar lo que ya hubiera).
 --  Ejecuta este archivo UNA vez en Supabase (SQL Editor).
 -- ============================================================
+
+-- Quita la versión anterior (3 parámetros) para evitar ambigüedad.
+drop function if exists public.registrar_conductor_auto(uuid, text, text);
 
 create or replace function public.registrar_conductor_auto(
   p_empresa_id uuid,
   p_documento  text,
-  p_email      text
+  p_email      text,
+  p_tel        text default '',
+  p_dir        text default ''
 ) returns json
 language plpgsql
 security definer
@@ -49,10 +55,16 @@ begin
 
   v_nombre := trim(coalesce(c.nombres,'') || ' ' || coalesce(c.apellidos,''));
 
-  -- 3) Crear o ligar el usuario (rol conductor) con su ficha.
+  -- 3) Actualiza la ficha del conductor con lo que haya escrito (sin borrar lo previo):
+  --    teléfono (celular), dirección y correo (el correo solo si estaba vacío).
+  update conductores set
+    celular   = coalesce(nullif(trim(p_tel), ''), celular),
+    direccion = coalesce(nullif(trim(p_dir), ''), direccion),
+    correo    = case when coalesce(trim(correo), '') = '' then nullif(trim(p_email), '') else correo end
+  where id = c.id;
+
+  -- 4) Crear o ligar el usuario (rol conductor) con su ficha.
   --    IMPORTANTE (multi-empresa): se busca el usuario por correo SOLO dentro de ESTA empresa.
-  --    Así, si la persona ya es conductor en otra empresa, se crea un acceso NUEVO aquí
-  --    en vez de moverlo. Cada empresa tiene su propio acceso para el mismo correo.
   select id into uid from usuarios
     where lower(trim(email)) = lower(trim(p_email)) and empresa_id = p_empresa_id
     limit 1;
@@ -66,13 +78,8 @@ begin
       where id = uid;
   end if;
 
-  -- Si la ficha del conductor no tenía correo, guardarlo.
-  if coalesce(trim(c.correo), '') = '' then
-    update conductores set correo = p_email where id = c.id;
-  end if;
-
   return json_build_object('ok', true, 'correo', coalesce(nullif(trim(p_email),''), c.correo), 'nombre', v_nombre);
 end;
 $$;
 
-grant execute on function public.registrar_conductor_auto(uuid, text, text) to anon, authenticated;
+grant execute on function public.registrar_conductor_auto(uuid, text, text, text, text) to anon, authenticated;
