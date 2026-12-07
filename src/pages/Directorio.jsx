@@ -57,7 +57,7 @@ export default function Directorio() {
   }, [empresas, q])
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-b from-white via-cloud/40 to-brand-50/50 text-ink">
+    <div className="pagina-clara relative min-h-screen overflow-hidden bg-gradient-to-b from-white via-cloud/40 to-brand-50/50 text-ink">
       {/* Fondo decorativo: resplandores de marca + puntitos sutiles */}
       <div className="pointer-events-none absolute -left-32 -top-32 h-[460px] w-[460px] rounded-full bg-brand-500/15 blur-[130px]" />
       <div className="pointer-events-none absolute -right-28 top-32 h-[420px] w-[420px] rounded-full bg-mint-500/15 blur-[130px]" />

@@ -4,7 +4,6 @@ import { linkEmpresa } from '../lib/baseUrl'
 import { DEF_HERO, DEF_CONTACTO, DEF_FUNCIONES, DEF_PASOS, DEF_CTA, pick } from '../lib/contenidoDefaults'
 import { setSEO } from '../lib/seo'
 import movtekLogo from '../assets/movtek-logo.webp'
-import MenuTema from '../components/MenuTema'
 
 // Página pública de Movtek (movtek.co, sin subdominio y sin sesión).
 // Lee las empresas (función pública) para mostrar sus logos y enviar a cada
@@ -141,7 +140,7 @@ export default function Landing() {
   const marquee = empresas.length ? [...empresas, ...empresas] : []
 
   return (
-    <div className="min-h-screen bg-white text-ink">
+    <div className="pagina-clara min-h-screen bg-white text-ink">
       <style>{`
         html { scroll-behavior: smooth; }
         @keyframes flota { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
@@ -160,7 +159,6 @@ export default function Landing() {
             <a href="#como" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Cómo funciona</a>
             <a href="#empresas" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink sm:block">Empresas</a>
             <a href="#contacto" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:text-ink md:block">Contacto</a>
-            <MenuTema className="mr-1" />
             <a href="/directorio" target="_blank" rel="noreferrer" className="hidden rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 sm:inline-flex">Ingresa a tu empresa</a>
             <a href="/login" target="_blank" rel="noreferrer" className="btn-primary px-4 py-2 text-sm">Ingresar</a>
           </nav>
