@@ -103,7 +103,7 @@ export default function Vehiculos() {
                   <div className="min-w-0">
                     <h3 className="truncate font-bold text-ink">{v.placa || '—'}{v.numero_interno ? ` · Móvil ${v.numero_interno}` : ''}</h3>
                     <p className="truncate text-xs text-ink-soft">{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}{v.modelo ? ` · ${v.modelo}` : ''}</p>
-                    <p className="text-xs text-ink-faint">{v.clase || '—'}{v.vehiculo_servicio ? ` · ${v.vehiculo_servicio}` : ''}</p>
+                    <p className="text-xs text-ink-faint">{(v.clase || '').toUpperCase() || '—'}{v.vehiculo_servicio ? ` · ${v.vehiculo_servicio}` : ''}</p>
                   </div>
                   {v.estado === 'inactivo'
                     ? <span className="pill flex-none bg-coral-400/15 text-coral-500">Inactivo</span>
@@ -138,7 +138,7 @@ export default function Vehiculos() {
                   <tr key={v.id} className="border-b border-cloud-line last:border-0 hover:bg-cloud/60">
                     <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-ink">{v.placa || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink-soft">{v.numero_interno || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{v.clase || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{(v.clase || '').toUpperCase() || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-ink">{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink-soft">{v.modelo || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3">

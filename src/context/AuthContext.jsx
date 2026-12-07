@@ -258,12 +258,16 @@ export function AuthProvider({ children }) {
       let enApp = false
       try {
         const path = window.location.pathname || ''
-        const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches
-          || window.navigator.standalone === true
-          || /MovtekApp/.test(navigator.userAgent || '')
-        enApp = standalone || /\/app(\/|$)/.test(path)
+        // OJO: estar INSTALADO (standalone) NO significa que sea la app del conductor.
+        // La app de Movtek y las de cada empresa también se instalan. Si nos guiamos por
+        // "standalone", al salir de la app de Movtek (que no tiene empresa) se iba a /app
+        // y mostraba "Empresa no encontrada". La señal correcta es la RUTA: solo estamos
+        // en la app del conductor cuando la ruta es /app.
+        enApp = /\/app(\/|$)/.test(path)
       } catch { /* noop */ }
-      const destino = enApp ? `${base}/app` : `${base}/`
+      // Destino de "Salir": en la app del conductor -> /app (su ingreso). En Movtek (sin
+      // empresa) -> /login. En la plataforma de una empresa -> su portada pública.
+      const destino = enApp ? `${base}/app` : (SLUG_EMPRESA ? `${base}/` : `${base}/login`)
       window.location.assign(destino)
     } catch { /* noop */ }
   }
