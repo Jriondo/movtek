@@ -38,7 +38,9 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
       const url = await subirDocumentoVehiculo(await leerDataUrl(file), empresa?.id)
       await crearDocVehiculo({
         empresa_id: empresa?.id, vehiculo_id: v.id, placa: v.placa, tipo,
-        archivo_url: url, formato: def.formato, vence: def.vence ? (vence || null) : null,
+        // Para 'libre' (ej. Foto) se guarda el formato REAL del archivo (pdf o img),
+        // así se muestra y se arma el PDF correctamente.
+        archivo_url: url, formato: def.formato === 'libre' ? (esPdf ? 'pdf' : 'img') : def.formato, vence: def.vence ? (vence || null) : null,
         estado: 'pendiente', subido_por: usuario, subido_rol: rol,
       })
       setMsg('✅ Documento enviado. Queda pendiente de aprobación.'); setVence(''); cargar()
@@ -82,8 +84,8 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
               </div>
             )}
             <label className="btn-primary mt-3 block cursor-pointer text-center">
-              {subiendo ? 'Enviando…' : (def.formato === 'img' ? '🖼️ Elegir foto (PNG/JPG)' : '📄 Elegir PDF')}
-              <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : 'application/pdf'} capture={def.formato === 'img' ? 'environment' : undefined} onChange={subir} disabled={subiendo} />
+              {subiendo ? 'Enviando…' : (def.formato === 'img' ? '🖼️ Elegir foto (PNG/JPG)' : def.formato === 'libre' ? '📎 Elegir archivo (PDF o foto)' : '📄 Elegir PDF')}
+              <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : def.formato === 'libre' ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} capture={def.formato === 'img' ? 'environment' : undefined} onChange={subir} disabled={subiendo} />
             </label>
             {msg && <p className={`mt-3 rounded-lg px-3 py-2 text-sm font-semibold ${msg.startsWith('✅') ? 'bg-mint-500/15 text-mint-600' : 'bg-coral-400/15 text-coral-500'}`}>{msg}</p>}
           </div>
