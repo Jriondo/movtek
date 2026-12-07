@@ -139,6 +139,15 @@ export default function VehiculoForm() {
     if (form.tiene_convenio === 'SI') req.push(['inicio_convenio', 'Inicio de convenio'], ['caducidad_convenio', 'Caducidad de convenio'])
     const falt = faltantes(form, req)
     if (falt.length) { setMsg(mensajeFaltantes(falt)); return }
+    // Marca y Línea deben existir en las listas: no se permite texto inventado.
+    // Si falta, se elige de la lista o se crea primero (la línea, en "⚙️ Líneas por marca").
+    const normOpt = (s) => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '')
+    if (!marcas.some((m) => normOpt(m) === normOpt(form.marca))) {
+      setMsg(`La marca "${form.marca}" no está en la lista. Debes elegirla de la lista.`); return
+    }
+    if (!lineas.some((l) => normOpt(l) === normOpt(form.linea))) {
+      setMsg(`La línea "${form.linea}" no está en la lista de ${form.marca}. Elígela de la lista, o agrégala primero en "⚙️ Líneas por marca" (botón de administrador en Vehículos).`); return
+    }
     if (editando && !window.confirm('¿Estás seguro de guardar los cambios?')) return
     setBusy(true); setMsg('')
     try {

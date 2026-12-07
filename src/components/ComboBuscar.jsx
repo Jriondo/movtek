@@ -41,7 +41,7 @@ export default function ComboBuscar({ value = '', onChange, options = [], placeh
               {o}
             </button>
           ))}
-          {filtradas.length === 0 && <p className="px-3 py-2 text-sm text-ink-faint">Sin resultados (puedes dejar lo que escribiste).</p>}
+          {filtradas.length === 0 && <p className="px-3 py-2 text-sm text-ink-faint">Sin resultados. Debes elegir una opción de la lista.</p>}
         </div>
       )}
     </div>
