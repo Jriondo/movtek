@@ -602,7 +602,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
             {/* Estado del día */}
             {hoy ? (
               <div className="mt-4 rounded-xl px-4 py-3 text-sm font-semibold"
-                style={hoy.tipo === TIPO.PREOP ? { background: 'var(--app-surface-2)', color: '#8ff0bd' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
+                style={hoy.tipo === TIPO.PREOP ? { background: '#d1fae5', color: '#065f46' } : { background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>
                 {hoy.tipo === TIPO.PREOP && `✅ Preoperacional ya hecha hoy${hoy.conductor_nombre ? ` por ${hoy.conductor_nombre}` : ''}${hoy.hora ? ` (${hoy.hora})` : ''}.`}
                 {hoy.tipo === TIPO.TALLER && `🔧 Este vehículo está EN TALLER hoy${hoy.conductor_nombre ? ` (lo reportó ${hoy.conductor_nombre})` : ''}.`}
                 {hoy.tipo === TIPO.DESCANSO && `🛌 Este vehículo está EN DESCANSO hoy${hoy.conductor_nombre ? ` (lo reportó ${hoy.conductor_nombre})` : ''}.`}
@@ -829,7 +829,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
         <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicio ? ` · inició ${(s.hora_inicio || '').slice(0, 5)}` : (s.hora_inicial ? ` · asignada ${(s.hora_inicial || '').slice(0, 5)}` : '')}</p>
         {esTerminar ? (
           <>
-            <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: 'var(--app-surface-2)', color: '#8ff0bd' }}>
+            <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>
               🕒 La hora de finalización se registra automáticamente al terminar.
             </p>
             <div className="mt-4">
@@ -1231,10 +1231,11 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
   }
   useEffect(() => { cargar() }, [empresa?.id])
 
+  // Colores sólidos (fondo + texto fijos) para que se lean en modo claro y oscuro.
   const EST = {
-    vencido: { label: '🔴 Vencido', bg: '#3a1510', color: '#ffb4a2' },
-    proximo: { label: '🟠 Próximo', bg: '#33280d', color: '#ffd98a' },
-    ok: { label: '🟢 Al día', bg: 'var(--app-surface-2)', color: '#9ff0c2' },
+    vencido: { label: '🔴 Vencido', bg: '#dc2626', color: '#ffffff' },
+    proximo: { label: '🟠 Próximo', bg: '#f59e0b', color: '#3a2600' },
+    ok: { label: '🟢 Al día', bg: '#16a34a', color: '#ffffff' },
   }
 
   // TODOS los planes de la empresa, con su estado y ordenados por urgencia (el técnico ve todo).
@@ -1279,12 +1280,13 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
     })
   }
   // Colores (tema app) para la etiqueta del vencimiento según cuántos días falten.
+  // Se usan colores SÓLIDOS (fondo + texto fijos) para que se lean bien en modo claro y oscuro.
   const vencEstiloApp = (dias) => {
     if (dias == null) return { bg: '#f59e0b', color: '#3a2600', txt: 'Por hacer' }
-    if (dias < 0) return { bg: '#3a1510', color: '#ffb4a2', txt: `Vencido hace ${Math.abs(dias)} día${Math.abs(dias) === 1 ? '' : 's'}` }
-    if (dias === 0) return { bg: '#3a1510', color: '#ffb4a2', txt: 'Vence hoy' }
+    if (dias < 0) return { bg: '#dc2626', color: '#ffffff', txt: `Vencido hace ${Math.abs(dias)} día${Math.abs(dias) === 1 ? '' : 's'}` }
+    if (dias === 0) return { bg: '#dc2626', color: '#ffffff', txt: 'Vence hoy' }
     if (dias <= 15) return { bg: '#f59e0b', color: '#3a2600', txt: `Faltan ${dias} día${dias === 1 ? '' : 's'}` }
-    return { bg: 'var(--app-surface-2)', color: '#9ff0c2', txt: `Faltan ${dias} días` }
+    return { bg: '#0f766e', color: '#ffffff', txt: `Faltan ${dias} días` }
   }
 
   const preopsHoy = useMemo(() => preops.filter((r) => (r.fecha || '') === hoy), [preops, hoy])
@@ -1376,7 +1378,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
               {/* Quién hizo la del día */}
               {preopsHoy.length > 0 && (
                 <div className="mt-6">
-                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#9ff0c2' }}>✅ Ya hicieron la del día ({preopsHoy.length})</p>
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: '#16a34a' }}>✅ Ya hicieron la del día ({preopsHoy.length})</p>
                   <div className="flex flex-col gap-2">
                     {preopsHoy.map((r) => (
                       <div key={r.id} className="flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
@@ -1419,7 +1421,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
               <FiltroFecha f={fNov} primary={primary} />
               <div className="mt-3 flex flex-col gap-2">
                 {novedades.length === 0 ? (
-                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✅ Sin novedades en ese periodo.</p>
+                  <p className="rounded-xl px-4 py-3 text-sm font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>✅ Sin novedades en ese periodo.</p>
                 ) : novedades.map((r) => {
                   const items = itemsNovedad(r)
                   return (
@@ -1434,7 +1436,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
                         <ul className="mt-2 flex flex-col gap-1">
                           {items.map((it, i) => (
                             <li key={i} className="rounded-lg px-2.5 py-1.5 text-xs" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>
-                              <b style={{ color: it.nivel === 'M' ? '#ffb4a2' : '#ffd98a' }}>{it.nivel === 'M' ? '🔴 Malo' : '🟠 Regular'}:</b> {it.titulo}
+                              <b style={{ color: it.nivel === 'M' ? '#dc2626' : '#b45309' }}>{it.nivel === 'M' ? '🔴 Malo' : '🟠 Regular'}:</b> {it.titulo}
                               {it.obs ? <span style={{ color: 'var(--app-text-soft)' }}> — {it.obs}</span> : ''}
                             </li>
                           ))}
@@ -1514,12 +1516,10 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
                     </div>
                     <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>📄 {r.descripcion}</p>
                     {r.nota && (
-                      <div className="mt-2 rounded-lg px-3 py-2 text-xs" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>
-                        <b style={{ color: r.nota.estado === 'actualizado' ? '#9ff0c2' : '#ffd98a' }}>
-                          {r.nota.estado === 'actualizado' ? '📄 Documento actualizado' : '⏳ Trámite aplazado'}
-                        </b>
+                      <div className="mt-2 rounded-lg px-3 py-2 text-xs" style={r.nota.estado === 'actualizado' ? { background: '#d1fae5', color: '#065f46' } : { background: '#fef3c7', color: '#92400e' }}>
+                        <b>{r.nota.estado === 'actualizado' ? '📄 Documento actualizado' : '⏳ Trámite aplazado'}</b>
                         {r.nota.motivo ? <> — {r.nota.motivo}</> : ''}
-                        <span className="block text-[11px]" style={{ color: 'var(--app-text-soft)' }}>{r.nota.por ? `${r.nota.por} · ` : ''}{r.nota.fecha ? fFecha(r.nota.fecha) : ''}</span>
+                        <span className="block text-[11px] opacity-80">{r.nota.por ? `${r.nota.por} · ` : ''}{r.nota.fecha ? fFecha(r.nota.fecha) : ''}</span>
                       </div>
                     )}
                     <div className="mt-2 grid grid-cols-2 gap-1.5">
@@ -1549,7 +1549,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
                     <span className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{veh?.placa || plan.placa || '—'}</span>
                     <span className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Móvil {veh?.numero_interno || '—'}</span>
                     {plan.resultado === 'realizado'
-                      ? <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: 'var(--app-surface-2)', color: '#9ff0c2' }}>✓ Realizado</span>
+                      ? <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: '#16a34a', color: '#ffffff' }}>✓ Realizado</span>
                       : <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: EST[est].bg, color: EST[est].color }}>{EST[est].label}</span>}
                   </div>
                   <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>{plan.tipo}{plan.descripcion ? ` · ${plan.descripcion}` : ''}</p>
@@ -1564,9 +1564,9 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
                       <button onClick={() => setModalResultado({ r: plan, tipo: 'realizado', nuevo: false })}
                         className="rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>✓ Se realizó</button>
                       <button onClick={() => setModalResultado({ r: plan, tipo: 'aplazado', nuevo: false })}
-                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: '#33280d', color: '#ffd98a' }}>⏳ Se aplazó</button>
+                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: '#f59e0b', color: '#3a2600' }}>⏳ Se aplazó</button>
                       <button onClick={() => setModalResultado({ r: plan, tipo: 'no_realizado', nuevo: false })}
-                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: '#3a1510', color: '#ffb4a2' }}>✕ No se realizó</button>
+                        className="rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#dc2626' }}>✕ No se realizó</button>
                     </div>
                   )}
                 </div>
