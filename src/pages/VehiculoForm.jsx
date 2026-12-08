@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   getVehiculo, saveVehiculo, buscarVehiculoPorPlaca,
@@ -357,12 +357,14 @@ function Radio({ label, checked, onChange }) {
 function BuscarSelect({ value, onChange, items, label, placeholder, onOpen }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
+  const nameRef = useRef(`buscar_${Math.random().toString(36).slice(2)}`)
   const sel = items.find((i) => String(i.id) === String(value))
   const texto = sel ? `${label(sel)}${sel.documento ? ' · ' + sel.documento : ''}` : ''
   const filtered = items.filter((i) => `${label(i)} ${i.documento || ''}`.toLowerCase().includes(q.toLowerCase())).slice(0, 25)
   return (
     <div className="relative">
       <input className="input" value={open ? q : texto} placeholder={placeholder}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name={nameRef.current}
         onFocus={() => { setOpen(true); setQ(''); onOpen && onOpen() }}
         onChange={(e) => { setQ(e.target.value); setOpen(true) }}
         onBlur={() => setTimeout(() => setOpen(false), 150)} />
@@ -371,7 +373,7 @@ function BuscarSelect({ value, onChange, items, label, placeholder, onOpen }) {
           {filtered.length === 0 && <li className="px-3 py-2 text-sm text-ink-faint">Sin resultados</li>}
           {filtered.map((i) => (
             <li key={i.id}>
-              <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-cloud"
+              <button type="button" className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-cloud"
                 onMouseDown={() => { onChange(String(i.id)); setOpen(false) }}>
                 {label(i)}{i.documento ? ` · ${i.documento}` : ''}
               </button>

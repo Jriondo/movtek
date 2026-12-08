@@ -6,6 +6,7 @@ export default function ComboBuscar({ value = '', onChange, options = [], placeh
   const [abierto, setAbierto] = useState(false)
   const [buscando, setBuscando] = useState(false)
   const ref = useRef(null)
+  const nameRef = useRef(`buscar_${Math.random().toString(36).slice(2)}`)
 
   const filtradas = (buscando && (value || '').trim())
     ? options.filter((o) => String(o).toLowerCase().includes(String(value).trim().toLowerCase()))
@@ -25,6 +26,7 @@ export default function ComboBuscar({ value = '', onChange, options = [], placeh
         className="input w-full pr-8 uppercase"
         value={value}
         placeholder={placeholder}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name={nameRef.current}
         onFocus={(e) => { setAbierto(true); setBuscando(false); e.target.select() }}
         // Un clic SIEMPRE abre la lista y muestra todas las opciones (aunque ya haya
         // un valor elegido y el campo siga enfocado), para poder cambiar de opción
