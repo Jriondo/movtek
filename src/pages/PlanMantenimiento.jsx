@@ -353,8 +353,8 @@ export default function PlanMantenimiento() {
                       {puedeGestionar && (
                         <>
                           <div className="mt-2 grid grid-cols-2 gap-2">
-                            <button onClick={() => setNotaModal({ r, estado: 'actualizado' })} className="rounded-xl bg-mint-500 py-2 text-xs font-extrabold text-white hover:bg-mint-600">📄 Se actualizó</button>
-                            <button onClick={() => setNotaModal({ r, estado: 'aplazado' })} className="rounded-xl bg-amber-500 py-2 text-xs font-extrabold text-white hover:bg-amber-600">⏳ Se aplazó</button>
+                            <button onClick={() => setNotaModal({ r, estado: 'actualizado' })} className="rounded-xl bg-brand-500 py-2 text-xs font-extrabold text-white hover:bg-brand-600">📄 Se actualizó</button>
+                            <button onClick={() => setNotaModal({ r, estado: 'aplazado' })} className="rounded-xl border-2 border-brand-500 py-2 text-xs font-extrabold text-brand-600 hover:bg-brand-50">⏳ Se aplazó</button>
                           </div>
                           <div className="mt-1.5 flex items-center gap-3">
                             <button onClick={() => programarVenc(r)} className="text-xs font-bold text-brand-600 hover:underline">➕ Programar seguimiento</button>
@@ -445,8 +445,8 @@ export default function PlanMantenimiento() {
                             if (r.virtual) return (
                               <div className="flex flex-col items-end gap-1">
                                 <div className="flex gap-1.5">
-                                  <button onClick={() => setNotaModal({ r, estado: 'actualizado' })} className="rounded bg-mint-500 px-2 py-1 text-xs font-bold text-white hover:bg-mint-600" title="El documento ya se renovó/actualizó">📄 Actualizó</button>
-                                  <button onClick={() => setNotaModal({ r, estado: 'aplazado' })} className="rounded bg-amber-500 px-2 py-1 text-xs font-bold text-white hover:bg-amber-600" title="El trámite se aplazó">⏳ Aplazó</button>
+                                  <button onClick={() => setNotaModal({ r, estado: 'actualizado' })} className="rounded bg-brand-500 px-2 py-1 text-xs font-bold text-white hover:bg-brand-600" title="El documento ya se renovó/actualizó">📄 Actualizó</button>
+                                  <button onClick={() => setNotaModal({ r, estado: 'aplazado' })} className="rounded border border-brand-500 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-50" title="El trámite se aplazó">⏳ Aplazó</button>
                                 </div>
                                 <button onClick={() => programarVenc(r)} className="text-xs font-bold text-brand-600" title="Programarlo como mantenimiento para hacerle seguimiento">➕ Programar</button>
                                 {r.nota && <button onClick={() => guardarNotaVenc(r, '', '')} className="text-xs font-bold text-ink-faint hover:text-ink">Quitar estado</button>}

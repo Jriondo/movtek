@@ -1524,9 +1524,9 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
                     )}
                     <div className="mt-2 grid grid-cols-2 gap-1.5">
                       <button onClick={() => setNotaModal({ r, estado: 'actualizado' })}
-                        className="rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>📄 Se actualizó</button>
+                        className="rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: primary }}>📄 Se actualizó</button>
                       <button onClick={() => setNotaModal({ r, estado: 'aplazado' })}
-                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: '#f59e0b', color: '#3a2600' }}>⏳ Se aplazó</button>
+                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)', border: `2px solid ${primary}` }}>⏳ Se aplazó</button>
                     </div>
                     <div className="mt-1.5 flex items-center gap-3">
                       <button onClick={() => setModalAsignar({ placa: r.placa, vehiculo_id: r.vehiculo_id, tipo: r.tipo, fecha_programada: r.fecha_programada, descripcion: r.descripcion })}
