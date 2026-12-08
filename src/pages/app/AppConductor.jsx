@@ -751,18 +751,18 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                 </div>
                 <p className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.ruta || 'Sin ruta'}</p>
                 {(r.origen || r.destino) && <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.origen || '—'} → {r.destino || '—'}</p>}
-                <p className="text-[11px]" style={{ color: '#5f8a74' }}>{[r.placa, r.empresa_cliente].filter(Boolean).join(' · ')}</p>
+                <p className="text-[11px]" style={{ color: 'var(--app-text-soft)' }}>{[r.placa, r.empresa_cliente].filter(Boolean).join(' · ')}</p>
 
                 {/* Tiempos reales */}
                 {(horaI || horaF) && (
                   <p className="mt-1 text-[11px] tabular-nums" style={{ color: 'var(--app-text-soft)' }}>
-                    {horaI && <>▶ Inició <b style={{ color: '#b6f08a' }}>{horaI}</b></>}
-                    {horaF && <> · ⏹ Terminó <b style={{ color: '#7dffb9' }}>{horaF}</b></>}
+                    {horaI && <>▶ Inició <b style={{ color: '#15803d' }}>{horaI}</b></>}
+                    {horaF && <> · ⏹ Terminó <b style={{ color: '#15803d' }}>{horaF}</b></>}
                   </p>
                 )}
 
-                {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#7dffb9' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}</p>}
-                {cancelado && <p className="mt-1 text-xs font-bold" style={{ color: '#f5a3a3' }}>✕ No realizado{r.motivo_cancelacion ? ` · ${r.motivo_cancelacion}` : ''}</p>}
+                {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#15803d' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}</p>}
+                {cancelado && <p className="mt-1 text-xs font-bold" style={{ color: '#dc2626' }}>✕ No realizado{r.motivo_cancelacion ? ` · ${r.motivo_cancelacion}` : ''}</p>}
 
                 {pendiente && !iniciado && (() => {
                   const puedeIniciar = yaInicioServicio(r)
@@ -774,7 +774,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                           style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012' }}>▶ Iniciar</button>
                         <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
                       </div>
-                      {!puedeIniciar && hora && <p className="mt-1 text-[10px] font-semibold" style={{ color: '#f5d98a' }}>⏳ Podrás iniciar a partir de las {hora}{r.fecha > hoyISO ? ` del ${fechaCorta(r.fecha)}` : ''}.</p>}
+                      {!puedeIniciar && hora && <p className="mt-1 text-[10px] font-semibold" style={{ color: '#b45309' }}>⏳ Podrás iniciar a partir de las {hora}{r.fecha > hoyISO ? ` del ${fechaCorta(r.fecha)}` : ''}.</p>}
                     </>
                   )
                 })()}
@@ -1213,7 +1213,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
       listVehiculos({ empresaId: empresa.id }).catch(() => []),
       listMantPlan({ empresaId: empresa.id }).catch(() => []),
       listPreoperacionales({ empresaId: empresa.id }).catch(() => []),
-      getMantVencNotas().catch(() => ({})),
+      getMantVencNotas(empresa.id).catch(() => ({})),
     ])
     setVehiculos(vs)
     setPlanes(planes)
@@ -1264,7 +1264,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
   // Guarda la nota del vencimiento (se actualizó / se aplazó) con su motivo, compartida para todos.
   async function guardarNotaVenc(r, estado, motivo) {
     const campo = r.origen_venc
-    const res = await saveMantVencNota({ vehiculoId: r.vehiculo_id, campo, estado, motivo, por: nombreUsuario || 'Mantenimiento', fechaDoc: r.fecha_programada }).catch(() => null)
+    const res = await saveMantVencNota({ empresaId: empresa?.id, vehiculoId: r.vehiculo_id, campo, estado, motivo, por: nombreUsuario || 'Mantenimiento', fechaDoc: r.fecha_programada }).catch(() => null)
     if (res?.notas) setVencNotas(res.notas)
     setNotaModal(null)
   }

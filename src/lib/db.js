@@ -301,34 +301,42 @@ export async function saveCatalogoVeh(cat) {
 
 // --- Notas de los vencimientos de documentos (módulo de mantenimiento) ---
 // Cuando mantenimiento marca que un documento "se actualizó" o "se aplazó" (con motivo),
-// se guarda aquí para que lo vea TODO el mundo (admin y rol de mantenimiento). Es GLOBAL,
-// en la columna ajustes.mant_venc_notas (JSON). Si la columna no existe aún, queda local
-// como respaldo (en ese dispositivo) hasta que se corra el SQL.
-// Estructura: { "<vehiculoId>:<campo>": { estado, motivo, fecha, por, fechaDoc } }
-const LS_KEY_VENC_NOTAS = 'movtek_mant_venc_notas'
-export async function getMantVencNotas() {
-  if (isSupabaseConfigured) {
+// se guarda en la tabla propia mantenimiento_venc_notas, AISLADA POR EMPRESA (misma RLS que
+// mantenimiento_plan: la ve/edita el admin y quien pertenece a la empresa, incluido el rol
+// de mantenimiento). Si la tabla aún no existe, queda local (en ese dispositivo) de respaldo.
+// En memoria se maneja como mapa: { "<vehiculoId>:<campo>": { estado, motivo, fecha, por, fechaDoc } }
+const LS_KEY_VENC_NOTAS = 'movtek_mant_venc_notas_'
+export async function getMantVencNotas(empresaId) {
+  if (isSupabaseConfigured && empresaId) {
     try {
-      const { data, error } = await supabase.from('ajustes').select('mant_venc_notas').eq('id', 1).limit(1)
-      if (!error && data && data[0] && data[0].mant_venc_notas && typeof data[0].mant_venc_notas === 'object') {
-        try { localStorage.setItem(LS_KEY_VENC_NOTAS, JSON.stringify(data[0].mant_venc_notas)) } catch {}
-        return data[0].mant_venc_notas
+      const { data, error } = await supabase.from('mantenimiento_venc_notas').select('*').eq('empresa_id', empresaId)
+      if (!error && Array.isArray(data)) {
+        const map = {}
+        for (const r of data) map[`${r.vehiculo_id}:${r.campo}`] = { estado: r.estado, motivo: r.motivo || '', fecha: r.fecha || '', por: r.por || '', fechaDoc: r.fecha_doc || '' }
+        try { localStorage.setItem(LS_KEY_VENC_NOTAS + empresaId, JSON.stringify(map)) } catch {}
+        return map
       }
     } catch {}
   }
-  try { return JSON.parse(localStorage.getItem(LS_KEY_VENC_NOTAS) || '{}') } catch { return {} }
+  try { return JSON.parse(localStorage.getItem(LS_KEY_VENC_NOTAS + (empresaId || '')) || '{}') } catch { return {} }
 }
-export async function saveMantVencNota({ vehiculoId, campo, estado, motivo, por, fechaDoc }) {
+export async function saveMantVencNota({ empresaId, vehiculoId, campo, estado, motivo, por, fechaDoc }) {
   const key = `${vehiculoId}:${campo}`
-  const actual = await getMantVencNotas()
+  const actual = await getMantVencNotas(empresaId)
   const next = { ...(actual || {}) }
   if (estado) next[key] = { estado, motivo: motivo || '', fecha: fechaLocalISO(), por: por || '', fechaDoc: fechaDoc || '' }
   else delete next[key]
-  try { localStorage.setItem(LS_KEY_VENC_NOTAS, JSON.stringify(next)) } catch {}
-  if (isSupabaseConfigured) {
+  try { localStorage.setItem(LS_KEY_VENC_NOTAS + (empresaId || ''), JSON.stringify(next)) } catch {}
+  if (isSupabaseConfigured && empresaId) {
     try {
-      const { error } = await supabase.from('ajustes').upsert({ id: 1, mant_venc_notas: next })
-      if (error) throw error
+      if (estado) {
+        const row = { empresa_id: empresaId, vehiculo_id: vehiculoId, campo, estado, motivo: motivo || '', por: por || '', fecha: fechaLocalISO(), fecha_doc: fechaDoc || null }
+        const { error } = await supabase.from('mantenimiento_venc_notas').upsert(row, { onConflict: 'empresa_id,vehiculo_id,campo' })
+        if (error) throw error
+      } else {
+        const { error } = await supabase.from('mantenimiento_venc_notas').delete().eq('empresa_id', empresaId).eq('vehiculo_id', vehiculoId).eq('campo', campo)
+        if (error) throw error
+      }
       return { ok: true, nube: true, notas: next }
     } catch { return { ok: true, nube: false, notas: next } }
   }

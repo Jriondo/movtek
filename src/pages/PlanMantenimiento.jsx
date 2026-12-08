@@ -163,7 +163,7 @@ export default function PlanMantenimiento() {
   async function cargar() {
     setCargando(true)
     setRows(await listMantPlan({ empresaId: empresa?.id }).catch(() => []))
-    setVencNotas(await getMantVencNotas().catch(() => ({})))
+    setVencNotas(await getMantVencNotas(empresa?.id).catch(() => ({})))
     setCargando(false)
   }
   useEffect(() => { cargarVeh() }, [empresa?.id])
@@ -171,7 +171,7 @@ export default function PlanMantenimiento() {
 
   // Guarda el estado del vencimiento (se actualizó / se aplazó) con su motivo; compartido para todos.
   async function guardarNotaVenc(r, estado, motivo) {
-    const res = await saveMantVencNota({ vehiculoId: r.vehiculo_id, campo: r.origen_venc, estado, motivo, por: nombreUsuario || 'Administrador', fechaDoc: r.fecha_programada }).catch(() => null)
+    const res = await saveMantVencNota({ empresaId: empresa?.id, vehiculoId: r.vehiculo_id, campo: r.origen_venc, estado, motivo, por: nombreUsuario || 'Administrador', fechaDoc: r.fecha_programada }).catch(() => null)
     if (res?.notas) setVencNotas(res.notas)
     setNotaModal(null)
   }

@@ -240,6 +240,9 @@ export function AuthProvider({ children }) {
     // Limpia la "foto" de empresa del dominio raíz (movtek.co) para que el próximo
     // inicio de sesión no herede la marca de otra empresa (no ver otra empresa un instante).
     try { localStorage.removeItem('movtek_empresa_root'); localStorage.removeItem('movtek_empresa_snap_root') } catch {}
+    // Limpia el "ver como" (previsualización de rol del admin): al reingresar debe partir de su rol real.
+    try { localStorage.removeItem(VERCOMO_KEY) } catch {}
+    setVerComoState('')
     setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setEmpresaAjena(false); setNombreUsuario(''); setUsernameUsuario('')
     if (isSupabaseConfigured) {
       // IMPORTANTE: detenemos el auto-refresco de token ANTES de cerrar. Si un refresco

@@ -124,7 +124,7 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
           <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>{vehiculo?.placa} · {vehiculo?.marca} {vehiculo?.modelo} · Móvil {vehiculo?.numero_interno || '—'}</p>
           <div className="mt-5 rounded-2xl px-5 py-5 text-center" style={{ background: 'var(--app-surface-2)', border: '1px solid #1e5a34' }}>
             <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Registro de hoy ({fechaLocalISO()})</p>
-            <p className="mt-1 font-display text-lg font-extrabold" style={{ color: '#9ff0c2' }}>{etiqueta}{yaHoy.hora ? ` · ${yaHoy.hora}` : ''}</p>
+            <p className="mt-1 font-display text-lg font-extrabold" style={{ color: 'var(--app-text)' }}>{etiqueta}{yaHoy.hora ? ` · ${yaHoy.hora}` : ''}</p>
             <p className="mt-2 text-xs" style={{ color: 'var(--app-text-soft)' }}>No puedes hacer otro registro para este vehículo el mismo día.</p>
           </div>
           <button onClick={onCancel} className="mt-5 w-full rounded-2xl px-5 py-3.5 text-center font-extrabold" style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012' }}>Entendido</button>
