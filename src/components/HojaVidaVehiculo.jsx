@@ -103,6 +103,7 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
                 <input
                   className="input uppercase !py-1.5 text-sm"
                   value={buscaPlaca}
+                  autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="buscar_placa_hv"
                   onChange={(e) => { setBuscaPlaca(e.target.value); setAbiertoPlaca(true) }}
                   onFocus={() => { setAbiertoPlaca(true); setBuscaPlaca('') }}
                   onBlur={() => setTimeout(() => setAbiertoPlaca(false), 150)}

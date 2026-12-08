@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 // Buscador para agregar elementos a una lista.
 // - items: opciones disponibles (ya sin los agregados)
@@ -8,6 +8,7 @@ import { useState } from 'react'
 export default function BuscarAgregar({ items, onAdd, label, texto, placeholder = 'Escribe para buscar…', onOpen }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
+  const nameRef = useRef(`buscar_${Math.random().toString(36).slice(2)}`)
   const base = (i) => (texto ? texto(i) : label(i)).toLowerCase()
   const filtered = (q.trim() ? items.filter((i) => base(i).includes(q.toLowerCase())) : items).slice(0, 30)
   function add(i) { onAdd(i); setQ(''); setOpen(false) }
@@ -17,6 +18,7 @@ export default function BuscarAgregar({ items, onAdd, label, texto, placeholder 
         className="input"
         value={q}
         placeholder={placeholder}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name={nameRef.current}
         onChange={(e) => { setQ(e.target.value); setOpen(true) }}
         onFocus={() => { setOpen(true); onOpen && onOpen() }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -27,7 +29,7 @@ export default function BuscarAgregar({ items, onAdd, label, texto, placeholder 
           {filtered.length === 0 && <li className="px-3 py-2 text-sm text-ink-faint">Sin resultados</li>}
           {filtered.map((i) => (
             <li key={i.id}>
-              <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-cloud" onMouseDown={() => add(i)}>
+              <button type="button" className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-cloud" onMouseDown={() => add(i)}>
                 {label(i)}
               </button>
             </li>

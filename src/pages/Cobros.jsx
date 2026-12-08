@@ -319,7 +319,7 @@ export default function Cobros() {
         </div>
         <div>
           <label className="label">Vehículo</label>
-          <input className="input mt-1 w-auto" value={qPlaca} onChange={(e) => setQPlaca(e.target.value)} placeholder="Placa o propietario…" />
+          <input className="input mt-1 w-auto" autoComplete="off" value={qPlaca} onChange={(e) => setQPlaca(e.target.value)} placeholder="Placa o propietario…" />
         </div>
         <div className="ml-auto flex flex-wrap gap-2 text-xs font-bold">
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">Pendiente: {money(resumen.pend)}</span>

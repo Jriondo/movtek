@@ -91,11 +91,11 @@ export default function Conductores() {
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="label" htmlFor="f-doc">Documento</label>
-            <input id="f-doc" className="input" value={documento} onChange={(e) => setDocumento(e.target.value)} placeholder="N° de documento" />
+            <input id="f-doc" className="input" autoComplete="off" value={documento} onChange={(e) => setDocumento(e.target.value)} placeholder="N° de documento" />
           </div>
           <div>
             <label className="label" htmlFor="f-nom">Nombre</label>
-            <input id="f-nom" className="input" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombres o apellidos" />
+            <input id="f-nom" className="input" autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombres o apellidos" />
           </div>
           <div>
             <label className="label" htmlFor="f-est">Estado</label>

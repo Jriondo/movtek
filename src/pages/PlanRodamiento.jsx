@@ -176,7 +176,7 @@ export default function PlanRodamiento() {
               <input type="date" className="input mt-1 w-auto" value={fFin} onChange={(e) => setFFin(e.target.value)} />
             </div>
             <button onClick={cargarServicios} disabled={cargando} className="btn-primary">{cargando ? 'Buscando…' : '🔍 Buscar'}</button>
-            <input className="input mt-1 w-full min-w-0 md:w-auto md:flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar placa, conductor, ruta, empresa…" />
+            <input className="input mt-1 w-full min-w-0 md:w-auto md:flex-1" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar placa, conductor, ruta, empresa…" />
             <span className="pb-2 text-sm text-ink-soft">{filtrados.length} servicio(s)</span>
           </div>
 
@@ -412,6 +412,7 @@ function BuscadorSelect({ value, onChange, options, placeholder = 'Buscar o eleg
   const [abierto, setAbierto] = useState(false)
   const [q, setQ] = useState('')
   const ref = useRef(null)
+  const nameRef = useRef(`buscar_${Math.random().toString(36).slice(2)}`)
   const sel = options.find((o) => String(o.value) === String(value))
   const texto = abierto ? q : (sel ? sel.label : '')
   const filtradas = q.trim() ? options.filter((o) => o.label.toLowerCase().includes(q.trim().toLowerCase())) : options
@@ -424,6 +425,7 @@ function BuscadorSelect({ value, onChange, options, placeholder = 'Buscar o eleg
   return (
     <div className="relative mt-1" ref={ref}>
       <input className="input w-full pr-8" value={texto} placeholder={placeholder}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name={nameRef.current}
         onFocus={() => { setAbierto(true); setQ('') }}
         onChange={(e) => { setQ(e.target.value); setAbierto(true) }} />
       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint">▾</span>

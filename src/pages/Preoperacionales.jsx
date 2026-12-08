@@ -277,11 +277,11 @@ export default function Preoperacionales() {
           </div>
           <div>
             <label className="label">Buscar placa</label>
-            <input className="input mt-1" value={placa} onChange={(e) => setPlaca(e.target.value.toUpperCase())} placeholder="Ej. GQZ874" />
+            <input className="input mt-1" autoComplete="off" value={placa} onChange={(e) => setPlaca(e.target.value.toUpperCase())} placeholder="Ej. GQZ874" />
           </div>
           <div>
             <label className="label">Buscar conductor</label>
-            <input className="input mt-1" value={conductor} onChange={(e) => setConductor(e.target.value)}
+            <input className="input mt-1" autoComplete="off" value={conductor} onChange={(e) => setConductor(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && cargar()} placeholder="Nombre o documento" />
           </div>
         </div>

@@ -618,6 +618,7 @@ function Picker({ value, onChange, onAdd, options, placeholder }) {
   const [abierto, setAbierto] = useState(false)
   const [q, setQ] = useState('')
   const ref = useRef(null)
+  const nameRef = useRef(`buscar_${Math.random().toString(36).slice(2)}`)
   const sel = options.find((o) => String(o.id) === String(value))
   const texto = abierto ? q : (sel ? sel.label : '')
   const filtradas = q.trim() ? options.filter((o) => o.label.toLowerCase().includes(q.trim().toLowerCase())) : options
@@ -630,6 +631,7 @@ function Picker({ value, onChange, onAdd, options, placeholder }) {
     <div className="flex gap-2">
       <div className="relative flex-1" ref={ref}>
         <input className="input w-full pr-8" value={texto} placeholder={placeholder}
+          autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name={nameRef.current}
           onFocus={() => { setAbierto(true); setQ('') }}
           onChange={(e) => { setQ(e.target.value); setAbierto(true); if (value) onChange('') }} />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint">▾</span>

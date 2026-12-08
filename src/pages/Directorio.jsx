@@ -81,7 +81,7 @@ export default function Directorio() {
           <p className="mt-3 text-ink-soft">Busca o toca el <b>logo de tu empresa</b> para ir a su plataforma.</p>
           <div className="relative mx-auto mt-6 w-full max-w-md">
             <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca tu empresa…"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca tu empresa…" autoComplete="off"
               className="w-full rounded-xl border border-cloud-line bg-white py-3 pl-11 pr-4 text-sm outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100" />
           </div>
         </div>

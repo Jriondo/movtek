@@ -245,6 +245,7 @@ export default function ClienteForm() {
                     value={vehBusca}
                     onChange={(e) => setVehBusca(e.target.value)}
                     placeholder="🔍 Buscar por placa… (ej. SOP584)"
+                    autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="buscar_placa_cli"
                   />
                   <div className="flex flex-wrap gap-2">
                     {vehiculosMostrar.map((v) => {

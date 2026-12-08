@@ -83,7 +83,7 @@ export default function Vehiculos() {
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="label" htmlFor="f-placa">Placa</label>
-            <input id="f-placa" className="input" value={placa} onChange={(e) => setPlaca(e.target.value)} placeholder="Ej. PBA-4471" />
+            <input id="f-placa" className="input" autoComplete="off" value={placa} onChange={(e) => setPlaca(e.target.value)} placeholder="Ej. PBA-4471" />
           </div>
           <div>
             <label className="label" htmlFor="f-movil">Móvil (N° interno)</label>
