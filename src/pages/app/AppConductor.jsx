@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, listEmpresas, getMantVencNotas, saveMantVencNota } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -33,6 +33,22 @@ export default function AppConductor() {
     try { const s = localStorage.getItem(cacheKey); return s ? JSON.parse(s) : undefined } catch { return undefined }
   })
   const [tardando, setTardando] = useState(false)
+  // Empresa ACTIVA dentro del APK: por defecto la del subdominio, pero el superadmin
+  // puede cambiarla con el selector (ve y atiende cualquier empresa sin salir del APK).
+  const [empresaActiva, setEmpresaActiva] = useState(null)
+  const [todasEmp, setTodasEmp] = useState([])
+  const empresaView = empresaActiva || empresa
+  // El superadmin carga la lista de todas las empresas para poder cambiar.
+  useEffect(() => {
+    if (rolReal !== 'admin') { setTodasEmp([]); return }
+    listEmpresas().then((es) => setTodasEmp(es || [])).catch(() => setTodasEmp([]))
+  }, [rolReal])
+  function cambiarEmpresaApp(id) {
+    const e = todasEmp.find((x) => String(x.id) === String(id))
+    if (!e) return
+    setEmpresaActiva(e)
+    try { if (e.color_primario) applyTheme({ primary: e.color_primario, accent: e.color_acento }) } catch {}
+  }
 
   useEffect(() => {
     // Si no hay copia local, mostramos "Cargando…" con reintento tras 10 s.
@@ -115,18 +131,19 @@ export default function AppConductor() {
   }
   // Mantenimiento → app con Preoperacional y Ficha de mantenimientos (todas las empresas).
   // Si además es propietario o conductor, se le adjunta la app de ese rol (misma ficha por cédula).
+  const selEmp = { empresas: todasEmp, empresaActivaId: empresaView?.id, onCambiarEmpresa: cambiarEmpresaApp }
   if (esMantenimiento) {
     if (propietarioId) {
-      return <HomeFuec empresa={empresa} user={user} propietarioId={propietarioId} esPropietario conductorId={conductorId} onLogout={logout} conMantenimiento />
+      return <HomeFuec empresa={empresaView} user={user} propietarioId={propietarioId} esPropietario conductorId={conductorId} onLogout={logout} conMantenimiento {...selEmp} />
     }
     if (conductorId) {
-      return <Home empresa={empresa} user={user} conductorId={conductorId} onLogout={logout} conMantenimiento />
+      return <Home empresa={empresaView} user={user} conductorId={conductorId} onLogout={logout} conMantenimiento {...selEmp} />
     }
-    return <PanelMantenimiento empresa={empresa} onLogout={logout} />
+    return <PanelMantenimiento empresa={empresaView} onLogout={logout} {...selEmp} />
   }
   // Propietario → app de FUEC. Conductor → app de preoperacional.
   if (esPropietario) {
-    return <HomeFuec empresa={empresa} user={user} propietarioId={propietarioId} esPropietario={esPropietario} conductorId={conductorId} onLogout={logout} />
+    return <HomeFuec empresa={empresaView} user={user} propietarioId={propietarioId} esPropietario={esPropietario} conductorId={conductorId} onLogout={logout} {...selEmp} />
   }
   if (!esConductor && sinAcceso) {
     return (
@@ -140,7 +157,7 @@ export default function AppConductor() {
       </Pantalla>
     )
   }
-  return <Home empresa={empresa} user={user} conductorId={conductorId} onLogout={logout} />
+  return <Home empresa={empresaView} user={user} conductorId={conductorId} onLogout={logout} {...selEmp} />
 }
 
 function Pantalla({ children }) {
@@ -156,6 +173,45 @@ function BotonVolverRol() {
   return (
     <button onClick={() => setVerComo('')} title="Volver a mi rol de administrador"
       className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">↩︎ Mi rol</button>
+  )
+}
+
+// Selector de empresa DENTRO del APK (solo para el superadministrador): le permite ver y
+// atender cualquier empresa sin salir de la app ni volver a la plataforma web.
+function SelectorEmpresaApp({ empresas, empresaActivaId, onCambiarEmpresa }) {
+  const { rolReal } = useAuth()
+  if (rolReal !== 'admin' || !empresas || empresas.length < 2) return null
+  return (
+    <select value={empresaActivaId || ''} onChange={(e) => onCambiarEmpresa?.(e.target.value)} title="Cambiar de empresa"
+      className="truncate rounded-lg bg-white/25 px-2 py-1.5 text-sm font-semibold backdrop-blur" style={{ color: '#fff', maxWidth: 150 }}>
+      {empresas.map((e) => <option key={e.id} value={e.id} style={{ color: '#000' }}>{e.nombre}</option>)}
+    </select>
+  )
+}
+
+// Modal para registrar el estado de un vencimiento de documento: se actualizó o se aplazó, con motivo.
+function ModalNotaVenc({ datos, onClose, onGuardar }) {
+  const { r, estado } = datos
+  const esAct = estado === 'actualizado'
+  const [motivo, setMotivo] = useState(r?.nota?.motivo || '')
+  const [busy, setBusy] = useState(false)
+  async function guardar() { setBusy(true); await onGuardar(r, estado, motivo.trim()) }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
+      <div className="w-full rounded-t-3xl p-5 sm:max-w-md sm:rounded-3xl" style={{ background: 'var(--app-surface)', color: 'var(--app-text)' }} onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold">{esAct ? '📄 El documento se actualizó' : '⏳ El trámite se aplazó'}</h2>
+        <p className="mt-0.5 text-sm" style={{ color: 'var(--app-text-soft)' }}>{r?.placa} · {r?.descripcion}</p>
+        <label className="mt-3 block text-sm font-bold">{esAct ? 'Observación (opcional)' : 'Motivo del aplazamiento'}</label>
+        <textarea rows={3} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface-2)', color: 'var(--app-text)' }}
+          value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={esAct ? 'Ej. SOAT renovado; falta actualizar la fecha en el sistema.' : '¿Por qué se aplazó el trámite?'} />
+        <p className="mt-2 text-[11px]" style={{ color: 'var(--app-text-soft)' }}>Queda visible para el administrador y para mantenimiento. No se quita hasta que cambie la fecha real del documento.</p>
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="flex-1 rounded-xl py-2.5 text-sm font-bold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>Cancelar</button>
+          <button onClick={guardar} disabled={busy || (!esAct && !motivo.trim())}
+            className="flex-1 rounded-xl py-2.5 text-sm font-extrabold text-white" style={{ background: esAct ? '#0e9488' : '#b45309', opacity: (busy || (!esAct && !motivo.trim())) ? 0.6 : 1 }}>{busy ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -273,7 +329,7 @@ const SEEN_KEY = (cid) => `movtek_rutas_vistas_${cid}`
 const getSeen = (cid) => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY(cid)) || '[]')) } catch { return new Set() } }
 const saveSeen = (cid, ids) => { try { localStorage.setItem(SEEN_KEY(cid), JSON.stringify([...ids])) } catch {} }
 
-function Home({ empresa, user, conductorId, onLogout, conMantenimiento }) {
+function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas, empresaActivaId, onCambiarEmpresa }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
   const [vehiculos, setVehiculos] = useState([])
   const [conductor, setConductor] = useState(null)
@@ -431,6 +487,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento }) {
         ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
         : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
       <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
+      <SelectorEmpresaApp empresas={empresas} empresaActivaId={empresaActivaId} onCambiarEmpresa={onCambiarEmpresa} />
       <BotonVolverRol />
       <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
     </header>
@@ -806,7 +863,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
 }
 
 // ---------- APP DE FUEC (propietarios / admin / operativo) ----------
-function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, onLogout, conMantenimiento }) {
+function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, onLogout, conMantenimiento, empresas, empresaActivaId, onCambiarEmpresa }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
   // Un propietario que ADEMÁS es conductor (tiene ficha de conductor vinculada) puede
   // hacer tareas de conductor: Preoperacional y Rutas. El propietario "normal" no las ve.
@@ -1003,6 +1060,7 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
           ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
           : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
         <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
+        <SelectorEmpresaApp empresas={empresas} empresaActivaId={empresaActivaId} onCambiarEmpresa={onCambiarEmpresa} />
         <BotonVolverRol />
         <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>
       </header>
@@ -1103,7 +1161,7 @@ function FiltroFecha({ f, primary }) {
 //   2) Ficha de mantenimientos: registrar y ver todos los mantenimientos programados.
 // Se usa como app completa (solo mecánico) o embebido en la app del propietario/conductor
 // cuando el mecánico también tiene esa ficha. Si viene `onBack`, muestra "← Volver".
-function PanelMantenimiento({ empresa, onLogout, onBack }) {
+function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActivaId, onCambiarEmpresa }) {
   const { actualizarPassword, nombreUsuario, user } = useAuth()
   const [avisoPush, setAvisoPush] = useState('')
   // Activa las notificaciones push (llegan al teléfono aunque esté fuera de la app).
@@ -1139,6 +1197,8 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
   const [modalAsignar, setModalAsignar] = useState(null)     // base para ModalMant (asignar/programar)
   const [modalResultado, setModalResultado] = useState(null) // accion para ModalResultado (registrar hecho)
   const [modal, setModal] = useState('')
+  const [vencNotas, setVencNotas] = useState({})             // notas de vencimientos (actualizó/aplazó)
+  const [notaModal, setNotaModal] = useState(null)           // { r, estado } al marcar un vencimiento
   const fRealiz = usePeriodo()   // filtro de fecha: preoperacionales realizadas
   const fNov = usePeriodo()      // filtro de fecha: novedades
   const fMant = usePeriodo()     // filtro de fecha: mantenimientos
@@ -1149,13 +1209,15 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
   async function cargar() {
     setCargando(true)
     // Todas las consultas en paralelo (más rápido que una tras otra).
-    const [vs, planes, preops] = await Promise.all([
+    const [vs, planes, preops, notas] = await Promise.all([
       listVehiculos({ empresaId: empresa.id }).catch(() => []),
       listMantPlan({ empresaId: empresa.id }).catch(() => []),
       listPreoperacionales({ empresaId: empresa.id }).catch(() => []),
+      getMantVencNotas().catch(() => ({})),
     ])
     setVehiculos(vs)
     setPlanes(planes)
+    setVencNotas(notas || {})
     const km = {}
     for (const r of preops) {
       if (!r.kilometraje) continue
@@ -1197,7 +1259,14 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
     .sort((a, b) => String(fechaDePlan(b)).localeCompare(String(fechaDePlan(a)))), [planes, vehiculos, fMant.periodo, fMant.valor])
 
   // Vencimientos de documentos de los vehículos como mantenimientos "por hacer" (automáticos).
-  const virtuales = useMemo(() => derivarVencimientos(vehiculos, planes), [vehiculos, planes])
+  const virtuales = useMemo(() => derivarVencimientos(vehiculos, planes, vencNotas), [vehiculos, planes, vencNotas])
+  // Guarda la nota del vencimiento (se actualizó / se aplazó) con su motivo, compartida para todos.
+  async function guardarNotaVenc(r, estado, motivo) {
+    const campo = r.origen_venc
+    const res = await saveMantVencNota({ vehiculoId: r.vehiculo_id, campo, estado, motivo, por: nombreUsuario || 'Mantenimiento', fechaDoc: r.fecha_programada }).catch(() => null)
+    if (res?.notas) setVencNotas(res.notas)
+    setNotaModal(null)
+  }
   const vencFiltrados = useMemo(() => virtuales.filter((r) => fMant.pasa(r.fecha_programada)), [virtuales, fMant.periodo, fMant.valor])
   // Ocultar los vencimientos SOLO por el día de hoy: se guarda la fecha; mañana vuelven solos.
   const VENC_HIDE_KEY = `movtek_mant_venc_oculto_${empresa?.id}`
@@ -1242,6 +1311,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
             ? <img src={empresa.logo_url} alt="" className="h-9 w-auto max-w-[120px] rounded-lg bg-white/90 object-contain p-0.5 drop-shadow" />
             : <span className="font-display text-lg font-extrabold">{empresa?.nombre}</span>}
       <button onClick={() => setModal('pass')} className="ml-auto rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur" title="Cambiar contraseña">🔑</button>
+      <SelectorEmpresaApp empresas={empresas} empresaActivaId={empresaActivaId} onCambiarEmpresa={onCambiarEmpresa} />
       <BotonVolverRol />
       {onLogout && <button onClick={onLogout} className="rounded-lg bg-white/25 px-3 py-1.5 text-sm font-semibold backdrop-blur">Salir</button>}
     </header>
@@ -1443,8 +1513,26 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
                       <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-extrabold" style={{ background: e.bg, color: e.color }}>{e.txt}</span>
                     </div>
                     <p className="mt-1 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>📄 {r.descripcion}</p>
-                    <button onClick={() => setModalAsignar({ placa: r.placa, vehiculo_id: r.vehiculo_id, tipo: r.tipo, fecha_programada: r.fecha_programada, descripcion: r.descripcion })}
-                      className="mt-2 w-full rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: primary }}>➕ Programar seguimiento</button>
+                    {r.nota && (
+                      <div className="mt-2 rounded-lg px-3 py-2 text-xs" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>
+                        <b style={{ color: r.nota.estado === 'actualizado' ? '#9ff0c2' : '#ffd98a' }}>
+                          {r.nota.estado === 'actualizado' ? '📄 Documento actualizado' : '⏳ Trámite aplazado'}
+                        </b>
+                        {r.nota.motivo ? <> — {r.nota.motivo}</> : ''}
+                        <span className="block text-[11px]" style={{ color: 'var(--app-text-soft)' }}>{r.nota.por ? `${r.nota.por} · ` : ''}{r.nota.fecha ? fFecha(r.nota.fecha) : ''}</span>
+                      </div>
+                    )}
+                    <div className="mt-2 grid grid-cols-2 gap-1.5">
+                      <button onClick={() => setNotaModal({ r, estado: 'actualizado' })}
+                        className="rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: 'linear-gradient(135deg,#17d36f,#0e9488)' }}>📄 Se actualizó</button>
+                      <button onClick={() => setNotaModal({ r, estado: 'aplazado' })}
+                        className="rounded-lg py-2 text-xs font-extrabold" style={{ background: '#f59e0b', color: '#3a2600' }}>⏳ Se aplazó</button>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-3">
+                      <button onClick={() => setModalAsignar({ placa: r.placa, vehiculo_id: r.vehiculo_id, tipo: r.tipo, fecha_programada: r.fecha_programada, descripcion: r.descripcion })}
+                        className="text-xs font-bold" style={{ color: 'rgb(var(--brand-600))' }}>➕ Programar seguimiento</button>
+                      {r.nota && <button onClick={() => guardarNotaVenc(r, '', '')} className="ml-auto text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Quitar estado</button>}
+                    </div>
                   </div>
                 )
               })}
@@ -1499,6 +1587,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack }) {
         </div>
         {modalAsignar && <ModalMant empresa={empresa} base={modalAsignar} vehiculos={vehiculos} onClose={() => setModalAsignar(null)} onSaved={onSavedModal} />}
         {modalResultado && <ModalResultado empresa={empresa} accion={modalResultado} vehiculos={vehiculos} onClose={() => setModalResultado(null)} onSaved={onSavedModal} />}
+        {notaModal && <ModalNotaVenc datos={notaModal} onClose={() => setNotaModal(null)} onGuardar={guardarNotaVenc} />}
         {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
       </div>
     )

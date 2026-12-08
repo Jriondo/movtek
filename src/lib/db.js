@@ -299,6 +299,42 @@ export async function saveCatalogoVeh(cat) {
   return { ok: true, nube: false }
 }
 
+// --- Notas de los vencimientos de documentos (módulo de mantenimiento) ---
+// Cuando mantenimiento marca que un documento "se actualizó" o "se aplazó" (con motivo),
+// se guarda aquí para que lo vea TODO el mundo (admin y rol de mantenimiento). Es GLOBAL,
+// en la columna ajustes.mant_venc_notas (JSON). Si la columna no existe aún, queda local
+// como respaldo (en ese dispositivo) hasta que se corra el SQL.
+// Estructura: { "<vehiculoId>:<campo>": { estado, motivo, fecha, por, fechaDoc } }
+const LS_KEY_VENC_NOTAS = 'movtek_mant_venc_notas'
+export async function getMantVencNotas() {
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error } = await supabase.from('ajustes').select('mant_venc_notas').eq('id', 1).limit(1)
+      if (!error && data && data[0] && data[0].mant_venc_notas && typeof data[0].mant_venc_notas === 'object') {
+        try { localStorage.setItem(LS_KEY_VENC_NOTAS, JSON.stringify(data[0].mant_venc_notas)) } catch {}
+        return data[0].mant_venc_notas
+      }
+    } catch {}
+  }
+  try { return JSON.parse(localStorage.getItem(LS_KEY_VENC_NOTAS) || '{}') } catch { return {} }
+}
+export async function saveMantVencNota({ vehiculoId, campo, estado, motivo, por, fechaDoc }) {
+  const key = `${vehiculoId}:${campo}`
+  const actual = await getMantVencNotas()
+  const next = { ...(actual || {}) }
+  if (estado) next[key] = { estado, motivo: motivo || '', fecha: fechaLocalISO(), por: por || '', fechaDoc: fechaDoc || '' }
+  else delete next[key]
+  try { localStorage.setItem(LS_KEY_VENC_NOTAS, JSON.stringify(next)) } catch {}
+  if (isSupabaseConfigured) {
+    try {
+      const { error } = await supabase.from('ajustes').upsert({ id: 1, mant_venc_notas: next })
+      if (error) throw error
+      return { ok: true, nube: true, notas: next }
+    } catch { return { ok: true, nube: false, notas: next } }
+  }
+  return { ok: true, nube: false, notas: next }
+}
+
 export async function deleteEmpresa(id) {
   if (id === 'movtek') return
   if (isSupabaseConfigured) {

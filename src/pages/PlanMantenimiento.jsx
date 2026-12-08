@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   listMantPlan, saveMantPlan, deleteMantPlan, listVehiculos, fechaLocalISO,
   getMantPreguntas, saveMantPreguntas, MANT_PREGUNTAS_DEFAULT, propietarioTieneVehiculo,
-  notificarMantenimientoNuevo,
+  notificarMantenimientoNuevo, getMantVencNotas, saveMantVencNota,
 } from '../lib/db'
 import { activarPushUsuario } from '../lib/push'
 import { subirEvidenciaMant } from '../lib/storage'
@@ -55,7 +55,7 @@ function vencPill(dias) {
 }
 const fFechaCortaVenc = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/')
 // Genera las tarjetas automáticas a partir de los vencimientos de cada vehículo activo.
-export function derivarVencimientos(vehiculos, rowsReales) {
+export function derivarVencimientos(vehiculos, rowsReales, notas = {}) {
   const reales = rowsReales || []
   const out = []
   for (const v of (vehiculos || [])) {
@@ -71,12 +71,16 @@ export function derivarVencimientos(vehiculos, rowsReales) {
         String(r.vehiculo_id || '') === String(v.id || '') &&
         (r.descripcion || '').toLowerCase().includes(etq.toLowerCase()))
       if (yaProgramado) continue
+      // Nota de mantenimiento (se actualizó / se aplazó). Solo vale si es para ESTA fecha del
+      // documento: si la fecha real del documento cambió, la nota queda obsoleta y se ignora.
+      const n = (notas || {})[`${v.id}:${campo}`]
+      const nota = (n && String(n.fechaDoc || '').slice(0, 10) === String(fecha).slice(0, 10)) ? n : null
       out.push({
-        id: `venc:${v.id}:${campo}`, virtual: true, origen_venc: campo,
+        id: `venc:${v.id}:${campo}`, virtual: true, origen_venc: campo, etq,
         vehiculo_id: v.id, placa: v.placa || '', numero_interno: v.numero_interno || '',
         tipo: 'Preventivo', fecha_programada: String(fecha).slice(0, 10),
         descripcion: `Renovar ${etq} — vence ${fFechaCortaVenc(fecha)}`,
-        estado_caso: 'abierto', resultado: '', dias,
+        estado_caso: 'abierto', resultado: '', dias, nota,
       })
     }
   }
@@ -110,7 +114,7 @@ const numVal = (s) => { const d = soloDigitos(s); return d ? parseInt(d, 10) : 0
 
 export default function PlanMantenimiento() {
   const { empresa } = useEmpresa() || {}
-  const { esAdmin, esPropietario, esMantenimiento, propietarioId, rol, user } = useAuth()
+  const { esAdmin, esPropietario, esMantenimiento, propietarioId, rol, user, nombreUsuario } = useAuth()
   const puedeGestionar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
   const puedeRegistrar = true  // cualquiera que vea el módulo puede registrar uno ya hecho
   const puedeEditarPreguntas = esAdmin || rol === 'admin_empresa'
@@ -140,6 +144,8 @@ export default function PlanMantenimiento() {
   const [modalPreg, setModalPreg] = useState(false)
   const [accion, setAccion] = useState(null)     // { r, tipo:'realizado'|'no_realizado'|'aplazado' }
   const [avisoPush, setAvisoPush] = useState('') // estado del botón "Activar avisos" (mantenimiento)
+  const [vencNotas, setVencNotas] = useState({}) // notas de vencimientos (actualizó/aplazó)
+  const [notaModal, setNotaModal] = useState(null) // { r, estado } al marcar un vencimiento
 
   async function activarAvisos() {
     setAvisoPush('⏳ Activando avisos…')
@@ -157,10 +163,18 @@ export default function PlanMantenimiento() {
   async function cargar() {
     setCargando(true)
     setRows(await listMantPlan({ empresaId: empresa?.id }).catch(() => []))
+    setVencNotas(await getMantVencNotas().catch(() => ({})))
     setCargando(false)
   }
   useEffect(() => { cargarVeh() }, [empresa?.id])
   useEffect(() => { cargar() }, [empresa?.id])
+
+  // Guarda el estado del vencimiento (se actualizó / se aplazó) con su motivo; compartido para todos.
+  async function guardarNotaVenc(r, estado, motivo) {
+    const res = await saveMantVencNota({ vehiculoId: r.vehiculo_id, campo: r.origen_venc, estado, motivo, por: nombreUsuario || 'Administrador', fechaDoc: r.fecha_programada }).catch(() => null)
+    if (res?.notas) setVencNotas(res.notas)
+    setNotaModal(null)
+  }
   useEffect(() => { getMantPreguntas(empresa?.id).then(setPreguntas).catch(() => setPreguntas([])) }, [empresa?.id])
 
   // Exporta a Excel los mantenimientos filtrados (con el detalle de las respuestas).
@@ -199,7 +213,7 @@ export default function PlanMantenimiento() {
   }
 
   // Vencimientos de documentos de los vehículos convertidos en tarjetas "por realizar".
-  const virtuales = useMemo(() => derivarVencimientos(vehiculos, rows), [vehiculos, rows])
+  const virtuales = useMemo(() => derivarVencimientos(vehiculos, rows, vencNotas), [vehiculos, rows, vencNotas])
 
   const filtrados = useMemo(() => {
     let base = incluirVenc ? [...rows, ...virtuales] : rows
@@ -329,12 +343,27 @@ export default function PlanMantenimiento() {
                     <span className={`pill flex-none ${info.cls}`}>{info.txt}</span>
                   </div>
                   {r.virtual ? (
-                    puedeGestionar && (
-                      <div className="mt-3">
-                        <button onClick={() => programarVenc(r)} className="w-full rounded-xl bg-brand-500 py-2 text-sm font-extrabold text-white hover:bg-brand-600">➕ Programar este mantenimiento</button>
-                        <p className="mt-1.5 text-[11px] text-ink-faint">Se agregó solo por el vencimiento del documento. Prográmalo para hacerle seguimiento (responsable, resultado, evidencia).</p>
-                      </div>
-                    )
+                    <div className="mt-3">
+                      {r.nota && (
+                        <div className={`rounded-lg px-3 py-2 text-xs ${r.nota.estado === 'actualizado' ? 'bg-mint-500/15 text-mint-700' : 'bg-amber-400/15 text-amber-700'}`}>
+                          <b>{r.nota.estado === 'actualizado' ? '📄 Documento actualizado' : '⏳ Trámite aplazado'}</b>{r.nota.motivo ? ` — ${r.nota.motivo}` : ''}
+                          <span className="block text-[11px] text-ink-faint">{r.nota.por ? `${r.nota.por} · ` : ''}{r.nota.fecha || ''}</span>
+                        </div>
+                      )}
+                      {puedeGestionar && (
+                        <>
+                          <div className="mt-2 grid grid-cols-2 gap-2">
+                            <button onClick={() => setNotaModal({ r, estado: 'actualizado' })} className="rounded-xl bg-mint-500 py-2 text-xs font-extrabold text-white hover:bg-mint-600">📄 Se actualizó</button>
+                            <button onClick={() => setNotaModal({ r, estado: 'aplazado' })} className="rounded-xl bg-amber-500 py-2 text-xs font-extrabold text-white hover:bg-amber-600">⏳ Se aplazó</button>
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-3">
+                            <button onClick={() => programarVenc(r)} className="text-xs font-bold text-brand-600 hover:underline">➕ Programar seguimiento</button>
+                            {r.nota && <button onClick={() => guardarNotaVenc(r, '', '')} className="ml-auto text-xs font-bold text-ink-faint hover:text-ink">Quitar estado</button>}
+                          </div>
+                        </>
+                      )}
+                      {!r.nota && <p className="mt-1.5 text-[11px] text-ink-faint">Se agregó solo por el vencimiento del documento. Queda hasta que cambie la fecha real del documento.</p>}
+                    </div>
                   ) : (
                   <>
                   {!cerrado && (
@@ -386,11 +415,15 @@ export default function PlanMantenimiento() {
                       <td className="whitespace-nowrap px-3 py-2.5 font-bold">{r.placa || '—'}</td>
                       <td className="whitespace-nowrap px-3 py-2.5">{r.tipo || '—'}</td>
                       <td className="px-3 py-2.5 max-w-[220px]">{r.descripcion || '—'}{r.virtual && <span className="ml-1 whitespace-nowrap rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-600">📄 automático</span>}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5">{r.virtual ? 'Por realizar' : (cerrado ? 'Cerrado' : 'Abierto')}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{r.virtual ? (r.nota ? (r.nota.estado === 'actualizado' ? 'Actualizado' : 'Aplazado') : 'Por realizar') : (cerrado ? 'Cerrado' : 'Abierto')}</td>
                       <td className="whitespace-nowrap px-3 py-2.5"><span className={`pill ${info.cls}`}>{info.txt}</span></td>
                       <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{r.fecha_ejecucion || '—'}</td>
                       <td className="px-3 py-2.5 max-w-[220px]">
-                        <span>{(r.resultado && r.resultado !== 'realizado') ? (r.motivo || '—') : '—'}</span>
+                        {r.virtual
+                          ? (r.nota
+                              ? <span className={r.nota.estado === 'actualizado' ? 'text-mint-700' : 'text-amber-700'}><b>{r.nota.estado === 'actualizado' ? 'Documento actualizado' : 'Trámite aplazado'}</b>{r.nota.motivo ? ` — ${r.nota.motivo}` : ''}{r.nota.por ? <span className="block text-[11px] text-ink-faint">{r.nota.por} · {r.nota.fecha || ''}</span> : ''}</span>
+                              : <span className="text-ink-faint">—</span>)
+                          : <span>{(r.resultado && r.resultado !== 'realizado') ? (r.motivo || '—') : '—'}</span>}
                         {Array.isArray(r.historial_aplazos) && r.historial_aplazos.length > 0 && (
                           <div className="mt-1 border-t border-amber-400/30 pt-1">
                             <p className="text-[11px] font-bold text-amber-700">⏳ Aplazado {r.historial_aplazos.length} {r.historial_aplazos.length === 1 ? 'vez' : 'veces'}:</p>
@@ -409,7 +442,16 @@ export default function PlanMantenimiento() {
                       {puedeGestionar && (
                         <td className="whitespace-nowrap px-3 py-2.5 text-right">
                           {(() => {
-                            if (r.virtual) return <button onClick={() => programarVenc(r)} className="font-bold text-brand-600" title="Programarlo como mantenimiento para hacerle seguimiento">➕ Programar</button>
+                            if (r.virtual) return (
+                              <div className="flex flex-col items-end gap-1">
+                                <div className="flex gap-1.5">
+                                  <button onClick={() => setNotaModal({ r, estado: 'actualizado' })} className="rounded bg-mint-500 px-2 py-1 text-xs font-bold text-white hover:bg-mint-600" title="El documento ya se renovó/actualizó">📄 Actualizó</button>
+                                  <button onClick={() => setNotaModal({ r, estado: 'aplazado' })} className="rounded bg-amber-500 px-2 py-1 text-xs font-bold text-white hover:bg-amber-600" title="El trámite se aplazó">⏳ Aplazó</button>
+                                </div>
+                                <button onClick={() => programarVenc(r)} className="text-xs font-bold text-brand-600" title="Programarlo como mantenimiento para hacerle seguimiento">➕ Programar</button>
+                                {r.nota && <button onClick={() => guardarNotaVenc(r, '', '')} className="text-xs font-bold text-ink-faint hover:text-ink">Quitar estado</button>}
+                              </div>
+                            )
                             if (cerrado && !esAdmin) return <span className="text-ink-faint" title="Caso cerrado: no editable">🔒</span>
                             return <>
                               {!cerrado && <button onClick={() => setModal(r)} className="mr-2 font-bold text-brand-600">Editar</button>}
@@ -431,6 +473,32 @@ export default function PlanMantenimiento() {
       {modal && <ModalMant empresa={empresa} base={modal} vehiculos={vehiculos} onClose={() => setModal(null)} onSaved={() => { setModal(null); cargar() }} />}
       {modalPreg && <ModalPreguntas empresa={empresa} onClose={() => setModalPreg(false)} />}
       {accion && <ModalResultado empresa={empresa} accion={accion} vehiculos={vehiculos} onClose={() => setAccion(null)} onSaved={() => { setAccion(null); cargar() }} />}
+      {notaModal && <ModalNotaVenc datos={notaModal} onClose={() => setNotaModal(null)} onGuardar={guardarNotaVenc} />}
+    </div>
+  )
+}
+
+// ---------- Estado de un vencimiento de documento: se actualizó / se aplazó + motivo ----------
+function ModalNotaVenc({ datos, onClose, onGuardar }) {
+  const { r, estado } = datos
+  const esAct = estado === 'actualizado'
+  const [motivo, setMotivo] = useState(r?.nota?.motivo || '')
+  const [busy, setBusy] = useState(false)
+  async function guardar() { setBusy(true); await onGuardar(r, estado, motivo.trim()) }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="card w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold text-ink">{esAct ? '📄 El documento se actualizó' : '⏳ El trámite se aplazó'}</h2>
+        <p className="mt-0.5 text-sm text-ink-soft">{r?.placa} · {r?.descripcion}</p>
+        <label className="label mt-3">{esAct ? 'Observación (opcional)' : 'Motivo del aplazamiento'}</label>
+        <textarea className="input mt-1 h-20" value={motivo} onChange={(e) => setMotivo(e.target.value)}
+          placeholder={esAct ? 'Ej. SOAT renovado; falta actualizar la fecha en el sistema.' : '¿Por qué se aplazó el trámite?'} />
+        <p className="mt-2 text-xs text-ink-faint">Queda visible para el administrador y para mantenimiento. No se quita hasta que cambie la fecha real del documento.</p>
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
+          <button onClick={guardar} disabled={busy || (!esAct && !motivo.trim())} className="btn-primary">{busy ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      </div>
     </div>
   )
 }
