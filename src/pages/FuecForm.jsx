@@ -15,7 +15,7 @@ import FechaInput from '../components/FechaInput'
 import { aMayus } from '../lib/mayus'
 
 const ESTRATEGIAS = ['N/A', 'CONSORCIO', 'CONVENIO', 'UNIÓN TEMPORAL']
-const TIPOS_DOC = ['Cédula de ciudadanía', 'NIT', 'Cédula de extranjería', 'Pasaporte', 'Tarjeta de identidad']
+const TIPOS_DOC = ['Cédula de ciudadanía', 'NIT', 'Cédula de extranjería', 'Pasaporte', 'PPT (Permiso por Protección Temporal)', 'Tarjeta de identidad']
 const OCASIONAL_VACIO = { tipo_documento: '', documento: '', nombre: '', responsable: true, direccion: '', telefono: '', empresa_nombre: '', empresa_nit: '' }
 
 // Se usa en la plataforma (rutas) y también DENTRO de la app del propietario

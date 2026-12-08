@@ -16,7 +16,7 @@ const VACIO = {
   via_tipo: 'Calle', via_num: '', placa1: '', placa2: '', complemento: '',
 }
 
-const TIPOS_ID = ['Cédula', 'Cédula de extranjería', 'Pasaporte', 'RUC', 'NIT']
+const TIPOS_ID = ['Cédula', 'Cédula de extranjería', 'Pasaporte', 'PPT (Permiso por Protección Temporal)', 'RUC', 'NIT']
 const TIPOS_VIA = ['Calle', 'Carrera', 'Avenida', 'Diagonal', 'Transversal', 'Km']
 
 const componerDireccion = (f) => {

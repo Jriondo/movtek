@@ -19,7 +19,7 @@ const VACIO = {
   existen_comparendos: 'NO', ultima_revision_comparendos: '',
 }
 
-const TIPOS_ID = ['Cédula de ciudadanía', 'Cédula de extranjería', 'Pasaporte', 'NIT']
+const TIPOS_ID = ['Cédula de ciudadanía', 'Cédula de extranjería', 'Pasaporte', 'PPT (Permiso por Protección Temporal)', 'NIT']
 const CATEGORIAS = ['A1', 'A2', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
 
 export default function ConductorForm() {

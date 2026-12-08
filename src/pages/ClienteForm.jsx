@@ -21,7 +21,7 @@ const VACIO = {
   via_tipo: 'Calle', via_num: '', placa1: '', placa2: '', complemento: '',
 }
 
-const TIPOS_ID = ['Cédula', 'RUC', 'Pasaporte', 'Cédula de extranjería', 'NIT']
+const TIPOS_ID = ['Cédula', 'RUC', 'Pasaporte', 'Cédula de extranjería', 'PPT (Permiso por Protección Temporal)', 'NIT']
 const TIPOS_VIA = ['Calle', 'Carrera', 'Avenida', 'Diagonal', 'Transversal', 'Km']
 const TABS = ['Datos básicos', 'Datos contrato', 'Datos responsable']
 
