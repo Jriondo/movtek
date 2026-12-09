@@ -6,6 +6,36 @@ import { SLUG_EMPRESA, BASENAME } from '../lib/baseUrl'
 // Para que el correo salga con la marca de la empresa DESDE DONDE se pidió (clave en multi-empresa).
 const EMP_Q = SLUG_EMPRESA ? `?emp=${SLUG_EMPRESA}` : ''
 
+// Señales de que la URL abierta es un enlace de RECUPERAR contraseña. Supabase puede
+// devolver el dato en la consulta (?token_hash=...&type=recovery) o en el fragmento
+// (#access_token=...&type=recovery) según el flujo, y si el dominio no está en la lista
+// blanca puede dejarlo caer en la portada en vez de /nueva-password.
+function urlEsRecuperacion() {
+  try {
+    const s = window.location.search || ''
+    const h = window.location.hash || ''
+    return /[?&]type=recovery/.test(s) || /[#&]type=recovery/.test(h) || /[?&]token_hash=/.test(s)
+  } catch { return false }
+}
+// ¿Ya estamos en la pantalla de nueva contraseña?
+function enNuevaPassword() {
+  try { return /\/nueva-password(\/|$)/.test(window.location.pathname || '') } catch { return false }
+}
+// Lleva SIEMPRE a /nueva-password (conservando el token del enlace si viene como
+// token_hash). Así el enlace de recuperar NUNCA entra directo a la plataforma con la
+// sesión de recuperación, aunque Supabase lo haya dejado en otra ruta.
+function irANuevaPassword() {
+  try {
+    if (enNuevaPassword()) return
+    const base = (BASENAME && BASENAME !== '/') ? BASENAME : ''
+    const m = (window.location.search || '').match(/[?&]token_hash=([^&#]+)/)
+    const th = m ? `token_hash=${m[1]}` : ''
+    const emp = SLUG_EMPRESA ? `emp=${SLUG_EMPRESA}` : ''
+    const qs = [emp, th].filter(Boolean).join('&')
+    window.location.replace(`${base}/nueva-password${qs ? `?${qs}` : ''}`)
+  } catch {}
+}
+
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
@@ -79,6 +109,10 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (isSupabaseConfigured) {
+      // ENLACE DE RECUPERAR CONTRASEÑA: si la URL es de recuperación y no estamos ya en
+      // /nueva-password, lo mandamos ahí ANTES de leer la sesión. Así el enlace nunca
+      // "entra" a la plataforma con la sesión de recuperación; siempre cambia la clave.
+      if (urlEsRecuperacion() && !enNuevaPassword()) { irANuevaPassword(); return }
       // Tope de seguridad: si la sesión tarda, no dejamos la app colgada en "Cargando".
       const safety = setTimeout(() => setLoading(false), 6000)
       ;(async () => {
@@ -105,6 +139,9 @@ export function AuthProvider({ children }) {
         } catch { clearTimeout(safety); setLoading(false) }
       })()
       const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+        // Si Supabase detecta el token de recuperación (evento PASSWORD_RECOVERY), lo
+        // llevamos a /nueva-password en vez de dejarlo "entrar" a la plataforma.
+        if (_e === 'PASSWORD_RECOVERY' && !enNuevaPassword()) { irANuevaPassword(); return }
         const u = session?.user ?? null
         setUser(u); cargarRol(u)
       })
