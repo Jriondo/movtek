@@ -32,6 +32,24 @@ export const supabase = isSupabaseConfigured
   ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storage: authStorage() } })
   : null
 
+// ¿Hay una sesión de Supabase guardada en ESTE dispositivo? (token restaurándose).
+// Sirve para que, al REFRESCAR, no saquemos al usuario al login mientras Supabase aún
+// está leyendo/renovando el token (típico en celular con red lenta).
+export function haySesionGuardada() {
+  try {
+    const buscar = (st) => {
+      if (!st) return false
+      for (let i = 0; i < st.length; i++) {
+        const k = st.key(i)
+        // La clave es "sb-<ref>-auth-token" (a veces troceada: ...-auth-token.0 / .1).
+        if (k && /-auth-token(\.\d+)?$/.test(k)) { const v = st.getItem(k); if (v && v.length > 20) return true }
+      }
+      return false
+    }
+    return buscar(window.localStorage) || buscar(window.sessionStorage)
+  } catch { return false }
+}
+
 // Cliente auxiliar (sin persistir sesión): para crear accesos de otros usuarios
 // sin tocar la sesión del administrador que está conectado.
 export const supabaseAux = isSupabaseConfigured

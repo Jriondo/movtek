@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { useEmpresa } from './context/EmpresaContext'
 import { slugify } from './lib/db'
+import { haySesionGuardada } from './lib/supabase'
 import { SLUG_URL, SLUG_EMPRESA } from './lib/baseUrl'
 import { esStandalone } from './lib/pwa'
 import Layout from './components/Layout'
@@ -83,6 +84,11 @@ function Protected({ children }) {
   // Tope de seguridad: aunque la empresa correcta tarde, renderizamos tras 2 s (no colgar).
   const [topeEmpresa, setTopeEmpresa] = useState(false)
   useEffect(() => { const t = setTimeout(() => setTopeEmpresa(true), 2000); return () => clearTimeout(t) }, [])
+  // GRACIA AL REFRESCAR: si hay sesión guardada en el dispositivo pero todavía no se
+  // resolvió el usuario (red lenta), damos unos segundos más antes de decidir. Así al
+  // refrescar NO se saca al usuario al login por un restablecimiento que aún va en camino.
+  const [graciaSesion, setGraciaSesion] = useState(true)
+  useEffect(() => { const t = setTimeout(() => setGraciaSesion(false), 9000); return () => clearTimeout(t) }, [])
   if (loading) return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
   // El conductor usa la app simple. El de mantenimiento usa la app SOLO dentro del APK instalado;
   // en la plataforma web ve el panel normal (menú lateral), como admin/operativo.
@@ -91,6 +97,11 @@ function Protected({ children }) {
     return <Navigate to="/app" replace />
   }
   if (!user) {
+    // Si HAY sesión guardada en el dispositivo, es que todavía se está restaurando
+    // (al refrescar en red lenta): esperamos en "Cargando…" en vez de sacar al login.
+    if (haySesionGuardada() && graciaSesion) {
+      return <div className="grid h-full place-items-center text-ink-faint">Cargando…</div>
+    }
     // Dentro de una empresa (subdominio o /e/slug) mostramos su login con marca; en Movtek, el login general.
     if (SLUG_EMPRESA) return <AccesoEmpresa />
     return <Navigate to="/login" replace />
