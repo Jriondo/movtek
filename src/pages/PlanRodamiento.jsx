@@ -107,6 +107,29 @@ export default function PlanRodamiento() {
     return [...res].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.hora_inicial || '').localeCompare(b.hora_inicial || ''))
   }, [servicios, q, estadoF, esPropietario, propietarioId, vehiculos])
 
+  // IDs de servicios cancelados que YA fueron reprogramados (otro servicio apunta a ellos).
+  const reprogramadas = useMemo(() => new Set(servicios.map((s) => s.reprograma_de).filter(Boolean).map(String)), [servicios])
+  // Mapa id -> servicio (para mostrar "reprograma la ruta del ..." en el servicio nuevo).
+  const servPorId = useMemo(() => { const m = {}; servicios.forEach((s) => { m[String(s.id)] = s }); return m }, [servicios])
+  // Cuántos servicios NO realizados están pendientes de reprogramar (en lo que se ve).
+  const pendientesReprogramar = useMemo(
+    () => filtrados.filter((s) => s.estado === 'cancelado' && !reprogramadas.has(String(s.id))).length,
+    [filtrados, reprogramadas])
+
+  // Abre el formulario para reprogramar un servicio NO realizado: crea uno NUEVO con los
+  // datos de la ruta prellenados (conductor/placa en blanco), sin tocar el cancelado.
+  function reprogramarServicio(s) {
+    setModalServ({
+      reprograma_de: s.id,
+      _repro_origen: s,
+      fecha: fechaLocalISO(),
+      ruta: s.ruta || '', ruta_id: s.ruta_id || '', origen: s.origen || '', destino: s.destino || '',
+      empresa_cliente: s.empresa_cliente || '', clase: s.clase || '', descripcion: s.descripcion || '',
+      hora_inicial: hhmm(s.hora_inicial), hora_final: '',
+      conductor_id: '', conductor_nombre: '', placa: '', estado: 'programado',
+    })
+  }
+
   async function borrarServicio(id) {
     if (!confirm('¿Eliminar este servicio del cronograma?')) return
     await deleteRodamiento(id); cargarServicios()
@@ -192,9 +215,16 @@ export default function PlanRodamiento() {
 
           {cargando ? <p className="text-ink-faint">Cargando…</p> : (
             <>
+              {puedeEditar && pendientesReprogramar > 0 && (
+                <div className="mb-3 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800">
+                  🔁 {pendientesReprogramar} servicio{pendientesReprogramar > 1 ? 's' : ''} no realizado{pendientesReprogramar > 1 ? 's' : ''} pendiente{pendientesReprogramar > 1 ? 's' : ''} de reprogramar.
+                </div>
+              )}
               {/* TARJETAS (celular) */}
               <div className="flex flex-col gap-3 md:hidden">
-                {filtrados.map((s) => <TarjetaServicio key={s.id} s={s} puedeEditar={puedeEditar} esAdmin={esAdmin} onEdit={() => setModalServ(s)} onDelete={() => borrarServicio(s.id)} />)}
+                {filtrados.map((s) => <TarjetaServicio key={s.id} s={s} puedeEditar={puedeEditar} esAdmin={esAdmin}
+                  reprogramada={reprogramadas.has(String(s.id))} origen={s.reprograma_de ? servPorId[String(s.reprograma_de)] : null}
+                  onEdit={() => setModalServ(s)} onDelete={() => borrarServicio(s.id)} onReprogramar={() => reprogramarServicio(s)} />)}
                 {filtrados.length === 0 && (
                   <div className="card p-8 text-center text-ink-soft">
                     {puedeEditar ? 'Sin servicios en este periodo. Usa "+ Servicio" para agregar al cronograma.' : 'No hay servicios en este periodo.'}
@@ -246,14 +276,21 @@ export default function PlanRodamiento() {
                             ? <span className="text-coral-600">{s.motivo_cancelacion || 'Sin especificar'}</span>
                             : s.novedad
                               ? <span className="text-amber-700">{s.novedad}</span>
-                              : <span className="text-ink-faint">—</span>}
+                              : s.reprograma_de && servPorId[String(s.reprograma_de)]
+                                ? <span className="text-ink-faint italic">↩︎ reprograma del {servPorId[String(s.reprograma_de)].fecha}</span>
+                                : <span className="text-ink-faint">—</span>}
                         </td>
                         <td className="whitespace-nowrap px-2 py-1.5 text-right">
                           {(() => {
-                            const realizado = s.estado !== 'cancelado' && !!s.hora_final
+                            const cancelado = s.estado === 'cancelado'
+                            const realizado = !cancelado && !!s.hora_final
                             const editar = puedeEditar && !realizado
-                            if (!editar && !esAdmin) return <span className="text-ink-faint" title={realizado ? 'Servicio realizado' : ''}>{realizado ? '🔒' : '—'}</span>
+                            const yaReprog = reprogramadas.has(String(s.id))
+                            const puedeReprog = puedeEditar && cancelado && !yaReprog
+                            if (!editar && !esAdmin && !puedeReprog) return <span className="text-ink-faint" title={realizado ? 'Servicio realizado' : ''}>{realizado ? '🔒' : (cancelado && yaReprog ? '↻ Reprogramada' : '—')}</span>
                             return <>
+                              {puedeReprog && <button onClick={() => reprogramarServicio(s)} className="mr-1.5 rounded-md bg-brand-500 px-2 py-1 font-bold text-white hover:bg-brand-600" title="Crear un servicio nuevo con esta ruta (el cancelado queda como historial)">🔁 Reprogramar</button>}
+                              {cancelado && yaReprog && <span className="mr-1.5 font-bold text-amber-700">↻ Reprogramada</span>}
                               {editar && <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>}
                               {esAdmin && <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500" title="Eliminar (solo superadministrador)">✕</button>}
                             </>
@@ -283,7 +320,7 @@ export default function PlanRodamiento() {
 }
 
 // ---------- Tarjeta de un servicio (estilo "Mis rutas") ----------
-function TarjetaServicio({ s, puedeEditar, esAdmin, onEdit, onDelete }) {
+function TarjetaServicio({ s, puedeEditar, esAdmin, onEdit, onDelete, reprogramada = false, origen = null, onReprogramar }) {
   const cancelada = s.estado === 'cancelado'
   const realizada = !cancelada && !!s.hora_final
   const horaBadge = realizada && s.hora_inicio
@@ -310,12 +347,19 @@ function TarjetaServicio({ s, puedeEditar, esAdmin, onEdit, onDelete }) {
         {!cancelada && s.novedad && <span className="text-amber-600"> · {s.novedad}</span>}
       </div>
 
+      {/* Este servicio REPROGRAMA a uno anterior no realizado */}
+      {origen && <p className="mt-1 text-xs italic text-ink-faint">↩︎ Reprograma la ruta del {fechaCorta(origen.fecha)} (no realizada)</p>}
+      {/* Servicio cancelado que YA fue reprogramado */}
+      {cancelada && reprogramada && <p className="mt-1 text-xs font-bold text-amber-700">↻ Reprogramada</p>}
+
       {(() => {
         const editar = puedeEditar && !realizada
-        if (!editar && !esAdmin) return realizada ? <p className="mt-3 text-xs font-semibold text-ink-faint">🔒 Servicio realizado — no editable.</p> : null
+        const puedeReprog = puedeEditar && cancelada && !reprogramada
+        if (!editar && !esAdmin && !puedeReprog) return realizada ? <p className="mt-3 text-xs font-semibold text-ink-faint">🔒 Servicio realizado — no editable.</p> : null
         return (
-          <div className="mt-3 flex gap-2">
-            {editar && <button onClick={onEdit} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">✎ Editar</button>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {puedeReprog && <button onClick={onReprogramar} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">🔁 Reprogramar</button>}
+            {editar && <button onClick={onEdit} className={`${puedeReprog ? 'flex-none px-4' : 'flex-1'} rounded-xl border border-cloud-line py-2 text-sm font-bold text-ink-soft hover:bg-cloud`}>✎ Editar</button>}
             {esAdmin && <button onClick={onDelete} title="Eliminar (solo superadministrador)" className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">🗑️</button>}
           </div>
         )
@@ -451,8 +495,10 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
     conductor_id: base.conductor_id || '', conductor_nombre: base.conductor_nombre || '', descripcion: base.descripcion || '',
     hora_inicial: hhmm(base.hora_inicial), hora_final: hhmm(base.hora_final), ruta: base.ruta || '', ruta_id: base.ruta_id || '',
     origen: base.origen || '', destino: base.destino || '', empresa_cliente: base.empresa_cliente || '', estado: base.estado || 'programado',
-    motivo_cancelacion: base.motivo_cancelacion || '',
+    motivo_cancelacion: base.motivo_cancelacion || '', reprograma_de: base.reprograma_de || '',
   })
+  const reprog = !!base.reprograma_de
+  const reproOrigen = base._repro_origen
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }))
   const [busy, setBusy] = useState(false)
 
@@ -497,7 +543,12 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
       <div className="card max-h-[88vh] w-full max-w-md overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-extrabold text-ink">{base.id ? 'Editar servicio' : 'Nuevo servicio'}</h2>
+        <h2 className="font-display text-lg font-extrabold text-ink">{reprog ? '🔁 Reprogramar servicio' : (base.id ? 'Editar servicio' : 'Nuevo servicio')}</h2>
+        {reprog && (
+          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+            Reprograma el servicio del <b>{reproOrigen ? fechaCorta(reproOrigen.fecha) : ''}</b>{reproOrigen?.motivo_cancelacion ? ` (no realizado: ${reproOrigen.motivo_cancelacion})` : ''}. Se creará un servicio <b>nuevo</b>; el cancelado queda como historial. Asigna el conductor y la placa.
+          </p>
+        )}
         <div className="mt-3 flex flex-col gap-3">
           {rutas.length > 0 && (
             <div><label className="label">Usar ruta maestra</label>

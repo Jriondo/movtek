@@ -1814,15 +1814,21 @@ export async function listRodamiento({ empresaId = null, desde = '', hasta = '',
 
 // Guarda un servicio del cronograma (insertar o actualizar por id).
 export async function saveRodamiento(data) {
-  const payload = { ...data, tiempo: data.tiempo || tiempoRecorrido(data.hora_inicial, data.hora_final) }
+  // Campo interno de la UI (no es columna): lo quitamos antes de guardar.
+  const { _repro_origen, ...limpio } = data
+  const payload = { ...limpio, tiempo: limpio.tiempo || tiempoRecorrido(limpio.hora_inicial, limpio.hora_final) }
   if (isSupabaseConfigured) {
-    if (payload.id) {
-      const { id, created_at, ...rest } = payload
-      const { data: d, error } = await supabase.from('rodamiento').update(nulls(rest)).eq('id', id).select().single()
-      if (error) throw error; return d
+    // Si la columna 'reprograma_de' aún no existe en la base, reintenta sin ella (tolerante).
+    const faltaCol = (e) => /reprograma_de|does not exist|schema cache|PGRST204|42703/i.test((e?.message || '') + ' ' + (e?.code || ''))
+    const run = async (p) => {
+      if (p.id) { const { id, created_at, ...rest } = p; return supabase.from('rodamiento').update(nulls(rest)).eq('id', id).select().single() }
+      const { id, ...ins } = p; return supabase.from('rodamiento').insert(nulls(ins)).select().single()
     }
-    delete payload.id
-    const { data: d, error } = await supabase.from('rodamiento').insert(nulls(payload)).select().single()
+    let { data: d, error } = await run(payload)
+    if (error && faltaCol(error) && ('reprograma_de' in payload)) {
+      const { reprograma_de, ...sinCol } = payload
+      ;({ data: d, error } = await run(sinCol))
+    }
     if (error) throw error; return d
   }
   const rows = lsAllR()
