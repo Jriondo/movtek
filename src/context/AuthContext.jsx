@@ -81,13 +81,29 @@ export function AuthProvider({ children }) {
     if (isSupabaseConfigured) {
       // Tope de seguridad: si la sesión tarda, no dejamos la app colgada en "Cargando".
       const safety = setTimeout(() => setLoading(false), 6000)
-      supabase.auth.getSession().then(async ({ data }) => {
-        const u = data.session?.user ?? null
-        setUser(u)
-        // Esperamos a que el rol quede resuelto ANTES de quitar "Cargando". Así no se ve
-        // un parpadeo con la vista por defecto (admin) mientras carga el rol real.
-        try { await cargarRol(u) } finally { clearTimeout(safety); setLoading(false) }
-      }).catch(() => { clearTimeout(safety); setLoading(false) })
+      ;(async () => {
+        // GARANTÍA DE CIERRE: si llegamos desde "Salir" (?signedout=...), borramos
+        // cualquier sesión que pudiera haber sobrevivido ANTES de leerla, para que
+        // nunca "entre sola" con el usuario anterior. Luego limpiamos el parámetro.
+        let vieneDeSalir = false
+        try { vieneDeSalir = /[?&]signedout=/.test(window.location.search || '') } catch {}
+        if (vieneDeSalir) {
+          try { await supabase.auth.signOut({ scope: 'local' }) } catch {}
+          try {
+            const purgar = (st) => { for (let i = st.length - 1; i >= 0; i--) { const k = st.key(i); if (k && (/^sb-/.test(k) || /-auth-token/.test(k))) st.removeItem(k) } }
+            purgar(window.localStorage); purgar(window.sessionStorage)
+          } catch {}
+          try { const u2 = new URL(window.location.href); u2.searchParams.delete('signedout'); window.history.replaceState({}, '', u2.pathname + u2.search + u2.hash) } catch {}
+        }
+        try {
+          const { data } = await supabase.auth.getSession()
+          const u = data.session?.user ?? null
+          setUser(u)
+          // Esperamos a que el rol quede resuelto ANTES de quitar "Cargando". Así no se ve
+          // un parpadeo con la vista por defecto (admin) mientras carga el rol real.
+          try { await cargarRol(u) } finally { clearTimeout(safety); setLoading(false) }
+        } catch { clearTimeout(safety); setLoading(false) }
+      })()
       const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
         const u = session?.user ?? null
         setUser(u); cargarRol(u)
@@ -285,7 +301,11 @@ export function AuthProvider({ children }) {
       // Destino de "Salir": en la app del conductor -> /app (su ingreso). En Movtek (sin
       // empresa) -> /login. En la plataforma de una empresa -> su portada pública.
       const destino = enApp ? `${base}/app` : (SLUG_EMPRESA ? `${base}/` : `${base}/login`)
-      window.location.assign(destino)
+      // Recarga FORZADA y no cacheable: el parámetro 'signedout' evita que el celular/APK
+      // restaure la página anterior desde la caché de navegación (bfcache) y "reviva" la
+      // sesión. 'replace' evita además que con "atrás" se vuelva a la pantalla ya cerrada.
+      const sep = destino.includes('?') ? '&' : '?'
+      window.location.replace(`${destino}${sep}signedout=${Date.now()}`)
     } catch { /* noop */ }
   }
 
