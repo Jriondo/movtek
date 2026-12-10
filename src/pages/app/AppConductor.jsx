@@ -431,16 +431,20 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
 
   async function cargar() {
     setCargando(true)
-    const cond = await conductorDeUsuario({ empresaId: empresa.id, conductorId, email: user?.email }).catch(() => null)
-    setConductor(cond)
-    const vs = await vehiculosDeConductor({ empresaId: empresa.id, conductorId: cond?.id }).catch(() => [])
-    setVehiculos(vs)
-    // Recuerda el vehículo elegido la última vez (si sigue disponible).
-    let guardado = ''
-    try { guardado = localStorage.getItem(`movtek_veh_sel_${empresa.id}_${cond?.id || conductorId || ''}`) || '' } catch {}
-    const valido = vs.some((v) => String(v.id) === String(guardado)) ? guardado : ''
-    setSelId((prev) => prev || valido || (vs.length === 1 ? vs[0].id : ''))
-    setCargando(false)
+    // Red de seguridad: si alguna consulta no responde (red lenta/colgada), igual soltamos
+    // la pantalla para no quedar pegados en "Cargando tu información…".
+    const safety = setTimeout(() => setCargando(false), 12000)
+    try {
+      const cond = await conductorDeUsuario({ empresaId: empresa.id, conductorId, email: user?.email }).catch(() => null)
+      setConductor(cond)
+      const vs = await vehiculosDeConductor({ empresaId: empresa.id, conductorId: cond?.id }).catch(() => [])
+      setVehiculos(vs)
+      // Recuerda el vehículo elegido la última vez (si sigue disponible).
+      let guardado = ''
+      try { guardado = localStorage.getItem(`movtek_veh_sel_${empresa.id}_${cond?.id || conductorId || ''}`) || '' } catch {}
+      const valido = vs.some((v) => String(v.id) === String(guardado)) ? guardado : ''
+      setSelId((prev) => prev || valido || (vs.length === 1 ? vs[0].id : ''))
+    } finally { clearTimeout(safety); setCargando(false) }
   }
   useEffect(() => { cargar() }, [empresa?.id])
 
