@@ -116,17 +116,19 @@ export default function PlanRodamiento() {
     () => filtrados.filter((s) => s.estado === 'cancelado' && !reprogramadas.has(String(s.id))).length,
     [filtrados, reprogramadas])
 
-  // Abre el formulario para reprogramar un servicio NO realizado: crea uno NUEVO con los
-  // datos de la ruta prellenados (conductor/placa en blanco), sin tocar el cancelado.
+  // Abre el formulario para reprogramar un servicio NO realizado: crea uno NUEVO con TODA
+  // la información del original ya prellenada (conductor, placa, hora), sin tocar el
+  // cancelado. Desde ahí se puede cambiar el vehículo/conductor o escribir a mano quién
+  // la hizo con su hora de inicio y hora final.
   function reprogramarServicio(s) {
     setModalServ({
       reprograma_de: s.id,
       _repro_origen: s,
-      fecha: fechaLocalISO(),
+      fecha: s.fecha || fechaLocalISO(),
       ruta: s.ruta || '', ruta_id: s.ruta_id || '', origen: s.origen || '', destino: s.destino || '',
       empresa_cliente: s.empresa_cliente || '', clase: s.clase || '', descripcion: s.descripcion || '',
-      hora_inicial: hhmm(s.hora_inicial), hora_final: '',
-      conductor_id: '', conductor_nombre: '', placa: '', estado: 'programado',
+      hora_inicial: hhmm(s.hora_inicial), hora_inicio: '', hora_final: '',
+      conductor_id: s.conductor_id || '', conductor_nombre: s.conductor_nombre || '', placa: s.placa || '', estado: 'programado',
     })
   }
 
@@ -493,7 +495,7 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
   const [f, setF] = useState({
     id: base.id, fecha: base.fecha || fechaLocalISO(), placa: base.placa || '', clase: base.clase || '',
     conductor_id: base.conductor_id || '', conductor_nombre: base.conductor_nombre || '', descripcion: base.descripcion || '',
-    hora_inicial: hhmm(base.hora_inicial), hora_final: hhmm(base.hora_final), ruta: base.ruta || '', ruta_id: base.ruta_id || '',
+    hora_inicial: hhmm(base.hora_inicial), hora_inicio: hhmm(base.hora_inicio), hora_final: hhmm(base.hora_final), ruta: base.ruta || '', ruta_id: base.ruta_id || '',
     origen: base.origen || '', destino: base.destino || '', empresa_cliente: base.empresa_cliente || '', estado: base.estado || 'programado',
     motivo_cancelacion: base.motivo_cancelacion || '', reprograma_de: base.reprograma_de || '',
   })
@@ -531,11 +533,19 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
     }
     setBusy(true)
     const cond = conductores.find((x) => String(x.id) === String(f.conductor_id))
-    await saveRodamiento({ ...f, empresa_id: empresa?.id, conductor_nombre: cond ? nombreConductor(cond) : f.conductor_nombre, vehiculo_id: (vehiculos.find((x) => x.placa === f.placa) || {}).id || null })
+    const datos = { ...f, empresa_id: empresa?.id, conductor_nombre: cond ? nombreConductor(cond) : f.conductor_nombre, vehiculo_id: (vehiculos.find((x) => x.placa === f.placa) || {}).id || null }
+    // Si se registra la HORA FINAL a mano (p. ej. al reprogramar una ruta que ya se hizo),
+    // queda como realizada y se calcula el tiempo desde la hora de inicio real (o la asignada).
+    if (f.hora_final && f.estado !== 'cancelado') {
+      datos.estado = 'completado'
+      datos.tiempo = tiempoRecorrido(f.hora_inicio || f.hora_inicial, f.hora_final)
+    }
+    await saveRodamiento(datos)
       .catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
     // Avisa al conductor si se le ACABA de asignar (servicio nuevo) o si al editar
-    // se le cambió/asignó un conductor distinto al que tenía.
-    if (f.conductor_id && String(f.conductor_id) !== String(base.conductor_id || '')) {
+    // se le cambió/asignó un conductor distinto al que tenía. No avisa si se está
+    // registrando una ruta que YA se realizó (hora final puesta a mano).
+    if (f.conductor_id && String(f.conductor_id) !== String(base.conductor_id || '') && datos.estado !== 'completado') {
       notificarRutaNueva({ conductorId: f.conductor_id, empresaId: empresa?.id, cantidad: 1, fecha: f.fecha }).catch(() => {})
     }
     setBusy(false); onSaved()
@@ -546,7 +556,7 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
         <h2 className="font-display text-lg font-extrabold text-ink">{reprog ? '🔁 Reprogramar servicio' : (base.id ? 'Editar servicio' : 'Nuevo servicio')}</h2>
         {reprog && (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-            Reprograma el servicio del <b>{reproOrigen ? fechaCorta(reproOrigen.fecha) : ''}</b>{reproOrigen?.motivo_cancelacion ? ` (no realizado: ${reproOrigen.motivo_cancelacion})` : ''}. Se creará un servicio <b>nuevo</b>; el cancelado queda como historial. Asigna el conductor y la placa.
+            Reprograma el servicio del <b>{reproOrigen ? fechaCorta(reproOrigen.fecha) : ''}</b>{reproOrigen?.motivo_cancelacion ? ` (no realizado: ${reproOrigen.motivo_cancelacion})` : ''}. Se creará un servicio <b>nuevo</b>; el cancelado queda como historial. Viene con la misma información: cambia el <b>vehículo</b> o el <b>conductor</b> si hace falta, o regístrala a mano más abajo.
           </p>
         )}
         <div className="mt-3 flex flex-col gap-3">
@@ -578,7 +588,11 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
           <div><label className="label">Conductor</label>
             <BuscadorSelect value={f.conductor_id} placeholder="Busca o elige el conductor…"
               options={conductores.map((c) => ({ value: c.id, label: nombreConductor(c) }))}
-              onChange={(id) => set('conductor_id', id)} />
+              onChange={(id) => setF((o) => ({ ...o, conductor_id: id, conductor_nombre: id ? '' : o.conductor_nombre }))} />
+            {!f.conductor_id && (
+              <input className="input mt-2" value={f.conductor_nombre} onChange={(e) => set('conductor_nombre', e.target.value)}
+                placeholder="…o escribe a mano quién la hizo" />
+            )}
             {f.conductor_id && f.fecha && (
               <p className="mt-1 rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ background: 'var(--app-surface-2, #eef2ff)' }}>
                 👤 Este conductor ya tiene <b className="text-brand-600">{rutasCondDia}</b> ruta(s) asignada(s) el {String(f.fecha).split('-').reverse().join('/')}{base.id ? '' : <> · con esta serían <b className="text-brand-600">{rutasCondDia + 1}</b></>}.
@@ -594,7 +608,20 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
             <div><label className="label">Empresa</label><input className="input mt-1" value={f.empresa_cliente} onChange={(e) => set('empresa_cliente', e.target.value)} /></div>
             <div><label className="label">Hora inicio</label><input type="time" className="input mt-1" value={f.hora_inicial} onChange={(e) => set('hora_inicial', e.target.value)} /></div>
           </div>
-          <p className="rounded-lg bg-cloud px-3 py-2 text-xs text-ink-soft">La <b>hora final</b> y el tiempo los registra el conductor desde su app al terminar el servicio.{f.hora_final ? <> · Hora final: <b className="text-ink">{hhmm(f.hora_final)}</b> · Tiempo: <b className="text-ink">{tiempoRecorrido(f.hora_inicial, f.hora_final) || '—'}</b></> : ''}</p>
+          {reprog ? (
+            <div className="rounded-lg bg-amber-50 px-3 py-2.5">
+              <p className="mb-2 text-xs font-semibold text-amber-800">Si la ruta ya se realizó, regístrala a mano (opcional):</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="label">Hora de inicio real</label><input type="time" className="input mt-1" value={f.hora_inicio} onChange={(e) => set('hora_inicio', e.target.value)} /></div>
+                <div><label className="label">Hora final</label><input type="time" className="input mt-1" value={f.hora_final} onChange={(e) => set('hora_final', e.target.value)} /></div>
+              </div>
+              {f.hora_final
+                ? <p className="mt-2 text-xs text-ink-soft">Tiempo: <b className="text-ink">{tiempoRecorrido(f.hora_inicio || f.hora_inicial, f.hora_final) || '—'}</b>. Quedará como <b className="text-ink">realizada</b>.</p>
+                : <p className="mt-1 text-[11px] text-ink-faint">Si lo dejas en blanco, queda <b>pendiente</b> para que el conductor la registre desde su app.</p>}
+            </div>
+          ) : (
+            <p className="rounded-lg bg-cloud px-3 py-2 text-xs text-ink-soft">La <b>hora final</b> y el tiempo los registra el conductor desde su app al terminar el servicio.{f.hora_final ? <> · Hora final: <b className="text-ink">{hhmm(f.hora_final)}</b> · Tiempo: <b className="text-ink">{tiempoRecorrido(f.hora_inicial, f.hora_final) || '—'}</b></> : ''}</p>
+          )}
         </div>
         <div className="mt-4 flex gap-2">
           <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
