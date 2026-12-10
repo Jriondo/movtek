@@ -612,6 +612,23 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
                 ⏰ Aún no has registrado el día.
               </div>
             )}
+            {/* Avisos push: activar en este teléfono y probar. */}
+            <div className="mt-4">
+              {avisosOk ? (
+                <div className="rounded-xl px-4 py-3" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)' }}>
+                  <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>🔔 Avisos activados en este teléfono</p>
+                  <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Te llegará una notificación cuando te asignen una ruta nueva.</p>
+                  <button onClick={enviarPrueba} className="mt-2 rounded-lg px-3 py-1.5 text-xs font-bold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>Enviar prueba</button>
+                </div>
+              ) : (
+                <button onClick={activarAvisos} className="w-full rounded-xl border px-4 py-3 text-left text-sm font-bold"
+                  style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                  🔔 Activar avisos en este teléfono
+                  <span className="block text-xs font-normal" style={{ color: 'var(--app-text-soft)' }}>Recibe una notificación cuando te asignen una ruta nueva</span>
+                </button>
+              )}
+              {avisoMsg && <p className="mt-2 rounded-xl px-3 py-2 text-xs font-semibold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>{avisoMsg}</p>}
+            </div>
             <div className="mt-4"><InstalarApp empresa={empresa} /></div>
             <div className="mt-4"><SelectorTema /></div>
           </>
