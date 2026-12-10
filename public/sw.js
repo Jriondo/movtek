@@ -1,5 +1,7 @@
 // Service worker: instala la app (PWA/TWA) y acelera la carga con caché inteligente.
-const CACHE = 'movtek-app-v10'
+// OJO: al subir este número, TODOS los dispositivos renuevan la caché (se borra la vieja).
+// Súbelo cuando una versión en caché quede desincronizada y la app se quede "Cargando".
+const CACHE = 'movtek-app-v11'
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -28,7 +30,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       try {
         const res = await Promise.race([
-          fetch(req).then((r) => { caches.open(CACHE).then((c) => c.put('/', r.clone())).catch(() => {}); return r }),
+          fetch(req).then((r) => { if (r && r.ok) caches.open(CACHE).then((c) => c.put('/', r.clone())).catch(() => {}); return r }),
           new Promise((_, rej) => setTimeout(() => rej(new Error('nav-timeout')), 3500)),
         ])
         return res
@@ -43,8 +45,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        const copy = res.clone()
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {})
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}) }
         return res
       }))
     )
@@ -54,7 +55,7 @@ self.addEventListener('fetch', (e) => {
   // Resto (API, logos, etc.): red primero; no se cachea /api (datos dinámicos).
   e.respondWith(
     fetch(req).then((res) => {
-      if (url.origin === self.location.origin && !url.pathname.startsWith('/api/')) {
+      if (res && res.ok && url.origin === self.location.origin && !url.pathname.startsWith('/api/')) {
         const copy = res.clone()
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {})
       }
