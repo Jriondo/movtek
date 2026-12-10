@@ -1,7 +1,7 @@
 // Service worker: instala la app (PWA/TWA) y acelera la carga con caché inteligente.
 // OJO: al subir este número, TODOS los dispositivos renuevan la caché (se borra la vieja).
 // Súbelo cuando una versión en caché quede desincronizada y la app se quede "Cargando".
-const CACHE = 'movtek-app-v11'
+const CACHE = 'movtek-app-v12'
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -24,19 +24,19 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url)
   const esNavegacion = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')
 
-  // HTML / navegación: red primero PERO con límite de 3.5 s. Si la red tarda, servimos el
-  // cascarón guardado (apertura instantánea) y la red sigue actualizando la caché.
+  // HTML / navegación: CACHÉ primero (apertura INSTANTÁNEA) y se revalida por detrás.
+  // Si hay cascarón guardado, se muestra de inmediato y la red actualiza la caché para
+  // la próxima apertura (stale-while-revalidate). Solo la PRIMERA vez (sin caché) se
+  // espera la red. Así no se hace esperar al conductor en cada apertura.
   if (esNavegacion) {
+    const red = fetch(req)
+      .then((r) => { if (r && r.ok) caches.open(CACHE).then((c) => c.put('/', r.clone())).catch(() => {}); return r })
+      .catch(() => null)
+    e.waitUntil(red)   // mantiene vivo el SW hasta terminar de actualizar el cascarón
     e.respondWith((async () => {
-      try {
-        const res = await Promise.race([
-          fetch(req).then((r) => { if (r && r.ok) caches.open(CACHE).then((c) => c.put('/', r.clone())).catch(() => {}); return r }),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('nav-timeout')), 3500)),
-        ])
-        return res
-      } catch {
-        return (await caches.match(req)) || (await caches.match('/')) || fetch(req)
-      }
+      const cached = await caches.match('/')
+      if (cached) return cached                 // instantáneo desde caché
+      return (await red) || (await caches.match(req)) || fetch(req)   // primera vez
     })())
     return
   }
