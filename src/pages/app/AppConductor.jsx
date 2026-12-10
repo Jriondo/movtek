@@ -8,6 +8,7 @@ const FuecImprimir = lazy(() => import('../FuecImprimir'))
 import { TIPO } from '../../lib/preoperacional'
 import { applyTheme } from '../../lib/theme'
 import { activarPwaEmpresa, esStandalone, esApk, abrirEnChrome } from '../../lib/pwa'
+import { haySesionGuardada } from '../../lib/supabase'
 import { activarPushConductor, activarPushUsuario } from '../../lib/push'
 import InstalarApp from '../../components/InstalarApp'
 import { Navigate } from 'react-router-dom'
@@ -33,6 +34,10 @@ export default function AppConductor() {
     try { const s = localStorage.getItem(cacheKey); return s ? JSON.parse(s) : undefined } catch { return undefined }
   })
   const [tardando, setTardando] = useState(false)
+  // Gracia al refrescar/volver: si hay sesión guardada pero aún no se restaura, esperamos
+  // en "Cargando…" en vez de mandar al login (evita quedar "ingresando" sin entrar).
+  const [graciaSesion, setGraciaSesion] = useState(true)
+  useEffect(() => { const t = setTimeout(() => setGraciaSesion(false), 9000); return () => clearTimeout(t) }, [])
   // Empresa ACTIVA dentro del APK: por defecto la del subdominio, pero el superadmin
   // puede cambiarla con el selector (ve y atiende cualquier empresa sin salir del APK).
   const [empresaActiva, setEmpresaActiva] = useState(null)
@@ -102,6 +107,9 @@ export default function AppConductor() {
   // Mientras se restaura la sesión guardada, no mostramos el login (evita que al
   // refrescar parezca que te sacó). Solo si ya terminó de cargar y no hay sesión.
   if (authLoading) return <Pantalla><p style={{ color: 'var(--app-text-soft)' }}>Cargando…</p></Pantalla>
+  // Si hay sesión guardada en el teléfono pero aún no se resuelve el usuario (al volver de
+  // los Ajustes o al refrescar), esperamos en "Cargando…" en vez de mostrar el login.
+  if (!user && haySesionGuardada() && graciaSesion) return <Pantalla><p style={{ color: 'var(--app-text-soft)' }}>Cargando…</p></Pantalla>
   if (!user) return <LoginConductor empresa={empresa} onLogin={login} />
   // AISLAMIENTO (doble candado): el usuario solo entra si su ficha pertenece a la empresa
   // de ESTE subdominio. Señal 1: empresaAjena (calculada al cargar el rol). Señal 2 (a prueba
@@ -350,6 +358,10 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
   async function revisarAvisos() {
     const p = typeof Notification !== 'undefined' ? Notification.permission : 'denied'
     setPermiso(p)
+    // Dentro del APK (WebView) el push NO existe. No tocamos el service worker ni intentamos
+    // suscribir: eso se quedaba colgado al volver de los Ajustes y desestabilizaba la app
+    // (se "cerraba"/recargaba y quedaba trabada). El aviso de ruta llega por correo.
+    if (esApk()) { setSuscrito(false); return }
     if (p === 'granted') setAvisoMsg('')   // limpia mensajes viejos de "bloqueadas"
     try {
       const reg = await navigator.serviceWorker?.ready
