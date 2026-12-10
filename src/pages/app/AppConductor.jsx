@@ -614,9 +614,16 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
                 ⏰ Aún no has registrado el día.
               </div>
             )}
-            {/* Avisos push: activar en este teléfono y probar. */}
+            {/* Avisos: dentro del APK (WebView) Android NO permite push → se guía a Chrome.
+                En Chrome/PWA sí se activan y se puede probar. El aviso de ruta llega por correo igual. */}
             <div className="mt-4">
-              {avisosOk ? (
+              {esApk() ? (
+                <div className="rounded-xl px-4 py-3" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)' }}>
+                  <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>🔔 ¿Quieres avisos en el teléfono?</p>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--app-text-soft)' }}>Dentro de esta app no se pueden activar. Ábrela <b>una vez en Chrome</b> y actívalos ahí. El aviso de ruta nueva también te llega por <b>correo</b>.</p>
+                  <button onClick={abrirEnChrome} className="mt-2 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: primary }}>Abrir en Chrome</button>
+                </div>
+              ) : avisosOk ? (
                 <div className="rounded-xl px-4 py-3" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)' }}>
                   <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>🔔 Avisos activados en este teléfono</p>
                   <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Te llegará una notificación cuando te asignen una ruta nueva.</p>
@@ -629,7 +636,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
                   <span className="block text-xs font-normal" style={{ color: 'var(--app-text-soft)' }}>Recibe una notificación cuando te asignen una ruta nueva</span>
                 </button>
               )}
-              {avisoMsg && <p className="mt-2 rounded-xl px-3 py-2 text-xs font-semibold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>{avisoMsg}</p>}
+              {avisoMsg && !esApk() && <p className="mt-2 rounded-xl px-3 py-2 text-xs font-semibold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>{avisoMsg}</p>}
             </div>
             <div className="mt-4"><InstalarApp empresa={empresa} /></div>
             <div className="mt-4"><SelectorTema /></div>
