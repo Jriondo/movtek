@@ -43,7 +43,12 @@ export async function activarPushConductor({ empresa, conductor, email }) {
       if (!igual) { try { await sub.unsubscribe() } catch {} sub = null }
     }
     if (!sub) {
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey })
+      // El suscribir con el servicio de push (FCM) puede tardar o quedarse pegado en
+      // teléfonos sin servicios de Google o con mala señal: le ponemos un límite.
+      sub = await Promise.race([
+        reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('subscribe-timeout')), 15000)),
+      ])
     }
 
     // Sin Supabase (modo demo) no hay servidor que envíe; igual queda suscrito localmente.
@@ -58,8 +63,12 @@ export async function activarPushConductor({ empresa, conductor, email }) {
       conductor_id: conductor?.id || null,
       user_email: email || null,
     }
-    const { error } = await supabase.from('push_subscriptions').upsert(fila, { onConflict: 'endpoint' })
-    if (error) return { ok: false, motivo: error.message }
+    // Guardar la suscripción, también con límite de tiempo para no quedar colgado.
+    const up = await Promise.race([
+      supabase.from('push_subscriptions').upsert(fila, { onConflict: 'endpoint' }),
+      new Promise((res) => setTimeout(() => res({ error: { message: 'guardar-timeout' } }), 10000)),
+    ])
+    if (up?.error) return { ok: false, motivo: up.error.message }
     return { ok: true }
   } catch (e) {
     return { ok: false, motivo: e?.message || 'error' }

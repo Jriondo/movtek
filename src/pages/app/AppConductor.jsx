@@ -398,11 +398,13 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
       }
       const r = await Promise.race([
         activarPushConductor({ empresa, conductor, email: user?.email }),
-        new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout' }), 20000)),
+        new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout' }), 40000)),
       ])
       setPermiso(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
       if (r.ok) setSuscrito(true); else revisarAvisos()
-      if (r.motivo === 'timeout') { setAvisoMsg('⚠️ Tardó demasiado. Si saliste del permiso, vuelve a tocar el botón. Si ya diste "Permitir", reintenta.'); return }
+      if (r.motivo === 'timeout' || r.motivo === 'sw-timeout') { setAvisoMsg('⚠️ Tardó demasiado. Verifica tu conexión y vuelve a tocar el botón. Si ya diste "Permitir", reintenta.'); return }
+      if (r.motivo === 'subscribe-timeout') { setAvisoMsg('⚠️ No se pudo registrar este teléfono para avisos. Suele pasar con mala señal o en teléfonos sin los Servicios de Google (Play Services). Conéctate a wifi e intenta de nuevo; si sigue igual, prueba en otro teléfono.'); return }
+      if (r.motivo === 'guardar-timeout') { setAvisoMsg('⚠️ Se registró el teléfono pero no se pudo guardar por la conexión. Revisa el internet y vuelve a tocar el botón.'); return }
       if (r.ok) setAvisoMsg('✅ ¡Avisos activados! Ya puedes recibir notificaciones.')
       else if (r.motivo === 'sin-permiso') setAvisoMsg(
         esStandalone()
