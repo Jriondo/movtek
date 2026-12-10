@@ -283,7 +283,14 @@ export function AuthProvider({ children }) {
   async function actualizarPassword(password) {
     if (!isSupabaseConfigured) throw new Error('demo: Conecta Supabase para cambiar la contraseña.')
     const { error } = await supabase.auth.updateUser({ password })
-    if (error) throw error
+    if (error) {
+      // Supabase rechaza si la NUEVA es igual a la ACTUAL ("debe ser diferente a la
+      // anterior"). Para quien la pone por primera vez eso confunde: su contraseña ya
+      // quedó como la quería, así que lo tomamos como éxito (no bloqueamos el ingreso).
+      const m = (error.message || '').toLowerCase()
+      if (/different from the old|should be different|same.?password|new password/.test(m)) return
+      throw error
+    }
   }
 
   async function logout() {

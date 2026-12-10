@@ -52,6 +52,11 @@ Deno.serve(async (req) => {
     const { data: e } = await supabase.from('empresas').select('slug,logo_url,nombre,color_primario').eq('id', empresa_id).single()
     const slug = e?.slug || '', nombreEmp = e?.nombre || 'Movtek'
     const color = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(e?.color_primario || '') ? e!.color_primario : '#16a34a'
+    // Logo: solo si es una URL pública absoluta (los clientes de correo no cargan rutas relativas).
+    const logo = /^https?:\/\//i.test(e?.logo_url || '') ? e!.logo_url : ''
+    const logoHtml = logo
+      ? `<img src="${esc(logo)}" alt="${esc(nombreEmp)}" width="auto" style="max-height:52px;max-width:200px;height:auto;margin:0 0 18px;display:block">`
+      : `<p style="margin:0 0 18px;font-size:18px;font-weight:bold;color:${color}">${esc(nombreEmp)}</p>`
     const base = slug ? `https://${slug}.movtek.co` : 'https://movtek.co'
     const link = `${base}${enlace || '/'}`
     const tit = titulo || 'Aviso'
@@ -61,6 +66,7 @@ Deno.serve(async (req) => {
     // lo trata como un mensaje normal y tiende a dejarlo en la bandeja Principal.
     const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1a1830">
   <div style="max-width:560px;margin:0 auto;padding:20px 22px;font-size:15px;line-height:1.55">
+    ${logoHtml}
     <p style="margin:0 0 14px">Hola,</p>
     <p style="margin:0 0 6px"><strong style="font-size:16px">${esc(tit)}</strong></p>
     <p style="margin:0 0 16px;color:#33313f">${esc(cue)}</p>
