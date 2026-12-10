@@ -127,7 +127,7 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
             <p className="mt-1 font-display text-lg font-extrabold" style={{ color: 'var(--app-text)' }}>{etiqueta}{yaHoy.hora ? ` · ${yaHoy.hora}` : ''}</p>
             <p className="mt-2 text-xs" style={{ color: 'var(--app-text-soft)' }}>No puedes hacer otro registro para este vehículo el mismo día.</p>
           </div>
-          <button onClick={onCancel} className="mt-5 w-full rounded-2xl px-5 py-3.5 text-center font-extrabold" style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012' }}>Entendido</button>
+          <button onClick={onCancel} className="mt-5 w-full rounded-2xl px-5 py-3.5 text-center font-extrabold" style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: 'var(--on-brand-400)' }}>Entendido</button>
         </div>
       </div>
     )
@@ -145,9 +145,9 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
           <div className="mt-5 flex flex-col gap-3">
             <button onClick={() => setEstado('operaciones')}
               className="rounded-2xl px-5 py-4 text-left"
-              style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: '#042012', boxShadow: '0 12px 26px -10px rgb(var(--brand-400))' }}>
+              style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: 'var(--on-brand-400)', boxShadow: '0 12px 26px -10px rgb(var(--brand-400))' }}>
               <span className="block font-display text-lg font-extrabold">🚍 En operaciones</span>
-              <span className="block text-sm" style={{ color: '#063' }}>Hacer la revisión preoperacional y firmar</span>
+              <span className="block text-sm opacity-80" style={{ color: 'var(--on-brand-400)' }}>Hacer la revisión preoperacional y firmar</span>
             </button>
             <button onClick={() => setEstado('taller')}
               className="rounded-2xl px-5 py-4 text-left text-white"

@@ -9,6 +9,8 @@
   --brand-300: 124 152 232; --brand-400: 74 113 224;  --brand-500: 29 78 216;
   --brand-600: 25 67 186;   --brand-700: 21 56 156;   --brand-800: 17 45 125; --brand-900: 13 35 97;
   --accent-400: 250 143 69; --accent-500: 249 115 22; --accent-600: 214 99 19;
+  /* Texto legible sobre los tonos de marca (lo recalcula el tema de cada empresa). */
+  --on-brand-400: #ffffff; --on-brand-500: #ffffff; --on-brand-600: #ffffff;
 
   /* Superficies de la app (conductor/propietario). CLARO por defecto; en tema oscuro
      se sobrescriben abajo (html.movtek-dark) tintadas con el color de la empresa. */

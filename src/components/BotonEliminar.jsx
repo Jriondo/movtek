@@ -30,7 +30,7 @@ export default function BotonEliminar({ onConfirm, nombre = 'este registro', cla
       disabled={busy}
       title="Eliminar"
       aria-label={`Eliminar ${nombre}`}
-      className={`inline-flex items-center gap-1 rounded-lg bg-coral-500 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-coral-400 disabled:opacity-50 ${className}`}
+      className={`inline-flex items-center gap-1 rounded-lg border border-coral-400/40 bg-coral-400/15 px-2.5 py-1.5 text-xs font-semibold text-coral-500 transition hover:bg-coral-400/25 disabled:opacity-50 ${className}`}
     >
       <span aria-hidden>🗑</span>
       {solo === 'texto' || solo === 'ambos' ? <span>{busy ? 'Eliminando…' : 'Eliminar'}</span> : (busy ? <span>…</span> : null)}

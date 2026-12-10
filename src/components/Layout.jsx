@@ -83,7 +83,7 @@ export default function Layout() {
       <div className="hidden md:block"><SelectorTemaFlotante /></div>
     <div className="grid min-h-full grid-rows-[auto_1fr] md:grid-cols-[250px_1fr] md:grid-rows-1 print:block">
       {/* Barra superior (móvil) — con cambiar contraseña y salir, como en la app del conductor. */}
-      <header className="app-topbar col-span-full flex items-center gap-3 border-b border-cloud-line bg-white px-4 py-3 md:hidden print:hidden">
+      <header className="app-topbar col-span-full flex min-w-0 items-center gap-2 border-b border-cloud-line bg-white px-3 py-3 md:hidden print:hidden">
         <button onClick={() => setMenuOpen(true)} title="Menú" aria-label="Abrir menú"
           className="-ml-1 grid h-9 w-9 flex-none place-items-center rounded-xl bg-cloud text-ink-soft hover:text-ink">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
@@ -95,10 +95,10 @@ export default function Layout() {
           </button>
         )}
         {/* El logo se limita para que un logo ancho no empuje la cabecera fuera de pantalla. */}
-        <div className="flex min-w-0 shrink items-center overflow-hidden [&_img]:!h-8 [&_img]:!max-w-[120px]">
+        <div className="flex min-w-0 shrink items-center overflow-hidden [&_img]:!h-8 [&_img]:!max-w-[88px]">
           <Logo />
         </div>
-        <SelectorEmpresaUsuario compact className="ml-2" />
+        <SelectorEmpresaUsuario compact className="ml-1 min-w-0 max-w-[34vw] shrink" />
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <MenuTema />
           <button onClick={() => setModalPass(true)} title="Cambiar contraseña" aria-label="Cambiar contraseña"
@@ -246,7 +246,7 @@ export default function Layout() {
       </aside>
 
       {/* Contenido */}
-      <main className="overflow-x-hidden px-4 py-6 md:px-8">
+      <main className="min-w-0 overflow-x-hidden px-4 py-6 md:px-8">
         <div className="mx-auto max-w-5xl">
           {rolReal === 'admin' && <AvisoActualizacion />}
           {rolReal === 'admin' && <AlertaAlmacenamiento />}
