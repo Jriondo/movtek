@@ -521,8 +521,10 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
   }
   async function guardar() {
     // No permitir programar una hora de inicio que YA pasó cuando el servicio es para hoy.
+    // Excepción: al REPROGRAMAR/registrar a mano una ruta que YA se realizó, sí se permiten
+    // horas anteriores (se está anotando algo que ya ocurrió, no programando a futuro).
     const hoyISO = fechaLocalISO()
-    if (f.hora_inicial && f.fecha === hoyISO) {
+    if (!reprog && f.hora_inicial && f.fecha === hoyISO) {
       const d = new Date()
       const ahora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
       const horaCambiada = !base.id || f.hora_inicial !== hhmm(base.hora_inicial)

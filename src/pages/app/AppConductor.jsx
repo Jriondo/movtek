@@ -380,6 +380,25 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [conductor?.id])
+
+  // Pide el permiso de notificaciones AUTOMÁTICAMENTE la primera vez que entra
+  // (en Chrome / app instalada, donde el push sí funciona). Así Google pregunta
+  // solo "¿Permitir notificaciones?" sin que el conductor tenga que buscar el
+  // botón. En el APK (WebView) no se hace: ahí el push no existe y colgaba la app.
+  const autoAvisosRef = useRef(false)
+  useEffect(() => {
+    if (autoAvisosRef.current) return
+    if (!conductor?.id) return
+    if (esApk()) return
+    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return
+    if (Notification.permission !== 'default') return   // ya aceptó o rechazó antes
+    try { if (localStorage.getItem('mv_auto_avisos') === '1') return } catch {}   // ya se preguntó una vez
+    autoAvisosRef.current = true
+    try { localStorage.setItem('mv_auto_avisos', '1') } catch {}
+    const t = setTimeout(() => { activarAvisos() }, 1200)   // deja cargar la pantalla antes del aviso
+    return () => clearTimeout(t)
+  }, [conductor?.id])
+
   const avisosOk = permiso === 'granted' && suscrito === true
 
   // Enviarse una notificación de PRUEBA al propio teléfono (para verificar).
