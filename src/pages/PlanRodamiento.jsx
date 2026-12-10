@@ -558,7 +558,7 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
         <h2 className="font-display text-lg font-extrabold text-ink">{reprog ? '🔁 Reprogramar servicio' : (base.id ? 'Editar servicio' : 'Nuevo servicio')}</h2>
         {reprog && (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-            Reprograma el servicio del <b>{reproOrigen ? fechaCorta(reproOrigen.fecha) : ''}</b>{reproOrigen?.motivo_cancelacion ? ` (no realizado: ${reproOrigen.motivo_cancelacion})` : ''}. Se creará un servicio <b>nuevo</b>; el cancelado queda como historial. Viene con la misma información: cambia el <b>vehículo</b> o el <b>conductor</b> si hace falta, o regístrala a mano más abajo.
+            Reprograma el servicio del <b>{reproOrigen ? fechaCorta(reproOrigen.fecha) : ''}</b>{reproOrigen?.motivo_cancelacion ? ` (no realizado: ${reproOrigen.motivo_cancelacion})` : ''}. Se creará un servicio <b>nuevo</b>; el cancelado queda como historial. Viene con la misma información: cambia el <b>vehículo</b> o el <b>conductor</b> si hace falta, o regístrala a mano más abajo. Si <b>no</b> la vas a reprogramar, toca <b>“No reprogramar · dejar cancelada”</b> y queda así.
           </p>
         )}
         <div className="mt-3 flex flex-col gap-3">
@@ -625,9 +625,9 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
             <p className="rounded-lg bg-cloud px-3 py-2 text-xs text-ink-soft">La <b>hora final</b> y el tiempo los registra el conductor desde su app al terminar el servicio.{f.hora_final ? <> · Hora final: <b className="text-ink">{hhmm(f.hora_final)}</b> · Tiempo: <b className="text-ink">{tiempoRecorrido(f.hora_inicial, f.hora_final) || '—'}</b></> : ''}</p>
           )}
         </div>
-        <div className="mt-4 flex gap-2">
-          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
-          <button onClick={guardar} disabled={busy} className="btn-primary">{busy ? 'Guardando…' : 'Guardar'}</button>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button onClick={onClose} className="btn-ghost">{reprog ? 'No reprogramar · dejar cancelada' : 'Cancelar'}</button>
+          <button onClick={guardar} disabled={busy} className="btn-primary ml-auto">{busy ? 'Guardando…' : (reprog ? 'Reprogramar' : 'Guardar')}</button>
         </div>
       </div>
     </div>
