@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listFuec, exportFuecCsv, itinerarioTexto, ocasionalTexto, getFuec, verificarHabilitacionFuec, deleteFuec, registrarCambio } from '../lib/db'
+import { listFuec, exportFuecCsv, itinerarioTexto, ocasionalTexto, getFuec, verificarHabilitacionFuec, deleteFuec, registrarCambio, listVehiculos, propietarioTieneVehiculo } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import FechaInput from '../components/FechaInput'
@@ -19,7 +19,7 @@ function rango(periodo) {
 export default function Fuec() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
-  const { esAdmin } = useAuth()
+  const { esAdmin, esPropietario, propietarioId } = useAuth()
   const [f, setF] = useState({ placa: '', movil: '', contrato_hijo: '', contrato_maestro: '', periodo: 'todos', desde: '', hasta: '' })
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
@@ -33,7 +33,17 @@ export default function Fuec() {
       const estado = { ...f, ...filtros }
       // Si eliges fechas manuales tienen prioridad; si no, se usa el periodo.
       const rango_ = (estado.desde || estado.hasta) ? { desde: estado.desde, hasta: estado.hasta } : rango(estado.periodo)
-      setRows(await listFuec({ empresaId: empresa?.id, placa: estado.placa, movil: estado.movil, contrato_hijo: estado.contrato_hijo, contrato_maestro: estado.contrato_maestro, desde: rango_.desde, hasta: rango_.hasta }))
+      let lista = await listFuec({ empresaId: empresa?.id, placa: estado.placa, movil: estado.movil, contrato_hijo: estado.contrato_hijo, contrato_maestro: estado.contrato_maestro, desde: rango_.desde, hasta: rango_.hasta })
+      // El propietario SOLO ve los FUEC de sus vehículos.
+      if (esPropietario) {
+        if (!propietarioId) { lista = [] }
+        else {
+          const vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
+          const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))
+          lista = lista.filter((r) => mios.has(String(r.vehiculo_id)))
+        }
+      }
+      setRows(lista)
     } finally { setLoading(false) }
   }
 
@@ -164,17 +174,17 @@ export default function Fuec() {
                     <td className="whitespace-nowrap px-3 py-3 font-semibold text-ink">{r.placa}</td>
                     <td className="px-3 py-3 tabular-nums text-ink-soft">{r.movil}</td>
                     <td className="px-3 py-3 text-xs font-semibold text-ink max-w-[200px]">{tipoContratoCorto(r)}</td>
-                    <td className="px-3 py-3 text-ink">{r.contratante_nombre || ocasionalTexto(r) || '—'}</td>
+                    <td className="px-3 py-3 text-ink max-w-[160px]">{r.contratante_nombre || ocasionalTexto(r) || '—'}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-soft tabular-nums">{r.vigencia_inicio}<br />{r.vigencia_fin}</td>
-                    <td className="px-3 py-3 text-xs text-ink">{itinerarioTexto(r)}</td>
+                    <td className="px-3 py-3 text-xs text-ink max-w-[150px]">{itinerarioTexto(r)}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-soft tabular-nums">{(r.created_at || '').slice(0, 10)}</td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      <div className="flex justify-center gap-1.5">
-                        <button title="Imprimir" onClick={() => navigate(`/fuec/${r.id}/imprimir`)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>🖨️</span><span className="hidden lg:inline">Imprimir</span></button>
-                        <button title="Editar" onClick={() => navigate(`/fuec/${r.id}`)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>✏️</span><span className="hidden lg:inline">Editar</span></button>
-                        <button title="Duplicar" onClick={() => duplicar(r.id)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>📑</span><span className="hidden lg:inline">Duplicar</span></button>{/* abre para editar antes de guardar */}
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap justify-center gap-1.5">
+                        <button title="Imprimir" onClick={() => navigate(`/fuec/${r.id}/imprimir`)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>🖨️</span><span className="hidden xl:inline">Imprimir</span></button>
+                        <button title="Editar" onClick={() => navigate(`/fuec/${r.id}`)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>✏️</span><span className="hidden xl:inline">Editar</span></button>
+                        <button title="Duplicar" onClick={() => duplicar(r.id)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>📑</span><span className="hidden xl:inline">Duplicar</span></button>{/* abre para editar antes de guardar */}
                         {/* ⚠️ SOLO PRUEBAS */}
-                        {esAdmin && <button title="Eliminar" onClick={() => eliminar(r)} className="flex items-center gap-1 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-semibold text-coral-500 hover:bg-coral-400/10"><span>🗑️</span><span className="hidden lg:inline">Eliminar</span></button>}
+                        {esAdmin && <button title="Eliminar" onClick={() => eliminar(r)} className="flex items-center gap-1 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-semibold text-coral-500 hover:bg-coral-400/10"><span>🗑️</span><span className="hidden xl:inline">Eliminar</span></button>}
                       </div>
                     </td>
                   </tr>
