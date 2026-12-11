@@ -50,7 +50,7 @@ body {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold text-sm transition active:scale-[.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500;
   }
   .btn-primary { @apply btn bg-brand-500 text-white hover:bg-brand-600 shadow-glow; }
-  .btn-ghost   { @apply btn bg-white text-ink border border-cloud-line hover:bg-cloud; }
+  .btn-ghost   { @apply btn bg-white text-ink border border-cloud-line transition-colors hover:bg-brand-50 hover:border-brand-300; }
   .btn-accent  { @apply btn bg-brand-500 text-white hover:bg-brand-600; }
   .card        { @apply bg-white border border-cloud-line rounded-xl2 shadow-card; }
   .input       { @apply w-full rounded-xl border border-cloud-line bg-cloud px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent; }
@@ -91,7 +91,7 @@ body {
   html.movtek-dark .input::placeholder { color: #828796 !important; }
   html.movtek-dark .input option { background: #141821; color: #e8eaf1; }
   html.movtek-dark .btn-ghost { background-color: #171c26 !important; background-color: color-mix(in srgb, rgb(var(--brand-800)) 16%, #141922) !important; border-color: #343b49 !important; border-color: color-mix(in srgb, rgb(var(--brand-600)) 22%, #2a3240) !important; color: #e4e7ee !important; }
-  html.movtek-dark .btn-ghost:hover { background-color: #212735 !important; color: #fff !important; }
+  html.movtek-dark .btn-ghost:hover { background-color: color-mix(in srgb, rgb(var(--brand-500)) 20%, #1a202c) !important; border-color: color-mix(in srgb, rgb(var(--brand-400)) 45%, #343b49) !important; color: #fff !important; }
   html.movtek-dark .label   { color: #b2b7c4 !important; }
   /* Tintes de marca (badges claros -> translúcidos en oscuro) */
   html.movtek-dark .bg-brand-50  { background-color: rgba(var(--brand-400), .20) !important; }
