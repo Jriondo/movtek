@@ -24,6 +24,11 @@ function fechaCorta(iso) {
 }
 const ESTADOS_F = [['todas', 'Todas'], ['pendiente', 'Pendientes'], ['realizada', 'Realizadas'], ['cancelada', 'Canceladas']]
 const estadoServicioLabel = (r) => r.estado === 'cancelado' ? 'Cancelado' : (r.hora_final ? 'Realizado' : (r.hora_inicio ? 'En curso' : 'Pendiente'))
+// Marca interna: ruta cancelada que se decidió DEJAR cancelada (no reprogramar).
+// Se guarda en 'novedad' (que para canceladas no se muestra) para que salga del
+// conteo de "pendientes de reprogramar" sin necesitar una columna nueva.
+const REPROG_DESCARTADA = 'reprog-descartada'
+const esDescartada = (s) => s?.estado === 'cancelado' && s?.novedad === REPROG_DESCARTADA
 const PERIODOS = [['todos', 'Todos'], ['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]
 
 // [desde, hasta] para un preset de periodo (basado en hoy). 'todos'/'personalizado' → sin rango fijo.
@@ -113,7 +118,7 @@ export default function PlanRodamiento() {
   const servPorId = useMemo(() => { const m = {}; servicios.forEach((s) => { m[String(s.id)] = s }); return m }, [servicios])
   // Cuántos servicios NO realizados están pendientes de reprogramar (en lo que se ve).
   const pendientesReprogramar = useMemo(
-    () => filtrados.filter((s) => s.estado === 'cancelado' && !reprogramadas.has(String(s.id))).length,
+    () => filtrados.filter((s) => s.estado === 'cancelado' && !reprogramadas.has(String(s.id)) && !esDescartada(s)).length,
     [filtrados, reprogramadas])
 
   // Abre el formulario para reprogramar un servicio NO realizado: crea uno NUEVO con TODA
@@ -288,11 +293,13 @@ export default function PlanRodamiento() {
                             const realizado = !cancelado && !!s.hora_final
                             const editar = puedeEditar && !realizado
                             const yaReprog = reprogramadas.has(String(s.id))
-                            const puedeReprog = puedeEditar && cancelado && !yaReprog
-                            if (!editar && !esAdmin && !puedeReprog) return <span className="text-ink-faint" title={realizado ? 'Servicio realizado' : ''}>{realizado ? '🔒' : (cancelado && yaReprog ? '↻ Reprogramada' : '—')}</span>
+                            const descartada = esDescartada(s)
+                            const puedeReprog = puedeEditar && cancelado && !yaReprog && !descartada
+                            if (!editar && !esAdmin && !puedeReprog) return <span className="text-ink-faint" title={realizado ? 'Servicio realizado' : ''}>{realizado ? '🔒' : (cancelado && yaReprog ? '↻ Reprogramada' : (descartada ? '↩︎ Dejada cancelada' : '—'))}</span>
                             return <>
                               {puedeReprog && <button onClick={() => reprogramarServicio(s)} className="mr-1.5 rounded-md bg-brand-500 px-2 py-1 font-bold text-white hover:bg-brand-600" title="Crear un servicio nuevo con esta ruta (el cancelado queda como historial)">🔁 Reprogramar</button>}
                               {cancelado && yaReprog && <span className="mr-1.5 font-bold text-amber-700">↻ Reprogramada</span>}
+                              {cancelado && descartada && !yaReprog && <span className="mr-1.5 font-bold text-ink-faint">↩︎ Dejada cancelada</span>}
                               {editar && <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>}
                               {esAdmin && <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500" title="Eliminar (solo superadministrador)">✕</button>}
                             </>
@@ -353,10 +360,12 @@ function TarjetaServicio({ s, puedeEditar, esAdmin, onEdit, onDelete, reprograma
       {origen && <p className="mt-1 text-xs italic text-ink-faint">↩︎ Reprograma la ruta del {fechaCorta(origen.fecha)} (no realizada)</p>}
       {/* Servicio cancelado que YA fue reprogramado */}
       {cancelada && reprogramada && <p className="mt-1 text-xs font-bold text-amber-700">↻ Reprogramada</p>}
+      {/* Servicio cancelado que se decidió DEJAR cancelado (no reprogramar) */}
+      {cancelada && !reprogramada && esDescartada(s) && <p className="mt-1 text-xs font-bold text-ink-faint">↩︎ Dejada cancelada (no se reprograma)</p>}
 
       {(() => {
         const editar = puedeEditar && !realizada
-        const puedeReprog = puedeEditar && cancelada && !reprogramada
+        const puedeReprog = puedeEditar && cancelada && !reprogramada && !esDescartada(s)
         if (!editar && !esAdmin && !puedeReprog) return realizada ? <p className="mt-3 text-xs font-semibold text-ink-faint">🔒 Servicio realizado — no editable.</p> : null
         return (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -552,6 +561,15 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
     }
     setBusy(false); onSaved()
   }
+  // "No reprogramar · dejar cancelada": marca la ruta original como dejada cancelada
+  // a propósito (sale del aviso de "pendientes de reprogramar"). No crea servicio nuevo.
+  async function dejarCancelada() {
+    if (!reproOrigen?.id) { onClose(); return }
+    setBusy(true)
+    await saveRodamiento({ ...reproOrigen, estado: 'cancelado', novedad: REPROG_DESCARTADA })
+      .catch((e) => alert('No se pudo. ' + (e?.message || '')))
+    setBusy(false); onSaved()
+  }
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
       <div className="card max-h-[88vh] w-full max-w-md overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
@@ -626,7 +644,7 @@ function ModalServicio({ empresa, base, rutas, vehiculos, conductores, servicios
           )}
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button onClick={onClose} className="btn-ghost">{reprog ? 'No reprogramar · dejar cancelada' : 'Cancelar'}</button>
+          <button onClick={reprog ? dejarCancelada : onClose} disabled={busy} className="btn-ghost">{reprog ? 'No reprogramar · dejar cancelada' : 'Cancelar'}</button>
           <button onClick={guardar} disabled={busy} className="btn-primary ml-auto">{busy ? 'Guardando…' : (reprog ? 'Reprogramar' : 'Guardar')}</button>
         </div>
       </div>
