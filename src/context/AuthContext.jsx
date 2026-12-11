@@ -93,7 +93,19 @@ export function AuthProvider({ children }) {
             try { await saveUsuario({ ...reg, propietario_id: p.id }) } catch {}
           }
         }
-        setRolReal(reg.rol || 'propietario'); setPropietarioId(propId); setEmpresaIdUsuario(reg.empresa_id || null); setConductorId(reg.conductor_id || null); setSinAcceso(false)
+        // Autovinculación de conductor: si NO tiene ficha de conductor vinculada,
+        // buscar por el correo de acceso en conductores y vincularla. Así un
+        // propietario (u otro rol) que ADEMÁS maneja puede llenar su preoperacional
+        // y ver sus rutas en la app, sin depender de que lo vincularan a mano.
+        let condId = reg.conductor_id || null
+        if (!condId && reg.empresa_id) {
+          const c = await correoDuplicado({ tabla: 'conductores', empresaId: reg.empresa_id, correo: u.email }).catch(() => null)
+          if (c?.id) {
+            condId = c.id
+            try { await saveUsuario({ ...reg, propietario_id: propId, conductor_id: c.id }) } catch {}
+          }
+        }
+        setRolReal(reg.rol || 'propietario'); setPropietarioId(propId); setEmpresaIdUsuario(reg.empresa_id || null); setConductorId(condId); setSinAcceso(false)
         setNombreUsuario(reg.nombre || ''); setUsernameUsuario(reg.username || '')
       } else if (isSupabaseConfigured) {
         // Con Supabase, sin ficha activa => sin acceso (p. ej. usuario eliminado o inactivado).
