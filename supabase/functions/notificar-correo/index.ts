@@ -17,10 +17,27 @@ const cors = {
 const esc = (s: string) => String(s || '').replace(/[&<>"]/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
 
+// Verifica que quien llama sea el superadmin (usuarios.rol='admin') o un miembro
+// de la empresa indicada. Evita que un usuario de otra empresa dispare correos
+// con la marca ajena (abuso / phishing desde el dominio verificado).
+async function llamanteAutorizado(supabase: any, req: Request, empresa_id: string): Promise<boolean> {
+  try {
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+    if (!token) return false
+    const { data } = await supabase.auth.getUser(token)
+    const email = (data?.user?.email || '').toLowerCase()
+    if (!email) return false
+    const { data: us } = await supabase.from('usuarios').select('rol,empresa_id,estado').ilike('email', email)
+    const activos = (us || []).filter((u: any) => (u.estado || 'activo') !== 'inactivo')
+    return activos.some((u: any) => u.rol === 'admin')
+        || activos.some((u: any) => String(u.empresa_id) === String(empresa_id))
+  } catch { return false }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
-    const { empresa_id, roles, conductor_id, correos, asunto, titulo, cuerpo, enlace } =
+    const { empresa_id, roles, conductor_id, asunto, titulo, cuerpo, enlace } =
       await req.json().catch(() => ({}))
     if (!empresa_id) return new Response(JSON.stringify({ ok: false, error: 'falta empresa_id' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } })
 
@@ -31,9 +48,12 @@ Deno.serve(async (req) => {
     if (!RESEND_API_KEY) return new Response(JSON.stringify({ ok: false, error: 'falta RESEND_API_KEY' }), { status: 500, headers: { ...cors, 'Content-Type': 'application/json' } })
     const supabase = createClient(url, key)
 
-    // Reúne los correos de destino.
+    // Seguridad: solo superadmin o miembro de ESA empresa puede enviar.
+    if (!(await llamanteAutorizado(supabase, req, empresa_id)))
+      return new Response(JSON.stringify({ ok: false, error: 'no autorizado' }), { status: 403, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+    // Reúne los correos de destino (siempre derivados de la propia empresa).
     const destino = new Set<string>()
-    for (const c of (Array.isArray(correos) ? correos : [])) if (c) destino.add(String(c).toLowerCase())
     if (Array.isArray(roles) && roles.length) {
       const { data: us } = await supabase.from('usuarios')
         .select('email,rol,estado').eq('empresa_id', empresa_id).in('rol', roles)

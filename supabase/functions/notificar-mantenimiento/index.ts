@@ -14,6 +14,21 @@ const cors = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
+// Verifica que quien llama sea el superadmin (usuarios.rol='admin') o miembro de la empresa.
+async function llamanteAutorizado(supabase: any, req: Request, empresa_id: string): Promise<boolean> {
+  try {
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+    if (!token) return false
+    const { data } = await supabase.auth.getUser(token)
+    const email = (data?.user?.email || '').toLowerCase()
+    if (!email) return false
+    const { data: us } = await supabase.from('usuarios').select('rol,empresa_id,estado').ilike('email', email)
+    const activos = (us || []).filter((u: any) => (u.estado || 'activo') !== 'inactivo')
+    return activos.some((u: any) => u.rol === 'admin')
+        || activos.some((u: any) => String(u.empresa_id) === String(empresa_id))
+  } catch { return false }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -28,6 +43,10 @@ Deno.serve(async (req) => {
       Deno.env.get('VAPID_PRIVATE')!,
     )
     const supabase = createClient(url, key)
+
+    // Seguridad: solo superadmin o miembro de ESA empresa puede avisar.
+    if (!(await llamanteAutorizado(supabase, req, empresa_id)))
+      return new Response(JSON.stringify({ ok: false, error: 'no autorizado' }), { status: 403, headers: { ...cors, 'Content-Type': 'application/json' } })
 
     // Correos de los usuarios de mantenimiento (activos) de la empresa.
     const { data: us } = await supabase.from('usuarios')
