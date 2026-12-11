@@ -179,12 +179,12 @@ export default function Fuec() {
                     <td className="px-3 py-3 text-xs text-ink max-w-[150px]">{itinerarioTexto(r)}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-soft tabular-nums">{(r.created_at || '').slice(0, 10)}</td>
                     <td className="px-3 py-3">
-                      <div className="flex flex-wrap justify-center gap-1.5">
-                        <button title="Imprimir" onClick={() => navigate(`/fuec/${r.id}/imprimir`)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>🖨️</span><span className="hidden xl:inline">Imprimir</span></button>
-                        <button title="Editar" onClick={() => navigate(`/fuec/${r.id}`)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>✏️</span><span className="hidden xl:inline">Editar</span></button>
-                        <button title="Duplicar" onClick={() => duplicar(r.id)} className="flex items-center gap-1 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink hover:bg-cloud"><span>📑</span><span className="hidden xl:inline">Duplicar</span></button>{/* abre para editar antes de guardar */}
+                      <div className="mx-auto flex w-[116px] flex-col gap-1.5">
+                        <button title="Imprimir" onClick={() => navigate(`/fuec/${r.id}/imprimir`)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink transition hover:bg-cloud"><span>🖨️</span><span>Imprimir</span></button>
+                        <button title="Editar" onClick={() => navigate(`/fuec/${r.id}`)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink transition hover:bg-cloud"><span>✏️</span><span>Editar</span></button>
+                        <button title="Duplicar" onClick={() => duplicar(r.id)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink transition hover:bg-cloud"><span>📑</span><span>Duplicar</span></button>{/* abre para editar antes de guardar */}
                         {/* ⚠️ SOLO PRUEBAS */}
-                        {esAdmin && <button title="Eliminar" onClick={() => eliminar(r)} className="flex items-center gap-1 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-semibold text-coral-500 hover:bg-coral-400/10"><span>🗑️</span><span className="hidden xl:inline">Eliminar</span></button>}
+                        {esAdmin && <button title="Eliminar" onClick={() => eliminar(r)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-semibold text-coral-500 transition hover:bg-coral-400/10"><span>🗑️</span><span>Eliminar</span></button>}
                       </div>
                     </td>
                   </tr>
