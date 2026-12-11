@@ -361,12 +361,12 @@ export default function Cobros() {
                   : '—'}</td>
                 {puedeRegistrarPago && (
                   <td className="px-3 py-2.5">
-                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                    <div className="ml-auto flex w-[138px] flex-col gap-1.5">
                       {(c.estado || 'pendiente') !== 'pagado' && (
-                        <button onClick={() => setModal({ ...c, _soloPago: !puedeGestionar })} className="text-xs font-bold text-mint-600">✓ Registrar pago</button>
+                        <button onClick={() => setModal({ ...c, _soloPago: !puedeGestionar })} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-mint-500/40 px-2 py-1.5 text-xs font-bold text-mint-600 transition hover:bg-mint-500/10">✓ Registrar pago</button>
                       )}
-                      {puedeGestionar && <button onClick={() => setModal(c)} className="text-xs font-bold text-brand-600">✎ Editar</button>}
-                      {puedeGestionar && <button onClick={() => borrar(c)} className="text-xs font-bold text-coral-500">🗑 Eliminar</button>}
+                      {puedeGestionar && <button onClick={() => setModal(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-bold text-brand-600 transition hover:bg-cloud">✎ Editar</button>}
+                      {puedeGestionar && <button onClick={() => borrar(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-bold text-coral-500 transition hover:bg-coral-400/10">🗑 Eliminar</button>}
                     </div>
                   </td>
                 )}
