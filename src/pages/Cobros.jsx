@@ -3,7 +3,7 @@ import {
   listCobros, saveCobro, deleteCobro, generarCobrosMesManual, autoGenerarCobrosSiToca,
   listVehiculos, listPropietarios, nombrePropietario, saveEmpresa, saveVehiculo,
   periodoActual, periodoLabel, cobroVencido, fechaLocalISO, propietarioTieneVehiculo,
-  getAdminAnual, setAdminAnual, listAdminAnual,
+  getAdminAnual, setAdminAnual, listAdminAnual, registrarAbono, darPlazoCobro, saldoCobro,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import { descargarComprobanteCobro } from '../lib/comprobante'
@@ -13,6 +13,27 @@ import { useAuth } from '../context/AuthContext'
 
 const money = (n) => '$' + (Number(n) || 0).toLocaleString('es-CO')
 const METODOS = ['Efectivo', 'Transferencia', 'Nequi', 'Daviplata', 'Otro']
+
+// Abonos de un cobro (si es viejo y no tiene abonos[], usa fecha_pago/metodo como un abono).
+function abonosDe(c) {
+  if (Array.isArray(c?.abonos) && c.abonos.length) return c.abonos
+  if ((c?.estado || '') === 'pagado' && c?.fecha_pago) return [{ fecha: c.fecha_pago, monto: Number(c.monto) || 0, metodo: c.metodo || '' }]
+  return []
+}
+// Rango [desde, hasta] (ISO) para hoy / semana (lun-dom) / mes actual.
+function boundsRango(r) {
+  const hoy = fechaLocalISO()
+  if (r === 'semana') {
+    const d = new Date(hoy + 'T12:00:00'); const off = (d.getDay() + 6) % 7
+    const lun = new Date(d); lun.setDate(d.getDate() - off)
+    const dom = new Date(lun); dom.setDate(lun.getDate() + 6)
+    const iso = (x) => x.toISOString().slice(0, 10)
+    return [iso(lun), iso(dom)]
+  }
+  if (r === 'mes') return [hoy.slice(0, 7) + '-01', hoy.slice(0, 7) + '-31']
+  return [hoy, hoy] // hoy
+}
+const labelRango = (r) => r === 'semana' ? 'esta semana' : r === 'mes' ? 'este mes' : 'hoy'
 
 export default function Cobros() {
   const { empresa, recargarEmpresas } = useEmpresa() || {}
@@ -46,7 +67,10 @@ export default function Cobros() {
   const [cargando, setCargando] = useState(true)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const [modal, setModal] = useState(null)      // cobro a crear/editar
+  const [modal, setModal] = useState(null)        // cobro a crear/editar
+  const [modalPago, setModalPago] = useState(null)   // cobro para registrar pago/abono
+  const [modalPlazo, setModalPlazo] = useState(null) // cobro para dar plazo (solo administrativo)
+  const [rangoPago, setRangoPago] = useState('hoy')  // vista "Pagos": hoy | semana | mes
 
   // Valor de administración por año (lo fija el administrativo).
   const anioAhora = String(periodoActual()).slice(0, 4)
@@ -93,10 +117,12 @@ export default function Cobros() {
     ])
     setVehiculos(vs)
     setPropietarios(props)
-    // Por mes: un periodo exacto. Por año: todos los del año elegido.
-    let cs = vista === 'anio'
+    // Por mes: un periodo exacto. Por año: todos los del año elegido. Pagos: todos (se filtra por fecha de pago).
+    let cs = (vista === 'anio')
       ? (await listCobros({ empresaId: empresa?.id, estado }).catch(() => [])).filter((c) => (c.periodo || '').startsWith(`${anio}-`))
-      : await listCobros({ empresaId: empresa?.id, periodo, estado }).catch(() => [])
+      : (vista === 'pagos')
+        ? await listCobros({ empresaId: empresa?.id }).catch(() => [])
+        : await listCobros({ empresaId: empresa?.id, periodo, estado }).catch(() => [])
     // El propietario/tenedor solo ve los cobros de SUS vehículos.
     if (esPropietario && propietarioId) {
       const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))
@@ -113,18 +139,31 @@ export default function Cobros() {
   }
 
   const filtrados = useMemo(() => {
+    let base = cobros
+    // Vista "Pagos": deja solo los cobros con un pago dentro del rango (hoy/semana/mes),
+    // y anota cuánto se pagó en ese rango (_pagRango) para mostrarlo.
+    if (vista === 'pagos') {
+      const [d0, d1] = boundsRango(rangoPago)
+      base = cobros.map((c) => {
+        const items = abonosDe(c).filter((a) => a.fecha >= d0 && a.fecha <= d1)
+        const total = items.reduce((s, a) => s + (Number(a.monto) || 0), 0)
+        return { ...c, _pagRango: total, _pagItems: items }
+      }).filter((c) => c._pagRango > 0)
+    }
     const t = qPlaca.trim().toLowerCase()
-    if (!t) return cobros
-    return cobros.filter((c) => (c.placa || '').toLowerCase().includes(t) || nombreProp(c.propietario_id).toLowerCase().includes(t))
-  }, [cobros, qPlaca, propietarios])
+    if (!t) return base
+    return base.filter((c) => (c.placa || '').toLowerCase().includes(t) || nombreProp(c.propietario_id).toLowerCase().includes(t))
+  }, [cobros, qPlaca, propietarios, vista, rangoPago])
 
   const resumen = useMemo(() => {
-    let pend = 0, pagado = 0, venc = 0
+    let pend = 0, pagado = 0, venc = 0, enRango = 0
     for (const c of filtrados) {
-      if ((c.estado || 'pendiente') === 'pagado') pagado += Number(c.monto) || 0
-      else { pend += Number(c.monto) || 0; if (cobroVencido(c)) venc++ }
+      enRango += Number(c._pagRango) || 0
+      const saldo = saldoCobro(c)
+      if ((c.estado || 'pendiente') === 'pagado' || saldo <= 0) pagado += Number(c.abonado ?? c.monto) || 0
+      else { pagado += Number(c.abonado) || 0; pend += saldo; if (cobroVencido(c)) venc++ }
     }
-    return { pend, pagado, venc }
+    return { pend, pagado, venc, enRango }
   }, [filtrados])
 
   async function generar() {
@@ -142,21 +181,56 @@ export default function Cobros() {
   }
 
   function exportarExcel() {
-    if (!filtrados.length) { alert('No hay cobros para exportar en este filtro.'); return }
+    if (!filtrados.length) { alert('No hay movimientos para exportar en este filtro.'); return }
+    // Vista "Pagos": una fila por cada pago hecho dentro del rango (hoy/semana/mes).
+    if (vista === 'pagos') {
+      const filas = []
+      for (const c of filtrados) for (const a of (c._pagItems || [])) filas.push({ ...c, _a: a })
+      filas.sort((x, y) => (x._a.fecha || '').localeCompare(y._a.fecha || ''))
+      const cols = [
+        { label: 'Fecha de pago', get: (c) => c._a.fecha || '' },
+        { label: 'Placa', get: (c) => c.placa || '' },
+        { label: 'Propietario', get: (c) => nombreProp(c.propietario_id) },
+        { label: 'Mes del cobro', get: (c) => periodoLabel(c.periodo) },
+        { label: 'Valor pagado', get: (c) => Number(c._a.monto) || 0 },
+        { label: 'Método', get: (c) => c._a.metodo || '' },
+        { label: 'Nota', get: (c) => c._a.nota || '' },
+      ]
+      descargarExcel(`Pagos_${rangoPago}_${fechaLocalISO()}`, cols, filas, `PAGOS · ${labelRango(rangoPago).toUpperCase()}`, { empresa })
+      return
+    }
     const cols = [
       { label: 'Mes', get: (c) => periodoLabel(c.periodo) },
       { label: 'Placa', get: (c) => c.placa || '' },
       { label: 'Propietario', get: (c) => nombreProp(c.propietario_id) },
       { label: 'Concepto', get: (c) => c.concepto || 'Mensualidad' },
       { label: 'Monto', get: (c) => Number(c.monto) || 0 },
-      { label: 'Estado', get: (c) => (c.estado || 'pendiente') === 'pagado' ? 'Pagado' : (cobroVencido(c) ? 'Vencido' : 'Pendiente'),
-        color: (c) => (c.estado || 'pendiente') === 'pagado' ? 'FF16A34A' : (cobroVencido(c) ? 'FFDC2626' : 'FFB45309') },
-      { label: 'Fecha de pago', get: (c) => c.estado === 'pagado' ? (c.fecha_pago || '') : '' },
-      { label: 'Método', get: (c) => c.estado === 'pagado' ? (c.metodo || '') : '' },
+      { label: 'Abonado', get: (c) => Number(c.abonado) || 0 },
+      { label: 'Saldo', get: (c) => saldoCobro(c) },
+      { label: 'Estado', get: (c) => saldoCobro(c) <= 0 ? 'Pagado' : ((Number(c.abonado) || 0) > 0 ? 'Abono parcial' : (cobroVencido(c) ? 'Vencido' : 'Pendiente')),
+        color: (c) => saldoCobro(c) <= 0 ? 'FF16A34A' : ((Number(c.abonado) || 0) > 0 ? 'FF0284C7' : (cobroVencido(c) ? 'FFDC2626' : 'FFB45309')) },
+      { label: 'Fecha de pago', get: (c) => c.fecha_pago || '' },
+      { label: 'Método', get: (c) => c.metodo || '' },
+      { label: 'Plazo hasta', get: (c) => c.plazo_hasta || '' },
       { label: 'Nota', get: (c) => c.nota || '' },
     ]
     const titulo = vista === 'anio' ? `COBROS · Año ${anio}` : `COBROS · ${periodoLabel(periodo)}`
     descargarExcel(`Cobros_${vista === 'anio' ? anio : periodo}`, cols, filtrados, titulo, { empresa })
+  }
+
+  // Informe bien presentado (PDF) del filtro actual.
+  async function descargarInforme() {
+    if (!filtrados.length) { alert('No hay movimientos para el informe en este filtro.'); return }
+    try {
+      const { descargarInformeCobros } = await import('../lib/informeCobros')
+      const ambito = vista === 'pagos'
+        ? `Pagos ${labelRango(rangoPago)}`
+        : vista === 'anio' ? `Año ${anio}` : periodoLabel(periodo)
+      await descargarInformeCobros({
+        empresa, vista, ambito, rangoPago,
+        filas: filtrados, resumen, nombreProp, periodoLabel, cobroVencido, saldoCobro,
+      })
+    } catch (e) { alert('No se pudo generar el informe. ' + (e?.message || '')) }
   }
   async function guardar(data) {
     await saveCobro({ ...data, empresa_id: empresa?.id }).catch((e) => alert('No se pudo guardar. ' + (e?.message || '')))
@@ -167,14 +241,59 @@ export default function Cobros() {
     setModal(null); cargar()
   }
 
+  // Registrar un ABONO (pago parcial o total) y repartirlo (deudas → mes → futuros).
+  async function guardarAbono({ monto, fecha, metodo, nota }) {
+    const c = modalPago; if (!c) return
+    try {
+      const r = await registrarAbono({ empresaId: empresa?.id, cobroId: c.id, monto, fecha, metodo, nota })
+      const total = Math.round(Number(monto) || 0)
+      const detalle = r.aplicado.map((a) => `${periodoLabel(a.periodo)} ${money(a.monto)}${a.nuevo ? ' (adelantado)' : ''}`).join(' · ')
+      // Comprobante del pago: total entregado + a qué meses se aplicó.
+      try {
+        await descargarComprobanteCobro(
+          empresa,
+          { ...c, monto: total, fecha_pago: fecha, metodo, nota: `Aplicado a: ${detalle || '—'}${r.sobrante > 0 ? ` · Sin aplicar ${money(r.sobrante)}` : ''}` },
+          nombreProp(c.propietario_id),
+        )
+      } catch {}
+      setModalPago(null)
+      setMsg(`✅ Pago de ${money(total)} registrado. ${detalle}${r.sobrante > 0 ? ` · Queda sin aplicar ${money(r.sobrante)} (no hay valor de administración para más meses).` : ''}`)
+      cargar()
+    } catch (e) { alert('No se pudo registrar el pago. ' + (e?.message || '')) }
+  }
+
+  // Dar / quitar un PLAZO (solo administrativo). hasta='' quita el plazo.
+  async function guardarPlazo({ hasta, nota }) {
+    const c = modalPlazo; if (!c) return
+    try {
+      await darPlazoCobro({ cobroId: c.id, empresaId: empresa?.id, placa: c.placa, hasta, nota })
+      setModalPlazo(null)
+      setMsg(hasta ? `✅ Plazo concedido a ${c.placa} hasta ${hasta}.` : `✅ Plazo retirado de ${c.placa}.`)
+      cargar()
+    } catch (e) { alert('No se pudo guardar el plazo. ' + (e?.message || '')) }
+  }
+
   // Badge de estado: todos con el MISMO formato (punto + texto), para que se vean parejos.
   const Punto = ({ color }) => <span className="h-2 w-2 flex-none rounded-full" style={{ background: color }} />
   const estadoBadge = (c) => {
-    if ((c.estado || 'pendiente') === 'pagado')
+    const saldo = saldoCobro(c)
+    if ((c.estado || 'pendiente') === 'pagado' || saldo <= 0)
       return <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-500/15 px-2.5 py-1 text-xs font-bold text-mint-600"><Punto color="#16a34a" />Pagado</span>
+    if ((Number(c.abonado) || 0) > 0)
+      return <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-700"><Punto color="#0ea5e9" />Abono parcial</span>
     if (cobroVencido(c))
       return <span className="inline-flex items-center gap-1.5 rounded-full bg-coral-400/15 px-2.5 py-1 text-xs font-bold text-coral-500"><Punto color="#ef4444" />Vencido</span>
     return <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700"><Punto color="#f59e0b" />Pendiente</span>
+  }
+  // Texto del plazo concedido (se muestra bajo el estado y se quita solo al pagar).
+  const plazoInfo = (c) => {
+    if (saldoCobro(c) <= 0 || !c.plazo_hasta) return null
+    const vigente = fechaLocalISO() <= String(c.plazo_hasta)
+    return (
+      <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${vigente ? 'text-violet-600' : 'text-coral-500'}`}>
+        ⏳ Plazo {vigente ? 'hasta' : 'venció el'} {c.plazo_hasta}{c.plazo_nota ? ` · ${c.plazo_nota}` : ''}
+      </span>
+    )
   }
 
   return (
@@ -188,6 +307,7 @@ export default function Cobros() {
         </div>
         <div className="flex flex-wrap gap-2">
           <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
+          <button onClick={descargarInforme} className="btn-ghost" title="Descarga un informe en PDF, bien presentado">📄 Informe</button>
           {puedeGestionar && <>
             <button onClick={() => setModal({ periodo })} className="btn-ghost">+ Nuevo cobro</button>
             <button onClick={generar} disabled={busy} className="btn-ghost" title="Crea los cobros que falten del mes (por si agregaste vehículos nuevos)">{busy ? 'Generando…' : `↻ Generar faltantes`}</button>
@@ -296,9 +416,19 @@ export default function Cobros() {
           <select className="input mt-1 w-auto" value={vista} onChange={(e) => setVista(e.target.value)}>
             <option value="mes">Mes</option>
             <option value="anio">Año completo</option>
+            <option value="pagos">Quién pagó (por fecha)</option>
           </select>
         </div>
-        {vista === 'mes' ? (
+        {vista === 'pagos' ? (
+          <div>
+            <label className="label">Pagos de</label>
+            <select className="input mt-1 w-auto" value={rangoPago} onChange={(e) => setRangoPago(e.target.value)}>
+              <option value="hoy">Hoy</option>
+              <option value="semana">Esta semana</option>
+              <option value="mes">Este mes</option>
+            </select>
+          </div>
+        ) : vista === 'mes' ? (
           <div>
             <label className="label">Mes</label>
             <input type="month" className="input mt-1 w-auto" value={periodo} onChange={(e) => setPeriodo(e.target.value)} />
@@ -309,22 +439,28 @@ export default function Cobros() {
             <input type="number" min="2020" max="2100" className="input mt-1 w-28" value={anio} onChange={(e) => setAnio(e.target.value)} />
           </div>
         )}
-        <div>
-          <label className="label">Estado</label>
-          <select className="input mt-1 w-auto" value={estado} onChange={(e) => setEstado(e.target.value)}>
-            <option value="">Todos</option>
-            <option value="pendiente">Pendientes</option>
-            <option value="pagado">Pagados</option>
-          </select>
-        </div>
+        {vista !== 'pagos' && (
+          <div>
+            <label className="label">Estado</label>
+            <select className="input mt-1 w-auto" value={estado} onChange={(e) => setEstado(e.target.value)}>
+              <option value="">Todos</option>
+              <option value="pendiente">Pendientes</option>
+              <option value="pagado">Pagados</option>
+            </select>
+          </div>
+        )}
         <div>
           <label className="label">Vehículo</label>
           <input className="input mt-1 w-auto" autoComplete="off" value={qPlaca} onChange={(e) => setQPlaca(e.target.value)} placeholder="Placa o propietario…" />
         </div>
         <div className="ml-auto flex flex-wrap gap-2 text-xs font-bold">
-          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">Pendiente: {money(resumen.pend)}</span>
-          <span className="rounded-full bg-mint-500/15 px-2.5 py-1 text-mint-600">Pagado: {money(resumen.pagado)}</span>
-          {resumen.venc > 0 && <span className="rounded-full bg-coral-400/15 px-2.5 py-1 text-coral-500">{resumen.venc} vencido(s)</span>}
+          {vista === 'pagos' ? (
+            <span className="rounded-full bg-mint-500/15 px-2.5 py-1 text-mint-600">Pagado {labelRango(rangoPago)}: {money(resumen.enRango)}</span>
+          ) : (<>
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">Pendiente: {money(resumen.pend)}</span>
+            <span className="rounded-full bg-mint-500/15 px-2.5 py-1 text-mint-600">Pagado: {money(resumen.pagado)}</span>
+            {resumen.venc > 0 && <span className="rounded-full bg-coral-400/15 px-2.5 py-1 text-coral-500">{resumen.venc} vencido(s)</span>}
+          </>)}
         </div>
       </div>
 
@@ -348,37 +484,140 @@ export default function Cobros() {
               <tr><td colSpan={puedeRegistrarPago ? 8 : 7} className="px-3 py-8 text-center text-ink-faint">Cargando…</td></tr>
             ) : filtrados.length === 0 ? (
               <tr><td colSpan={puedeRegistrarPago ? 8 : 7} className="px-3 py-8 text-center text-ink-faint">{qPlaca ? `Ningún cobro coincide con “${qPlaca}”.` : `No hay cobros en ${vista === 'anio' ? `el año ${anio}` : periodoLabel(periodo)}.`}</td></tr>
-            ) : filtrados.map((c) => (
-              <tr key={c.id} className="border-t border-cloud-line">
+            ) : filtrados.map((c) => {
+              const saldo = saldoCobro(c)
+              const abonado = Number(c.abonado) || 0
+              const pagado = (c.estado || 'pendiente') === 'pagado' || saldo <= 0
+              return (
+              <tr key={c.id} className="border-t border-cloud-line align-top">
                 <td className="px-3 py-2.5 font-semibold">{c.placa || '—'}</td>
                 <td className="px-3 py-2.5">{nombreProp(c.propietario_id)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5">{periodoLabel(c.periodo)}</td>
                 <td className="px-3 py-2.5">{c.concepto || 'Mensualidad'}</td>
-                <td className="px-3 py-2.5 tabular-nums font-semibold">{money(c.monto)}</td>
-                <td className="px-3 py-2.5">{estadoBadge(c)}</td>
-                <td className="px-3 py-2.5 text-ink-soft">{c.estado === 'pagado'
-                  ? <span className="inline-flex flex-wrap items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, c, nombreProp(c.propietario_id))} title="Descargar / imprimir comprobante" className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-100">🧾 Imprimir</button></span>
-                  : '—'}</td>
+                <td className="px-3 py-2.5 tabular-nums font-semibold">
+                  {money(c.monto)}
+                  {!pagado && abonado > 0 && <span className="block text-[11px] font-semibold text-sky-600">Abonado {money(abonado)} · falta {money(saldo)}</span>}
+                </td>
+                <td className="px-3 py-2.5">{estadoBadge(c)}{plazoInfo(c)}</td>
+                <td className="px-3 py-2.5 text-ink-soft">
+                  {vista === 'pagos' ? (
+                    <span className="inline-flex flex-col gap-0.5 text-xs">
+                      <b className="text-mint-600">{money(c._pagRango)}</b>
+                      {(c._pagItems || []).map((a, i) => <span key={i} className="text-ink-faint">{a.fecha}{a.metodo ? ` · ${a.metodo}` : ''}</span>)}
+                    </span>
+                  ) : (abonado > 0)
+                    ? <span className="inline-flex flex-wrap items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, { ...c, monto: pagado ? c.monto : abonado }, nombreProp(c.propietario_id))} title="Descargar / imprimir comprobante" className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-100">🧾 Imprimir</button></span>
+                    : '—'}
+                </td>
                 {puedeRegistrarPago && (
                   <td className="px-3 py-2.5">
                     <div className="ml-auto flex w-[138px] flex-col gap-1.5">
-                      {(c.estado || 'pendiente') !== 'pagado' && (
-                        <button onClick={() => setModal({ ...c, _soloPago: !puedeGestionar })} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-mint-500/40 px-2 py-1.5 text-xs font-bold text-mint-600 transition hover:bg-mint-500/10">✓ Registrar pago</button>
+                      {!pagado && (
+                        <button onClick={() => setModalPago(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-mint-500/40 px-2 py-1.5 text-xs font-bold text-mint-600 transition hover:bg-mint-500/10">✓ Registrar pago</button>
                       )}
+                      {puedeGestionar && !pagado && <button onClick={() => setModalPlazo(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-violet-300 px-2 py-1.5 text-xs font-bold text-violet-600 transition hover:bg-violet-50">⏳ {c.plazo_hasta ? 'Cambiar plazo' : 'Dar plazo'}</button>}
                       {puedeGestionar && <button onClick={() => setModal(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-bold text-brand-600 transition hover:bg-brand-50 hover:border-brand-300">✎ Editar</button>}
                       {puedeGestionar && <button onClick={() => borrar(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-bold text-coral-500 transition hover:bg-coral-400/10">🗑 Eliminar</button>}
                     </div>
                   </td>
                 )}
               </tr>
-            ))}
+            )})}
           </tbody>
         </table>
       </div>
 
-      {modal && puedeRegistrarPago && (
-        <ModalCobro base={modal} soloPago={!!modal._soloPago} vehiculos={vehiculos} propietarios={propietarios} nombreProp={nombreProp} onClose={() => setModal(null)} onSave={guardar} />
+      {modal && puedeGestionar && (
+        <ModalCobro base={modal} soloPago={false} vehiculos={vehiculos} propietarios={propietarios} nombreProp={nombreProp} onClose={() => setModal(null)} onSave={guardar} />
       )}
+      {modalPago && puedeRegistrarPago && (
+        <ModalPago cobro={modalPago} nombreProp={nombreProp} onClose={() => setModalPago(null)} onSave={guardarAbono} />
+      )}
+      {modalPlazo && puedeGestionar && (
+        <ModalPlazo cobro={modalPlazo} nombreProp={nombreProp} onClose={() => setModalPlazo(null)} onSave={guardarPlazo} />
+      )}
+    </div>
+  )
+}
+
+// Registrar un pago / abono. Avisa si el monto supera el saldo y muestra cómo se repartirá.
+function ModalPago({ cobro, nombreProp, onClose, onSave }) {
+  const saldo = saldoCobro(cobro)
+  const [monto, setMonto] = useState(String(saldo || cobro.monto || ''))
+  const [fecha, setFecha] = useState(fechaLocalISO())
+  const [metodo, setMetodo] = useState('Efectivo')
+  const [nota, setNota] = useState('')
+  const [busy, setBusy] = useState(false)
+  const n = Math.round(Number(monto) || 0)
+  const excede = n > saldo
+  const puede = n > 0
+  async function enviar() { if (!puede || busy) return; setBusy(true); await onSave({ monto: n, fecha, metodo, nota }); setBusy(false) }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="card max-h-[88vh] w-full max-w-sm overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold text-ink">Registrar pago</h2>
+        <div className="mt-3 rounded-xl border border-cloud-line bg-cloud/50 p-3 text-sm">
+          <p className="font-bold text-ink">{cobro.placa || '—'} · {nombreProp(cobro.propietario_id)}</p>
+          <p className="text-ink-soft">{periodoLabel(cobro.periodo)} · administración <b className="text-ink">{money(cobro.monto)}</b></p>
+          <p className="mt-0.5 text-ink-soft">Saldo de este mes: <b className="text-ink">{money(saldo)}</b>{(Number(cobro.abonado) || 0) > 0 ? ` · ya abonó ${money(cobro.abonado)}` : ''}</p>
+        </div>
+        <div className="mt-3 flex flex-col gap-3">
+          <div>
+            <label className="label">Valor que paga</label>
+            <input inputMode="numeric" autoFocus className="input mt-1 text-lg font-bold" value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^\d]/g, ''))} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="label">Fecha de pago</label><input type="date" className="input mt-1" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
+            <div><label className="label">Método</label><select className="input mt-1" value={metodo} onChange={(e) => setMetodo(e.target.value)}>{METODOS.map((m) => <option key={m}>{m}</option>)}</select></div>
+          </div>
+          <div><label className="label">Nota (opcional)</label><input className="input mt-1" value={nota} onChange={(e) => setNota(e.target.value)} /></div>
+          {excede && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
+              ⚠️ El valor <b>{money(n)}</b> es mayor que el saldo del mes (<b>{money(saldo)}</b>). El excedente de <b>{money(n - saldo)}</b> se aplicará así, en orden: primero las <b>deudas de meses anteriores</b>, luego este mes y, por último, los <b>próximos meses</b> (quedan adelantados).
+            </div>
+          )}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
+          <button onClick={enviar} disabled={!puede || busy} className="btn-primary">{busy ? 'Registrando…' : 'Registrar pago'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Dar un plazo (días o semanas más) con una anotación. Solo el administrativo.
+function ModalPlazo({ cobro, nombreProp, onClose, onSave }) {
+  const hoy = fechaLocalISO()
+  const masDias = (dias) => { const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + dias); return d.toISOString().slice(0, 10) }
+  const [hasta, setHasta] = useState(cobro.plazo_hasta || masDias(7))
+  const [nota, setNota] = useState(cobro.plazo_nota || '')
+  const [busy, setBusy] = useState(false)
+  async function enviar(quitar = false) { if (busy) return; setBusy(true); await onSave({ hasta: quitar ? '' : hasta, nota: quitar ? '' : nota }); setBusy(false) }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="card w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold text-ink">⏳ Dar plazo de pago</h2>
+        <div className="mt-3 rounded-xl border border-cloud-line bg-cloud/50 p-3 text-sm">
+          <p className="font-bold text-ink">{cobro.placa || '—'} · {nombreProp(cobro.propietario_id)}</p>
+          <p className="text-ink-soft">{periodoLabel(cobro.periodo)} · saldo <b className="text-ink">{money(saldoCobro(cobro))}</b></p>
+        </div>
+        <div className="mt-3 flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            {[{ t: '+1 semana', d: 7 }, { t: '+2 semanas', d: 14 }, { t: '+1 mes', d: 30 }].map((o) => (
+              <button key={o.d} onClick={() => setHasta(masDias(o.d))} className="rounded-lg border border-cloud-line px-3 py-1.5 text-xs font-bold text-ink-soft transition hover:bg-brand-50 hover:border-brand-300">{o.t}</button>
+            ))}
+          </div>
+          <div><label className="label">Dar plazo hasta</label><input type="date" min={hoy} className="input mt-1" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
+          <div><label className="label">Anotación (por qué se da el plazo)</label><input className="input mt-1" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej. acordado con el propietario" /></div>
+          <p className="text-xs text-ink-faint">Mientras esté dentro del plazo no se marca como vencido. La anotación se quita sola cuando se complete el pago.</p>
+        </div>
+        <div className="mt-4 flex gap-2">
+          {cobro.plazo_hasta && <button onClick={() => enviar(true)} disabled={busy} className="rounded-lg border border-coral-400/40 px-3 py-2 text-sm font-bold text-coral-500 transition hover:bg-coral-400/10">Quitar plazo</button>}
+          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
+          <button onClick={() => enviar(false)} disabled={busy || !hasta} className="btn-primary">{busy ? 'Guardando…' : 'Dar plazo'}</button>
+        </div>
+      </div>
     </div>
   )
 }

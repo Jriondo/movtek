@@ -2290,15 +2290,23 @@ export const periodoLabel = (p) => {
 }
 
 // ¿El cobro está vencido? Pendiente y ya pasó el día 10 del mes del cobro (o es de un mes anterior).
+// Si tiene un PLAZO vigente (plazo_hasta), no se considera vencido hasta que pase ese plazo.
 export function cobroVencido(c, diaLimite = 10) {
   if (!c || (c.estado || 'pendiente') === 'pagado') return false
+  if (saldoCobro(c) <= 0) return false
   const hoy = fechaLocalISO()
+  if (c.plazo_hasta && hoy <= String(c.plazo_hasta)) return false   // dentro del plazo concedido
   const periodoHoy = hoy.slice(0, 7)
   const dia = Number(hoy.slice(8, 10))
   if ((c.periodo || '') < periodoHoy) return true
   if ((c.periodo || '') === periodoHoy && dia > diaLimite) return true
   return false
 }
+
+// Saldo pendiente de un cobro (monto - abonado, nunca negativo).
+export const saldoCobro = (c) => Math.max(0, (Number(c?.monto) || 0) - (Number(c?.abonado) || 0))
+// Mes siguiente a 'YYYY-MM'.
+const siguienteMes = (p) => { let [a, m] = String(p).split('-').map(Number); m++; if (m > 12) { m = 1; a++ } return `${a}-${String(m).padStart(2, '0')}` }
 
 export async function listCobros({ empresaId = null, periodo = '', estado = '', vehiculoId = '' } = {}) {
   if (isSupabaseConfigured) {
@@ -2339,6 +2347,75 @@ export async function saveCobro(data) {
 export async function deleteCobro(id) {
   if (isSupabaseConfigured) { const { error } = await supabase.from('cobros').delete().eq('id', id); if (error) throw error; return }
   lsSaveCob(lsAllCob().filter((r) => String(r.id) !== String(id)))
+}
+
+// Registra un ABONO (pago) y lo DISTRIBUYE para un vehículo, en este orden:
+//   1) deudas de meses ANTERIORES (de la más vieja a la más nueva)
+//   2) el mes que se está pagando (el cobro abierto)
+//   3) meses FUTUROS (se crean como prepago si no existen), hasta agotar el dinero
+// Devuelve { aplicado:[{periodo,monto,pagado,nuevo?}], sobrante } para mostrar el resumen.
+export async function registrarAbono({ empresaId, cobroId, monto, fecha, metodo = 'Efectivo', nota = '' }) {
+  const total = Math.round(Number(monto) || 0)
+  if (total <= 0) return { aplicado: [], sobrante: 0 }
+  const todos = await listCobros({ empresaId }).catch(() => [])
+  const abierto = todos.find((c) => String(c.id) === String(cobroId))
+  if (!abierto) throw new Error('No se encontró el cobro.')
+  const delVeh = todos.filter((c) => String(c.vehiculo_id) === String(abierto.vehiculo_id))
+  const noPagado = (c) => (c.estado || 'pendiente') !== 'pagado' && saldoCobro(c) > 0
+  const deudas = delVeh.filter((c) => noPagado(c) && (c.periodo || '') < (abierto.periodo || '')).sort((a, b) => (a.periodo || '').localeCompare(b.periodo || ''))
+  const futuros = delVeh.filter((c) => noPagado(c) && (c.periodo || '') > (abierto.periodo || '')).sort((a, b) => (a.periodo || '').localeCompare(b.periodo || ''))
+  const orden = [...deudas]
+  if (noPagado(abierto)) orden.push(abierto)
+  orden.push(...futuros)
+
+  let restante = total
+  const aplicado = []
+  for (const c of orden) {
+    if (restante <= 0) break
+    const s = saldoCobro(c); if (s <= 0) continue
+    const ap = Math.min(restante, s)
+    const abonos = Array.isArray(c.abonos) ? [...c.abonos] : []
+    abonos.push({ fecha, monto: ap, metodo, nota })
+    const abonado = (Number(c.abonado) || 0) + ap
+    const pagado = abonado >= (Number(c.monto) || 0)
+    await saveCobro({
+      id: c.id, empresa_id: c.empresa_id, vehiculo_id: c.vehiculo_id, placa: c.placa,
+      abonos, abonado, estado: pagado ? 'pagado' : 'pendiente', fecha_pago: fecha, metodo,
+      ...(pagado ? { plazo_hasta: null, plazo_nota: null } : {}),
+    })
+    restante -= ap
+    aplicado.push({ periodo: c.periodo, monto: ap, pagado })
+  }
+
+  // Sobrante -> meses futuros nuevos (prepago), usando el valor de administración del año.
+  if (restante > 0) {
+    let ultimo = delVeh.map((c) => c.periodo).sort().slice(-1)[0] || abierto.periodo
+    let guard = 0
+    while (restante > 0 && guard < 24) {
+      guard++
+      ultimo = siguienteMes(ultimo)
+      const anio = ultimo.slice(0, 4)
+      const montoMes = Number(await getAdminAnual({ empresaId, anio }).catch(() => 0)) || 0
+      if (montoMes <= 0) break
+      const ap = Math.min(restante, montoMes)
+      const pagado = ap >= montoMes
+      await saveCobro({
+        empresa_id: empresaId, vehiculo_id: abierto.vehiculo_id, placa: abierto.placa,
+        propietario_id: abierto.propietario_id || null, tenedor_id: abierto.tenedor_id || null,
+        periodo: ultimo, concepto: 'Mensualidad', monto: montoMes,
+        abonado: ap, abonos: [{ fecha, monto: ap, metodo, nota }],
+        estado: pagado ? 'pagado' : 'pendiente', fecha_pago: fecha, metodo,
+      })
+      restante -= ap
+      aplicado.push({ periodo: ultimo, monto: ap, pagado, nuevo: true })
+    }
+  }
+  return { aplicado, sobrante: restante }
+}
+
+// Dar / quitar un PLAZO (días o semanas extra) a un cobro. Solo lo usa el administrativo.
+export async function darPlazoCobro({ cobroId, empresaId, placa, hasta, nota }) {
+  return saveCobro({ id: cobroId, empresa_id: empresaId, placa, plazo_hasta: hasta || null, plazo_nota: nota || null })
 }
 
 // ---- Valor de administración por AÑO (lo fija el administrativo). ----

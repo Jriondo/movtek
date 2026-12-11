@@ -354,22 +354,27 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
   const [suscrito, setSuscrito] = useState(null)   // null=desconocido, true/false
   const [avisoMsg, setAvisoMsg] = useState('')
 
+  // ¿Este entorno soporta push REALMENTE? (TWA/Chrome/PWA sí; WebView viejo no).
+  // Antes bloqueábamos TODO el APK, pero el APK es un TWA y el push SÍ funciona ahí:
+  // por eso nadie quedaba registrado (0 dispositivos). Ahora usamos detección real.
+  const puedePush = () => typeof Notification !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window
+  const autoSubRef = useRef(false)   // evita reintentar suscribir en cada visibilitychange
+
   // Comprueba el estado REAL de los avisos (permiso + suscripción activa).
   // Se re-chequea al volver a la app (p. ej. tras cambiar Ajustes del teléfono).
-  // Si el permiso ya está concedido pero falta la suscripción, la crea sola.
+  // Si el permiso ya está concedido pero falta la suscripción, la crea sola (una vez).
   async function revisarAvisos() {
     const p = typeof Notification !== 'undefined' ? Notification.permission : 'denied'
     setPermiso(p)
-    // Dentro del APK (WebView) el push NO existe. No tocamos el service worker ni intentamos
-    // suscribir: eso se quedaba colgado al volver de los Ajustes y desestabilizaba la app
-    // (se "cerraba"/recargaba y quedaba trabada). El aviso de ruta llega por correo.
-    if (esApk()) { setSuscrito(false); return }
+    if (!puedePush()) { setSuscrito(false); return }
     if (p === 'granted') setAvisoMsg('')   // limpia mensajes viejos de "bloqueadas"
     try {
       const reg = await navigator.serviceWorker?.ready
       let sub = await reg?.pushManager?.getSubscription()
-      if (p === 'granted' && !sub && conductor) {
-        // Permiso concedido pero sin suscripción → la creamos automáticamente.
+      if (p === 'granted' && !sub && conductor && !autoSubRef.current) {
+        // Permiso concedido pero sin suscripción → la creamos automáticamente (solo una vez
+        // por sesión, para no reintentar en cada regreso a la app y quedar colgado).
+        autoSubRef.current = true
         await activarPushConductor({ empresa, conductor, email: user?.email }).catch(() => {})
         sub = await reg?.pushManager?.getSubscription().catch(() => null)
       }
@@ -391,8 +396,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
   useEffect(() => {
     if (autoAvisosRef.current) return
     if (!conductor?.id) return
-    if (esApk()) return
-    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return
+    if (!puedePush()) return
     if (Notification.permission !== 'default') return   // ya aceptó o rechazó antes
     try { if (localStorage.getItem('mv_auto_avisos') === '1') return } catch {}   // ya se preguntó una vez
     autoAvisosRef.current = true
@@ -663,7 +667,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
             {!avisosOk && (
               <div className="mt-4 rounded-2xl px-4 py-3.5" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)' }}>
                 <p className="text-sm font-extrabold" style={{ color: 'var(--app-text)' }}>🔔 Activa los avisos de tus rutas</p>
-                {esApk() ? (
+                {!puedePush() ? (
                   <>
                     <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>Para que te lleguen al teléfono, abre la app <b>en Chrome</b> y actívalos (una sola vez). El aviso de ruta también te llega por <b>correo</b>.</p>
                     <button onClick={abrirEnChrome} className="mt-2.5 w-full rounded-xl py-2.5 text-sm font-extrabold" style={{ background: primary, color: 'var(--on-brand-500)' }}>Abrir en Chrome y activar</button>
