@@ -938,6 +938,9 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
   const [vehiculos, setVehiculos] = useState([])
   const [fuecs, setFuecs] = useState([])
   const [cargando, setCargando] = useState(true)
+  const [cargandoFuec, setCargandoFuec] = useState(false)
+  const [fuecCargado, setFuecCargado] = useState(false)
+  const fFuec = usePeriodo('mes')   // por defecto muestra el mes actual, no todos
   const [modal, setModal] = useState('')
   const [condProp, setCondProp] = useState(null)   // propietario como "conductor" para la preoperacional
   const [vehSel, setVehSel] = useState(null)       // vehículo elegido para preoperacional
@@ -945,27 +948,35 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
 
   async function cargar() {
     setCargando(true)
-    // Vehículos, FUEC y propietario en paralelo.
-    const [vsAll, fsAll, pr] = await Promise.all([
+    // Vehículos y propietario en paralelo (los FUEC se cargan aparte, al entrar a esa pantalla).
+    const [vsAll, pr] = await Promise.all([
       listVehiculos({ empresaId: empresa.id }).catch(() => []),
-      listFuec({ empresaId: empresa.id }).catch(() => []),
       propietarioId ? getPropietario(propietarioId).catch(() => null) : Promise.resolve(null),
     ])
     let vs = vsAll
     // Un propietario ve SOLO sus vehículos; si no está vinculado a su ficha, no ve ninguno.
     if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
     setVehiculos(vs)
-    let fs = fsAll
-    if (esPropietario && propietarioId) {
-      const mias = new Set(vs.map((v) => String(v.id)))
-      fs = fs.filter((f) => mias.has(String(f.vehiculo_id)))
-    }
-    setFuecs(fs.slice(0, 25))
     if (pr) setCondProp({ id: pr.id, nombres: pr.nombres || pr.compania || nombreUsuario || 'Responsable', apellidos: pr.apellidos || '', documento: pr.documento || '' })
     else if (!propietarioId) setCondProp({ id: null, nombres: nombreUsuario || 'Responsable', apellidos: '', documento: '' })
     setCargando(false)
   }
   useEffect(() => { cargar() }, [empresa?.id])
+
+  // Carga los FUEC del propietario solo cuando entra a la pantalla de FUEC (no pesa en el arranque).
+  async function cargarFuecs(vs = vehiculos) {
+    setCargandoFuec(true)
+    const fsAll = await listFuec({ empresaId: empresa.id }).catch(() => [])
+    let fs = fsAll
+    if (esPropietario && propietarioId) {
+      const mias = new Set(vs.map((v) => String(v.id)))
+      fs = fs.filter((f) => mias.has(String(f.vehiculo_id)))
+    }
+    setFuecs(fs)
+    setFuecCargado(true)
+    setCargandoFuec(false)
+  }
+  function abrirFuec() { setPantalla('fuec'); cargarFuecs() }
 
   function volverHome() { setPantalla('home'); setDupId(null); setVerId(null); setVehSel(null); cargar() }
   function verGenerado(id) { setVerId(id); setPantalla('ver') }
@@ -1088,13 +1099,19 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
 
           <div className="mt-6">
             <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--app-text-soft)' }}>Tus FUEC</p>
-            {cargando ? (
-              <p className="text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
+            <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>Busca por día, semana, mes o una fecha (según el inicio de vigencia).</p>
+            <FiltroFecha f={fFuec} primary={primary} />
+            {(() => {
+              const vista = fuecs.filter((f) => fFuec.pasa(f.vigencia_inicio || f.created_at))
+              return (cargandoFuec || (!fuecCargado && cargando)) ? (
+              <p className="mt-3 text-sm" style={{ color: '#5f7d6e' }}>Cargando…</p>
             ) : fuecs.length === 0 ? (
-              <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Aún no hay FUEC. Genera el primero con el botón de arriba.</p>
+              <p className="mt-3 rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>Aún no hay FUEC. Genera el primero con el botón de arriba.</p>
+            ) : vista.length === 0 ? (
+              <p className="mt-3 rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay FUEC en ese periodo. Cambia el filtro o elige “Todas”.</p>
             ) : (
-              <div className="flex flex-col gap-2">
-                {fuecs.map((f) => (
+              <div className="mt-3 flex flex-col gap-2">
+                {vista.map((f) => (
                   <div key={f.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold" style={{ color: 'var(--app-text)' }}>{f.placa || '—'} · FUEC {f.contrato_hijo || f.numero_fuec || ''}</p>
@@ -1107,7 +1124,8 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
                   </div>
                 ))}
               </div>
-            )}
+            )
+            })()}
           </div>
         </div>
         {modal === 'pass' && <ModalCambiarPass actualizarPassword={actualizarPassword} onClose={() => setModal('')} />}
@@ -1145,7 +1163,7 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
               <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Revisar un vehículo</span></span>
             </button>
           )}
-          <button onClick={() => setPantalla('fuec')} className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left text-white shadow-glow" style={{ background: primary }}>
+          <button onClick={abrirFuec} className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left text-white shadow-glow" style={{ background: primary }}>
             <span className="text-3xl">📄</span>
             <span><span className="block font-display text-lg font-extrabold">FUEC</span><span className="block text-sm text-white/85">Generar y ver tus FUEC</span></span>
           </button>
@@ -1188,15 +1206,15 @@ function itemsNovedad(r) {
   return out
 }
 
-// Filtro de fecha reutilizable (Todas / Día / Mes / Año) para las listas de la app.
-function usePeriodo() {
-  const [periodo, setPeriodoRaw] = useState('todas')
-  const [valor, setValor] = useState('')
-  const setPeriodo = (p) => {
-    setPeriodoRaw(p)
+// Filtro de fecha reutilizable (Todas / Día / Semana / Mes / Año) para las listas de la app.
+function usePeriodo(inicial = 'todas') {
+  const valInit = (p) => {
     const h = fechaLocalISO()
-    setValor(p === 'dia' ? h : p === 'mes' ? h.slice(0, 7) : p === 'anio' ? h.slice(0, 4) : '')
+    return (p === 'dia' || p === 'semana') ? h : p === 'mes' ? h.slice(0, 7) : p === 'anio' ? h.slice(0, 4) : ''
   }
+  const [periodo, setPeriodoRaw] = useState(inicial)
+  const [valor, setValor] = useState(valInit(inicial))
+  const setPeriodo = (p) => { setPeriodoRaw(p); setValor(valInit(p)) }
   const pasa = (fecha) => periodo === 'todas' || (valor ? dentroPeriodo(fecha, periodo, valor) : true)
   return { periodo, valor, setPeriodo, setValor, pasa }
 }
@@ -1209,12 +1227,15 @@ function FiltroFecha({ f, primary }) {
         className="rounded-lg border px-2.5 py-1.5 text-xs font-bold" style={estiloInput}>
         <option value="todas">📅 Todas</option>
         <option value="dia">Día</option>
+        <option value="semana">Semana</option>
         <option value="mes">Mes</option>
         <option value="anio">Año</option>
       </select>
       {f.periodo === 'dia' && <input type="date" value={f.valor} onChange={(e) => f.setValor(e.target.value)} className="rounded-lg border px-2.5 py-1.5 text-xs" style={estiloInput} />}
+      {f.periodo === 'semana' && <input type="date" value={f.valor} onChange={(e) => f.setValor(e.target.value)} className="rounded-lg border px-2.5 py-1.5 text-xs" style={estiloInput} title="Elige cualquier día de la semana" />}
       {f.periodo === 'mes' && <input type="month" value={f.valor} onChange={(e) => f.setValor(e.target.value)} className="rounded-lg border px-2.5 py-1.5 text-xs" style={estiloInput} />}
       {f.periodo === 'anio' && <input type="number" value={f.valor} onChange={(e) => f.setValor(e.target.value)} placeholder="2026" className="w-24 rounded-lg border px-2.5 py-1.5 text-xs" style={estiloInput} />}
+      {f.periodo === 'semana' && <span className="text-[11px]" style={{ color: 'var(--app-text-soft)' }}>(lun–dom)</span>}
       {f.periodo !== 'todas' && <button onClick={() => f.setPeriodo('todas')} className="rounded-lg px-2.5 py-1.5 text-xs font-bold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text-soft)' }}>✕ Limpiar</button>}
     </div>
   )
