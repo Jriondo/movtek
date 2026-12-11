@@ -155,12 +155,6 @@ export default function PreoperacionalCaptura({ empresa, vehiculo, conductor, on
               <span className="block font-display text-lg font-extrabold">🔧 En taller</span>
               <span className="block text-sm text-white/85">Hoy no opera por mantenimiento. Solo enviar.</span>
             </button>
-            <button onClick={() => setEstado('descanso')}
-              className="rounded-2xl px-5 py-4 text-left text-white"
-              style={{ background: 'linear-gradient(135deg,#6366f1,#7c5cf0)', boxShadow: '0 12px 26px -12px #6366f1' }}>
-              <span className="block font-display text-lg font-extrabold">🛌 En descanso</span>
-              <span className="block text-sm text-white/85">Hoy no opera (descanso del vehículo). Solo enviar.</span>
-            </button>
           </div>
         </div>
       </div>

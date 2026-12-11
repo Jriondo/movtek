@@ -487,7 +487,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
     if (!conductor?.id) return
     const h = fechaLocalISO()
     const fin = new Date(h + 'T12:00:00'); fin.setDate(fin.getDate() + 45)
-    listRodamiento({ empresaId: empresa.id, desde: h, hasta: fin.toISOString().slice(0, 10) })
+    listRodamiento({ empresaId: empresa.id, conductorId: conductor.id, desde: h, hasta: fin.toISOString().slice(0, 10) })
       .then((rs) => {
         const mine = rs.filter((r) => String(r.conductor_id) === String(conductor.id) && r.estado !== 'cancelado')
         rutasIdsRef.current = mine.map((r) => String(r.id))
@@ -714,7 +714,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   async function cargarRodas() {
     if (!conductor?.id) return
     // Carga todo el año para poder filtrar por día/semana/mes/año sin volver a consultar.
-    const rs = await listRodamiento({ empresaId: empresa?.id, desde: rangos.anio[0], hasta: rangos.anio[1] }).catch(() => [])
+    const rs = await listRodamiento({ empresaId: empresa?.id, conductorId: conductor.id, desde: rangos.anio[0], hasta: rangos.anio[1] }).catch(() => [])
     setRodas(rs.filter((r) => String(r.conductor_id) === String(conductor.id)))
   }
   useEffect(() => {
