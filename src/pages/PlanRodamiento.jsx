@@ -301,7 +301,7 @@ export default function PlanRodamiento() {
                         <td className="px-2.5 py-2">
                           {(() => {
                             const realizado = !cancelado && !!s.hora_final
-                            const editar = puedeEditar && !realizado
+                            const editar = puedeEditar && !realizado && !cancelado
                             const yaReprog = reprogramadas.has(String(s.id))
                             const descartada = esDescartada(s)
                             const puedeReprog = puedeEditar && cancelado && !yaReprog && !descartada
@@ -374,7 +374,7 @@ function TarjetaServicio({ s, puedeEditar, esAdmin, onEdit, onDelete, reprograma
       {cancelada && !reprogramada && esDescartada(s) && <p className="mt-1 text-xs font-bold text-ink-faint">↩︎ Dejada cancelada (no se reprograma)</p>}
 
       {(() => {
-        const editar = puedeEditar && !realizada
+        const editar = puedeEditar && !realizada && !cancelada
         const puedeReprog = puedeEditar && cancelada && !reprogramada && !esDescartada(s)
         if (!editar && !esAdmin && !puedeReprog) return realizada ? <p className="mt-3 text-xs font-semibold text-ink-faint">🔒 Servicio realizado — no editable.</p> : null
         return (
