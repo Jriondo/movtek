@@ -144,6 +144,23 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     return lista
   }, [vehiculos, esPropietario, propietarioId, form.vehiculo_id, form.contratantes, clientes])
 
+  // Contratantes disponibles. El PROPIETARIO solo ve/usa los SUYOS: los generales
+  // (scope 'todos' / sin restricción) y los que estén asociados a alguno de sus vehículos.
+  const clientesDisponibles = useMemo(() => {
+    const activos = clientes.filter((c) => c.estado !== 'inactivo')
+    if (!esPropietario || !propietarioId) return activos
+    const misVeh = new Set(
+      vehiculos
+        .filter((v) => String(v.propietario_id) === String(propietarioId) || String(v.tenedor_id) === String(propietarioId))
+        .map((v) => String(v.id))
+    )
+    return activos.filter((c) => {
+      if (c.vehiculos_scope !== 'seleccion') return true
+      const ids = Array.isArray(c.vehiculos_ids) ? c.vehiculos_ids.map(String) : []
+      return ids.some((id) => misVeh.has(id))
+    })
+  }, [clientes, esPropietario, propietarioId, vehiculos])
+
   // Conductores disponibles. El PROPIETARIO solo puede usar los asignados a la placa elegida.
   // El admin / admin de empresa / operativo pueden elegir CUALQUIER conductor activo.
   const conductoresDisponibles = useMemo(() => {
@@ -416,7 +433,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       <ListaCard titulo="🏢 Contratante"
         sel={form.contratantes.length === 0
           ? <Picker value={selCont} onChange={setSelCont} onAdd={addContratante}
-              options={clientes.filter((c) => c.estado !== 'inactivo').map((c) => ({ id: c.id, label: `${nombreMostrar(c)}${c.contrato_maestro_nro ? ' · ' + c.contrato_maestro_nro : ''}` }))} placeholder="Selecciona contratante…" />
+              options={clientesDisponibles.map((c) => ({ id: c.id, label: `${nombreMostrar(c)}${c.contrato_maestro_nro ? ' · ' + c.contrato_maestro_nro : ''}` }))} placeholder="Selecciona contratante…" />
           : null}
         items={form.contratantes} render={(c) => `${c.nombre}${c.no_maestro ? ' · Maestro ' + c.no_maestro : ''}`} onQuitar={(i) => quitar('contratantes', i)}>
         <div className="mt-3">

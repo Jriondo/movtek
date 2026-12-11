@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   listConductores, listVehiculos, listClientes, listMantPlan,
-  nombreConductor, nombreMostrar, fechaLocalISO,
+  nombreConductor, nombreMostrar, fechaLocalISO, propietarioTieneVehiculo,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
+import { useAuth } from '../context/AuthContext'
 
 const DOC_TARJETA = 'Tarjeta de operación'
 
@@ -74,6 +75,7 @@ function rangoSemana(iso) {
 
 export default function Reportes() {
   const { empresa } = useEmpresa() || {}
+  const { esPropietario, propietarioId, esConductor, conductorId } = useAuth()
   const [cargando, setCargando] = useState(true)
   const [filas, setFilas] = useState([])
   const [filtro, setFiltro] = useState('todos')
@@ -90,12 +92,39 @@ export default function Reportes() {
     let vivo = true
     async function cargar() {
       setCargando(true)
-      const [conductores, vehiculos, clientes, mant] = await Promise.all([
+      let [conductores, vehiculos, clientes, mant] = await Promise.all([
         listConductores({ empresaId: empresa?.id }).catch(() => []),
         listVehiculos({ empresaId: empresa?.id }).catch(() => []),
         listClientes({ empresaId: empresa?.id }).catch(() => []),
         listMantPlan({ empresaId: empresa?.id }).catch(() => []),
       ])
+
+      // Aislamiento por rol: el PROPIETARIO solo ve lo de SUS vehículos; el CONDUCTOR
+      // solo el vehículo que maneja (y su propia licencia).
+      if (esPropietario) {
+        if (!propietarioId) { conductores = []; vehiculos = []; clientes = []; mant = [] }
+        else {
+          vehiculos = vehiculos.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+          const misPlacas = new Set(vehiculos.map((v) => String(v.placa || '').toUpperCase()))
+          const misVehIds = new Set(vehiculos.map((v) => String(v.id)))
+          const condIds = new Set()
+          vehiculos.forEach((v) => (v.conductores_asignados || []).forEach((a) => condIds.add(String(a.id))))
+          conductores = conductores.filter((c) => condIds.has(String(c.id)))
+          clientes = clientes.filter((c) => c.vehiculos_scope !== 'seleccion'
+            || (Array.isArray(c.vehiculos_ids) && c.vehiculos_ids.map(String).some((id) => misVehIds.has(id))))
+          mant = mant.filter((m) => misPlacas.has(String(m.placa || '').toUpperCase()))
+        }
+      } else if (esConductor) {
+        if (!conductorId) { conductores = []; vehiculos = []; clientes = []; mant = [] }
+        else {
+          vehiculos = vehiculos.filter((v) => (v.conductores_asignados || []).some((a) => String(a.id) === String(conductorId)))
+          const misPlacas = new Set(vehiculos.map((v) => String(v.placa || '').toUpperCase()))
+          conductores = conductores.filter((c) => String(c.id) === String(conductorId))
+          clientes = []  // el conductor no ve contratos maestros
+          mant = mant.filter((m) => misPlacas.has(String(m.placa || '').toUpperCase()))
+        }
+      }
+
       const out = []
       const add = (cat, item, cond, doc, fecha) => { const e = estadoVenc(fecha, doc); if (e) out.push({ cat, item, cond: cond || '', doc, fecha, estado: e, dias: diasPara(fecha) }) }
 
@@ -124,7 +153,7 @@ export default function Reportes() {
     }
     cargar()
     return () => { vivo = false }
-  }, [empresa?.id])
+  }, [empresa?.id, esPropietario, propietarioId, esConductor, conductorId])
 
   // Tipos de documento presentes (para el desplegable), en orden alfabético.
   const tiposDoc = useMemo(() => [...new Set(filas.map((f) => f.doc).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })), [filas])

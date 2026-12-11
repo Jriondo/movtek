@@ -37,7 +37,7 @@ const nav = [
   { to: '/cotizaciones', label: 'Cotizaciones', icon: 'cotizacion', roles: ['admin'] },
   { to: '/almacenamiento', label: 'Almacenamiento', icon: 'almacenamiento', roles: ['admin'] },
   { to: '/historial', label: 'Historial', icon: 'libro', roles: ['admin'] },
-  { to: '/reportes', label: 'Reportes', icon: 'reportes', roles: ['admin', 'admin_empresa', 'operativo'] },
+  { to: '/reportes', label: 'Reportes', icon: 'reportes', roles: ['admin', 'admin_empresa', 'operativo', 'propietario'] },
   { to: '/avisos', label: 'Avisos', icon: 'megafono', roles: ['admin', 'admin_empresa', 'operativo'] },
 ]
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion, autoInactivarPorFuec, reactivarConductor, FUEC_INACTIVIDAD_MESES } from '../lib/db'
+import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion, autoInactivarPorFuec, reactivarConductor, FUEC_INACTIVIDAD_MESES, listVehiculos, propietarioTieneVehiculo } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
@@ -9,7 +9,7 @@ import BotonExcel from '../components/BotonExcel'
 export default function Conductores() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
-  const { esPropietario, esAdmin } = useAuth()
+  const { esPropietario, esAdmin, propietarioId } = useAuth()
   const [documento, setDocumento] = useState('')
   const [nombre, setNombre] = useState('')
   const [estado, setEstado] = useState('todos')
@@ -38,7 +38,19 @@ export default function Conductores() {
         const r = await autoInactivarPorFuec({ empresaId: empresa.id }).catch(() => null)
         if (r && (r.vehiculos.length || r.conductores.length)) setAvisoAuto(r)
       }
-      setRows(await listConductores({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }))
+      let lista = await listConductores({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado })
+      // El propietario SOLO ve los conductores asignados a sus vehículos.
+      if (esPropietario) {
+        if (!propietarioId) { lista = [] }
+        else {
+          const vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
+          const mios = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+          const condIds = new Set()
+          mios.forEach((v) => (v.conductores_asignados || []).forEach((a) => condIds.add(String(a.id))))
+          lista = lista.filter((c) => condIds.has(String(c.id)))
+        }
+      }
+      setRows(lista)
     } finally {
       setLoading(false)
     }
