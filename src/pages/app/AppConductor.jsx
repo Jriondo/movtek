@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, listEmpresas, getMantVencNotas, saveMantVencNota } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
 const FuecImprimir = lazy(() => import('../FuecImprimir'))
+// Reportes (vencimientos) reutiliza la página de la plataforma; filtra sola por rol.
+const Reportes = lazy(() => import('../Reportes'))
 import { TIPO } from '../../lib/preoperacional'
 import { applyTheme } from '../../lib/theme'
 import { activarPwaEmpresa, esStandalone, esApk, abrirEnChrome } from '../../lib/pwa'
@@ -549,6 +551,9 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
   if (pantalla === 'documentos') {
     return <DocumentosApp empresa={empresa} vehiculos={vehiculos} usuario={nombreCond} rol="conductor" primary={primary} onBack={() => setPantalla('home')} />
   }
+  if (pantalla === 'reportes') {
+    return <ReportesAppRO primary={primary} onBack={() => setPantalla('home')} />
+  }
 
   // --- Pantalla: Mantenimiento (cuando el conductor también es mecánico) ---
   if (pantalla === 'mantenimiento') {
@@ -626,6 +631,11 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
                 style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
                 <span className="text-3xl">📄</span>
                 <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
+              </button>
+              <button onClick={() => setPantalla('reportes')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                <span className="text-3xl">📊</span>
+                <span><span className="block font-display text-lg font-extrabold">Reportes</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Vencimientos de tu vehículo</span></span>
               </button>
               {conMantenimiento && (
                 <button onClick={() => setPantalla('mantenimiento')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
@@ -926,6 +936,142 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
   )
 }
 
+// Fecha ISO -> días que faltan (negativo = vencido). null si no hay fecha válida.
+function diasHastaISO(iso) {
+  if (!iso) return null
+  const [y, m, d] = String(iso).split('-').map(Number)
+  if (!y || !m || !d) return null
+  const f = new Date(y, m - 1, d); f.setHours(0, 0, 0, 0)
+  const h = new Date(); h.setHours(0, 0, 0, 0)
+  return Math.round((f - h) / 86400000)
+}
+const fmtDMY = (iso) => iso ? String(iso).split('-').reverse().join('/') : '—'
+
+// Una fila "Documento · fecha · estado" con color según vencimiento.
+function DocEstado({ label, iso }) {
+  const d = diasHastaISO(iso)
+  let color = 'var(--app-text-soft)', nota = ''
+  if (d != null) {
+    if (d < 0) { color = '#ef4444'; nota = `venció hace ${-d} d` }
+    else if (d <= 30) { color = '#f59e0b'; nota = `vence en ${d} d` }
+    else { color = '#22c55e'; nota = 'vigente' }
+  }
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg px-3 py-2" style={{ background: 'var(--app-bg)' }}>
+      <span className="text-sm" style={{ color: 'var(--app-text-soft)' }}>{label}</span>
+      <span className="text-right text-xs font-bold" style={{ color }}>{fmtDMY(iso)}{nota ? ` · ${nota}` : ''}</span>
+    </div>
+  )
+}
+
+// Vehículos del propietario — SOLO LECTURA (datos + estado de documentos + conductores).
+function VehiculosAppRO({ vehiculos, primary, onBack }) {
+  const [abierto, setAbierto] = useState(null)
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
+      <header className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: primary }}>
+        <button onClick={onBack} className="text-sm font-semibold">← Volver</button>
+        <span className="font-display text-base font-extrabold">🚐 Vehículos</span>
+      </header>
+      <div className="mx-auto max-w-xl px-4 py-5">
+        <p className="mb-3 text-xs" style={{ color: 'var(--app-text-soft)' }}>Tus vehículos (solo lectura). Toca uno para ver sus documentos.</p>
+        {vehiculos.length === 0 ? (
+          <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No tienes vehículos asignados.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {vehiculos.map((v) => (
+              <div key={v.id} className="rounded-xl border" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                <button onClick={() => setAbierto(abierto === v.id ? null : v.id)} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left">
+                  <span className="min-w-0">
+                    <span className="block font-display text-base font-extrabold">{v.placa || '—'}</span>
+                    <span className="block truncate text-xs" style={{ color: 'var(--app-text-soft)' }}>{[v.marca, v.linea].filter(Boolean).join(' ') || '—'}{v.modelo ? ` · ${v.modelo}` : ''} · Móvil {v.numero_interno || '—'}</span>
+                  </span>
+                  <span style={{ color: 'var(--app-text-soft)' }}>{abierto === v.id ? '▲' : '▼'}</span>
+                </button>
+                {abierto === v.id && (
+                  <div className="flex flex-col gap-1.5 border-t px-4 py-3" style={{ borderColor: 'var(--app-line)' }}>
+                    <div className="grid grid-cols-2 gap-1.5 text-xs" style={{ color: 'var(--app-text-soft)' }}>
+                      <span>Clase: <b style={{ color: 'var(--app-text)' }}>{v.clase || '—'}</b></span>
+                      <span>Cilindraje: <b style={{ color: 'var(--app-text)' }}>{v.cilindraje || '—'}</b></span>
+                      <span>Servicio: <b style={{ color: 'var(--app-text)' }}>{v.vehiculo_servicio || '—'}</b></span>
+                      <span>Tarjeta op.: <b style={{ color: 'var(--app-text)' }}>{v.tarjeta_operacion || '—'}</b></span>
+                    </div>
+                    <p className="mt-1 text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--app-text-soft)' }}>Documentos</p>
+                    <DocEstado label="SOAT" iso={v.fecha_venc_soat} />
+                    <DocEstado label="Tecnomecánica" iso={v.fecha_venc_tecnomecanica} />
+                    <DocEstado label="Tarjeta de operación" iso={v.fecha_venc_toperacion} />
+                    <DocEstado label="RCC / RCE" iso={v.fecha_venc_rcc_rce} />
+                    <DocEstado label="Rev. preventiva" iso={v.fecha_venc_preventiva} />
+                    {Array.isArray(v.conductores_asignados) && v.conductores_asignados.length > 0 && (
+                      <>
+                        <p className="mt-1 text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--app-text-soft)' }}>Conductores</p>
+                        {v.conductores_asignados.map((c, i) => (
+                          <p key={i} className="text-sm" style={{ color: 'var(--app-text)' }}>{c.nombre}{c.documento ? ` · ${c.documento}` : ''}</p>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Conductores asignados a los vehículos del propietario — SOLO LECTURA.
+function ConductoresAppRO({ conductores, cargando, primary, onBack }) {
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
+      <header className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: primary }}>
+        <button onClick={onBack} className="text-sm font-semibold">← Volver</button>
+        <span className="font-display text-base font-extrabold">🧑‍✈️ Conductores</span>
+      </header>
+      <div className="mx-auto max-w-xl px-4 py-5">
+        <p className="mb-3 text-xs" style={{ color: 'var(--app-text-soft)' }}>Conductores asignados a tus vehículos (solo lectura).</p>
+        {cargando ? (
+          <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Cargando…</p>
+        ) : conductores.length === 0 ? (
+          <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay conductores asignados a tus vehículos.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {conductores.map((c) => (
+              <div key={c.id} className="rounded-xl border px-4 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
+                <p className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{nombreConductor(c)}</p>
+                <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>CC {c.documento || '—'}{c.celular ? ` · 📱 ${c.celular}` : ''}</p>
+                <p className="mt-0.5 text-xs" style={{ color: 'var(--app-text-soft)' }}>
+                  Licencia {c.licencia_numero || '—'}{c.categoria_licencia ? ` · Cat. ${c.categoria_licencia}` : ''}{c.licencia_vencimiento ? ` · vence ${fmtDMY(c.licencia_vencimiento)}` : ''}
+                </p>
+                {c.estado_habilitacion === 'inactivo' && <span className="mt-1 inline-block rounded-md px-2 py-0.5 text-[11px] font-bold" style={{ background: '#ef444422', color: '#ef4444' }}>Inactivo</span>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Reportes (vencimientos) dentro de la app. Usa la página de la plataforma, que ya
+// filtra por rol (propietario: sus vehículos; conductor: el que maneja).
+function ReportesAppRO({ primary, onBack }) {
+  return (
+    <div className="min-h-screen bg-cloud">
+      <header className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: primary }}>
+        <button onClick={onBack} className="text-sm font-semibold">← Volver</button>
+        <span className="font-display text-base font-extrabold">📊 Reportes</span>
+      </header>
+      <div className="mx-auto max-w-4xl px-4 py-4">
+        <Suspense fallback={<p className="text-ink-faint">Cargando reportes…</p>}>
+          <Reportes />
+        </Suspense>
+      </div>
+    </div>
+  )
+}
+
 // ---------- APP DE FUEC (propietarios / admin / operativo) ----------
 function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, onLogout, conMantenimiento, empresas, empresaActivaId, onCambiarEmpresa }) {
   const { actualizarPassword, nombreUsuario } = useAuth()
@@ -977,6 +1123,20 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
     setCargandoFuec(false)
   }
   function abrirFuec() { setPantalla('fuec'); cargarFuecs() }
+
+  // Conductores del propietario (solo lectura): los asignados a sus vehículos.
+  const [condsRO, setCondsRO] = useState([])
+  const [cargandoConds, setCargandoConds] = useState(false)
+  async function cargarConductores(vs = vehiculos) {
+    setCargandoConds(true)
+    const ids = new Set()
+    vs.forEach((v) => (v.conductores_asignados || []).forEach((a) => ids.add(String(a.id))))
+    if (ids.size === 0) { setCondsRO([]); setCargandoConds(false); return }
+    const todos = await listConductores({ empresaId: empresa.id }).catch(() => [])
+    setCondsRO(todos.filter((c) => ids.has(String(c.id))))
+    setCargandoConds(false)
+  }
+  function abrirConductores() { setPantalla('conductores'); cargarConductores() }
 
   function volverHome() { setPantalla('home'); setDupId(null); setVerId(null); setVehSel(null); cargar() }
   function verGenerado(id) { setVerId(id); setPantalla('ver') }
@@ -1081,6 +1241,15 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
   if (pantalla === 'mantenimiento') {
     return <PanelMantenimiento empresa={empresa} onBack={() => setPantalla('home')} />
   }
+  if (pantalla === 'vehiculos') {
+    return <VehiculosAppRO vehiculos={vehiculos} primary={primary} onBack={() => setPantalla('home')} />
+  }
+  if (pantalla === 'conductores') {
+    return <ConductoresAppRO conductores={condsRO} cargando={cargandoConds} primary={primary} onBack={() => setPantalla('home')} />
+  }
+  if (pantalla === 'reportes') {
+    return <ReportesAppRO primary={primary} onBack={() => setPantalla('home')} />
+  }
 
   // Sección FUEC: generar uno nuevo y ver/repetir los anteriores.
   if (pantalla === 'fuec') {
@@ -1173,6 +1342,18 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
               <span><span className="block font-display text-lg font-extrabold">Rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Registro de recorridos</span></span>
             </button>
           )}
+          <button onClick={() => setPantalla('vehiculos')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+            <span className="text-3xl">🚐</span>
+            <span><span className="block font-display text-lg font-extrabold">Vehículos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Tus vehículos y sus documentos</span></span>
+          </button>
+          <button onClick={abrirConductores} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+            <span className="text-3xl">🧑‍✈️</span>
+            <span><span className="block font-display text-lg font-extrabold">Conductores</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Los asignados a tus vehículos</span></span>
+          </button>
+          <button onClick={() => setPantalla('reportes')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+            <span className="text-3xl">📊</span>
+            <span><span className="block font-display text-lg font-extrabold">Reportes</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Vencimientos de tus vehículos</span></span>
+          </button>
           <button onClick={() => setPantalla('documentos')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
             <span className="text-3xl">📄</span>
             <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
