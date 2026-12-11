@@ -330,7 +330,7 @@ export default function Cobros() {
 
       {/* Tabla */}
       <div className="card overflow-x-auto p-0">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-cloud text-left text-xs uppercase tracking-wide text-ink-soft">
             <tr>
               <th className="px-3 py-2.5">Placa</th>
@@ -356,16 +356,18 @@ export default function Cobros() {
                 <td className="px-3 py-2.5">{c.concepto || 'Mensualidad'}</td>
                 <td className="px-3 py-2.5 tabular-nums font-semibold">{money(c.monto)}</td>
                 <td className="px-3 py-2.5">{estadoBadge(c)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-ink-soft">{c.estado === 'pagado'
-                  ? <span className="inline-flex items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, c, nombreProp(c.propietario_id))} title="Descargar / imprimir comprobante" className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-100">🧾 Imprimir</button></span>
+                <td className="px-3 py-2.5 text-ink-soft">{c.estado === 'pagado'
+                  ? <span className="inline-flex flex-wrap items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, c, nombreProp(c.propietario_id))} title="Descargar / imprimir comprobante" className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-100">🧾 Imprimir</button></span>
                   : '—'}</td>
                 {puedeRegistrarPago && (
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                    {(c.estado || 'pendiente') !== 'pagado' && (
-                      <button onClick={() => setModal({ ...c, _soloPago: !puedeGestionar })} className="mr-2 text-xs font-bold text-mint-600">✓ Registrar pago</button>
-                    )}
-                    {puedeGestionar && <button onClick={() => setModal(c)} className="mr-2 text-xs font-bold text-brand-600">Editar</button>}
-                    {puedeGestionar && <button onClick={() => borrar(c)} className="text-xs font-bold text-coral-500">✕</button>}
+                  <td className="px-3 py-2.5">
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                      {(c.estado || 'pendiente') !== 'pagado' && (
+                        <button onClick={() => setModal({ ...c, _soloPago: !puedeGestionar })} className="text-xs font-bold text-mint-600">✓ Registrar pago</button>
+                      )}
+                      {puedeGestionar && <button onClick={() => setModal(c)} className="text-xs font-bold text-brand-600">✎ Editar</button>}
+                      {puedeGestionar && <button onClick={() => borrar(c)} className="text-xs font-bold text-coral-500">🗑 Eliminar</button>}
+                    </div>
                   </td>
                 )}
               </tr>

@@ -61,12 +61,12 @@ declare
     'empresas_transportadoras', jsonb_build_array('admin_empresa','operativo'),
     'rutas_maestras',           jsonb_build_array('admin_empresa','operativo'),
     'vehiculos',                jsonb_build_array('admin_empresa','operativo','mantenimiento'),
-    'fuec',                     jsonb_build_array('admin_empresa','operativo'),
+    'fuec',                     jsonb_build_array('admin_empresa','operativo','propietario'),
     'cobros',                   jsonb_build_array('admin_empresa','operativo','contabilidad'),
     'mantenimiento_plan',       jsonb_build_array('admin_empresa','operativo','mantenimiento'),
     'mantenimiento_registro',   jsonb_build_array('admin_empresa','operativo','mantenimiento'),
-    'preoperacionales',         jsonb_build_array('admin_empresa','operativo','mantenimiento','conductor'),
-    'rodamiento',               jsonb_build_array('admin_empresa','operativo','conductor'),
+    'preoperacionales',         jsonb_build_array('admin_empresa','operativo','mantenimiento','conductor','propietario'),
+    'rodamiento',               jsonb_build_array('admin_empresa','operativo','conductor','propietario'),
     'vehiculo_documentos',      jsonb_build_array('admin_empresa','operativo','mantenimiento','conductor','propietario')
   );
   t text;
