@@ -256,8 +256,8 @@ export default function PlanMantenimiento() {
           {esMantenimiento && <button onClick={activarAvisos} className="btn-ghost" title="Recibir notificación cuando haya un mantenimiento nuevo">🔔 Activar avisos</button>}
           {puedeEditarPreguntas && <button onClick={() => setModalPreg(true)} className="btn-ghost">📝 Preguntas</button>}
           <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
-          {puedeRegistrar && <button onClick={() => setAccion({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })} className="btn-accent">✓ Registrar mantenimiento</button>}
-          {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary">+ Asignar Mantenimiento</button>}
+          {puedeRegistrar && <button onClick={() => setAccion({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })} className="btn-accent" title="Un mantenimiento que pasó de repente, sin estar programado">✓ Registrar no programado</button>}
+          {puedeGestionar && <button onClick={() => setModal({})} className="btn-primary" title="Programar un mantenimiento en el cronograma">+ Agendar mantenimiento</button>}
         </div>
       </div>
       {avisoPush && <p className="rounded-lg bg-cloud px-3 py-2 text-sm font-semibold text-ink-soft">{avisoPush}</p>}
@@ -390,7 +390,7 @@ export default function PlanMantenimiento() {
             })}
             {filtrados.length === 0 && (
               <div className="card p-8 text-center text-ink-soft">
-                {puedeGestionar ? 'Sin mantenimientos en este filtro. Usa "+ Asignar Mantenimiento" para programar uno.' : 'No hay mantenimientos en este filtro.'}
+                {puedeGestionar ? 'Sin mantenimientos en este filtro. Usa "+ Agendar mantenimiento" para programar uno.' : 'No hay mantenimientos en este filtro.'}
               </div>
             )}
           </div>
@@ -646,7 +646,7 @@ function ModalPreguntas({ empresa, onClose }) {
 export function ModalResultado({ empresa, accion, vehiculos = [], onClose, onSaved }) {
   const { r, tipo, nuevo } = accion
   const esRealizado = tipo === 'realizado'
-  const titulo = nuevo ? '✓ Registrar mantenimiento hecho' : esRealizado ? '✓ Se realizó' : tipo === 'aplazado' ? '⏳ Se aplazó' : '✕ No se realizó'
+  const titulo = nuevo ? '✓ Registrar mantenimiento no programado' : esRealizado ? '✓ Se realizó' : tipo === 'aplazado' ? '⏳ Se aplazó' : '✕ No se realizó'
   // Para un registro nuevo (no programado): se elige vehículo, tipo y fecha aquí.
   const [nv, setNv] = useState({ placa: '', vehiculo_id: '', tipo: r.tipo || 'Preventivo', fecha: r.fecha_programada || fechaLocalISO() })
   const tipoActual = nuevo ? nv.tipo : r.tipo

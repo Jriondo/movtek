@@ -1531,12 +1531,12 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button onClick={() => setModalResultado({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })}
               className="rounded-2xl px-4 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
-              <span className="block font-display text-base font-extrabold">✓ Registrar mantenimiento</span>
-              <span className="block text-xs text-white/85">Anota uno ya hecho</span>
+              <span className="block font-display text-base font-extrabold">✓ Registrar no programado</span>
+              <span className="block text-xs text-white/85">Algo imprevisto, ya hecho</span>
             </button>
             <button onClick={() => setModalAsignar({})}
               className="rounded-2xl border px-4 py-4 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
-              <span className="block font-display text-base font-extrabold">➕ Asignar mantenimiento</span>
+              <span className="block font-display text-base font-extrabold">➕ Agendar mantenimiento</span>
               <span className="block text-xs" style={{ color: 'var(--app-text-soft)' }}>Programa uno a futuro</span>
             </button>
           </div>
@@ -1605,7 +1605,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
               )}
               {planesFiltrados.length === 0 ? (
                 ((vencOculto || vencFiltrados.length === 0) && (
-                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos en ese periodo. Usa <b>➕ Asignar mantenimiento</b> para programar uno.</p>
+                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos en ese periodo. Usa <b>➕ Agendar mantenimiento</b> para programar uno.</p>
                 ))
               ) : planesFiltrados.map(({ plan, veh, est, km }) => (
                 <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
