@@ -239,25 +239,39 @@ export default function PlanRodamiento() {
                 )}
               </div>
 
-              {/* TABLA (computador) */}
+              {/* TABLA (computador) — columnas agrupadas para que quepa sin tanto desplazamiento */}
               <div className="hidden card overflow-x-auto p-0 md:block">
-                <table className="w-full min-w-[1100px] text-xs">
+                <table className="w-full min-w-[860px] text-xs">
                   <thead>
                     <tr className="bg-cloud text-left">
-                      {['Fecha', 'Placa', 'Conductor', 'Descripción', 'Estado', 'Asignada', 'Inicio', 'H. final', 'Tiempo', 'Ruta', 'Origen', 'Destino', 'Empresa', 'Clase', 'Motivo / Novedad', ''].map((h) => (
-                        <th key={h} className="whitespace-nowrap px-2 py-2 font-bold text-ink">{h}</th>
+                      {['Fecha', 'Placa', 'Conductor', 'Servicio', 'Ruta (origen → destino)', 'Estado', 'Ejecución', 'Motivo / Novedad', 'Acciones'].map((h) => (
+                        <th key={h} className="whitespace-nowrap px-2.5 py-2.5 font-bold text-ink">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {filtrados.map((s) => (
+                    {filtrados.map((s) => {
+                      const cancelado = s.estado === 'cancelado'
+                      return (
                       <tr key={s.id} className="border-t border-cloud-line align-top hover:bg-cloud/50">
-                        <td className="whitespace-nowrap px-2 py-1.5">{s.fecha}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 font-bold">{s.placa || '—'}</td>
-                        <td className="px-2 py-1.5">{s.conductor_nombre || '—'}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5">{s.descripcion || ''}</td>
-                        <td className="px-2 py-1.5">
-                          {s.estado === 'cancelado'
+                        <td className="whitespace-nowrap px-2.5 py-2">
+                          <div className="font-semibold text-ink">{s.fecha}</div>
+                          {s.hora_inicial && <div className="text-[11px] tabular-nums text-ink-faint">⏱ asignada {hhmm(s.hora_inicial)}</div>}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2 font-bold">{s.placa || '—'}</td>
+                        <td className="px-2.5 py-2">{s.conductor_nombre || '—'}</td>
+                        <td className="px-2.5 py-2 max-w-[180px]">
+                          <div className="text-ink">{s.descripcion || '—'}</div>
+                          {(s.clase || s.empresa_cliente) && <div className="text-[11px] text-ink-faint">{[s.clase, s.empresa_cliente].filter(Boolean).join(' · ')}</div>}
+                        </td>
+                        <td className="px-2.5 py-2 max-w-[190px]">
+                          {s.ruta && <div className="font-medium text-ink">{s.ruta}</div>}
+                          {(s.origen || s.destino)
+                            ? <div className="text-[11px] text-ink-faint">{s.origen || '—'} → {s.destino || '—'}</div>
+                            : (!s.ruta && <span className="text-ink-faint">—</span>)}
+                        </td>
+                        <td className="px-2.5 py-2">
+                          {cancelado
                             ? <span className="pill bg-coral-400/15 text-coral-600">✕ Cancelado</span>
                             : s.hora_final
                               ? <span className="pill bg-mint-500/15 text-mint-600">✓ Realizado</span>
@@ -265,21 +279,18 @@ export default function PlanRodamiento() {
                                 ? <span className="pill bg-teal-400/20 text-teal-700">▶ En curso</span>
                                 : <span className="pill bg-amber-400/20 text-amber-700">⏳ Pendiente</span>}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_inicial)}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_inicio)}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{hhmm(s.hora_final)}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
-                          {s.estado === 'cancelado'
-                            ? <span className="font-bold text-coral-500" title={s.motivo_cancelacion || ''}>✕ Cancelado</span>
-                            : s.hora_final ? (s.tiempo || '') : <span className="text-amber-600">⏳ pendiente</span>}
+                        <td className="whitespace-nowrap px-2.5 py-2 tabular-nums">
+                          {cancelado
+                            ? <span className="font-bold text-coral-500" title={s.motivo_cancelacion || ''}>—</span>
+                            : <>
+                                <div>{s.hora_inicio ? hhmm(s.hora_inicio) : '—'} <span className="text-ink-faint">→</span> {s.hora_final ? hhmm(s.hora_final) : '—'}</div>
+                                {s.hora_final
+                                  ? <div className="text-[11px] text-ink-faint">⏱ {s.tiempo || ''}</div>
+                                  : <div className="text-[11px] text-amber-600">⏳ pendiente</div>}
+                              </>}
                         </td>
-                        <td className="px-2 py-1.5">{s.ruta || ''}</td>
-                        <td className="px-2 py-1.5">{s.origen || ''}</td>
-                        <td className="px-2 py-1.5">{s.destino || ''}</td>
-                        <td className="px-2 py-1.5">{s.empresa_cliente || ''}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5">{s.clase || ''}</td>
-                        <td className="px-2 py-1.5 max-w-[220px]">
-                          {s.estado === 'cancelado'
+                        <td className="px-2.5 py-2 max-w-[200px]">
+                          {cancelado
                             ? <span className="text-coral-600">{s.motivo_cancelacion || 'Sin especificar'}</span>
                             : s.novedad
                               ? <span className="text-amber-700">{s.novedad}</span>
@@ -287,27 +298,26 @@ export default function PlanRodamiento() {
                                 ? <span className="text-ink-faint italic">↩︎ reprograma del {servPorId[String(s.reprograma_de)].fecha}</span>
                                 : <span className="text-ink-faint">—</span>}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                        <td className="px-2.5 py-2">
                           {(() => {
-                            const cancelado = s.estado === 'cancelado'
                             const realizado = !cancelado && !!s.hora_final
                             const editar = puedeEditar && !realizado
                             const yaReprog = reprogramadas.has(String(s.id))
                             const descartada = esDescartada(s)
                             const puedeReprog = puedeEditar && cancelado && !yaReprog && !descartada
                             if (!editar && !esAdmin && !puedeReprog) return <span className="text-ink-faint" title={realizado ? 'Servicio realizado' : ''}>{realizado ? '🔒' : (cancelado && yaReprog ? '↻ Reprogramada' : (descartada ? '↩︎ Dejada cancelada' : '—'))}</span>
-                            return <>
-                              {puedeReprog && <button onClick={() => reprogramarServicio(s)} className="mr-1.5 rounded-md bg-brand-500 px-2 py-1 font-bold text-white hover:bg-brand-600" title="Crear un servicio nuevo con esta ruta (el cancelado queda como historial)">🔁 Reprogramar</button>}
-                              {cancelado && yaReprog && <span className="mr-1.5 font-bold text-amber-700">↻ Reprogramada</span>}
-                              {cancelado && descartada && !yaReprog && <span className="mr-1.5 font-bold text-ink-faint">↩︎ Dejada cancelada</span>}
-                              {editar && <button onClick={() => setModalServ(s)} className="mr-1.5 font-bold text-brand-600">Editar</button>}
-                              {esAdmin && <button onClick={() => borrarServicio(s.id)} className="font-bold text-coral-500" title="Eliminar (solo superadministrador)">✕</button>}
-                            </>
+                            return <div className="flex flex-col items-stretch gap-1.5">
+                              {puedeReprog && <button onClick={() => reprogramarServicio(s)} className="rounded-md bg-brand-500 px-2 py-1 font-bold text-white transition hover:bg-brand-600" title="Crear un servicio nuevo con esta ruta (el cancelado queda como historial)">🔁 Reprogramar</button>}
+                              {cancelado && yaReprog && <span className="font-bold text-amber-700">↻ Reprogramada</span>}
+                              {cancelado && descartada && !yaReprog && <span className="font-bold text-ink-faint">↩︎ Dejada cancelada</span>}
+                              {editar && <button onClick={() => setModalServ(s)} className="rounded-md border border-cloud-line px-2 py-1 font-bold text-brand-600 transition hover:bg-brand-50 hover:border-brand-300">✎ Editar</button>}
+                              {esAdmin && <button onClick={() => borrarServicio(s.id)} className="rounded-md border border-coral-400/40 px-2 py-1 font-bold text-coral-500 transition hover:bg-coral-400/10" title="Eliminar (solo superadministrador)">🗑 Eliminar</button>}
+                            </div>
                           })()}
                         </td>
                       </tr>
-                    ))}
-                    {filtrados.length === 0 && <tr><td colSpan={16} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa "+ Servicio" para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
+                    )})}
+                    {filtrados.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa "+ Servicio" para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
                   </tbody>
                 </table>
               </div>
