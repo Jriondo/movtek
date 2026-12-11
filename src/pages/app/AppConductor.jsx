@@ -589,26 +589,6 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
 
         <BannerAvisos empresaId={empresa?.id} rol="conductor" className="mt-4" />
 
-        {/* Recordatorio FUERTE de activar avisos (cada entrada, mientras no estén activos).
-            No bloquea: el conductor puede seguir usando la app. */}
-        {!avisosOk && (
-          <div className="mt-4 rounded-2xl px-4 py-3.5" style={{ background: '#2a2410', border: '2px solid #f59e0b' }}>
-            <p className="text-sm font-extrabold" style={{ color: '#fbbf24' }}>🔔 Activa los avisos de tus rutas</p>
-            {esApk() ? (
-              <>
-                <p className="mt-1 text-xs" style={{ color: '#f5d98a' }}>Para que te lleguen al teléfono, abre la app <b>en Chrome</b> y actívalos (una sola vez). El aviso de ruta también te llega por <b>correo</b>.</p>
-                <button onClick={abrirEnChrome} className="mt-2.5 w-full rounded-xl py-2.5 text-sm font-extrabold" style={{ background: primary, color: 'var(--on-brand-500)' }}>Abrir en Chrome y activar</button>
-              </>
-            ) : (
-              <>
-                <p className="mt-1 text-xs" style={{ color: '#f5d98a' }}>Tócalo y luego "Permitir" para no perderte ninguna ruta asignada.</p>
-                <button onClick={activarAvisos} className="mt-2.5 w-full rounded-xl py-2.5 text-sm font-extrabold" style={{ background: primary, color: 'var(--on-brand-500)' }}>Activar avisos ahora</button>
-                {avisoMsg && <p className="mt-2 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: 'rgba(0,0,0,.25)', color: '#fde68a' }}>{avisoMsg}</p>}
-              </>
-            )}
-          </div>
-        )}
-
         {!conductor && (
           <p className="mt-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: '#2a2410', color: '#f5d98a' }}>
             Tu usuario no está vinculado a una ficha de conductor. Pídele a tu empresa que la asocie.
@@ -669,7 +649,25 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
                 ⏰ Aún no has registrado el día.
               </div>
             )}
-            {/* Confirmación cuando ya están activados (el recordatorio para activarlos está arriba). */}
+            {/* Recordatorio de activar avisos (abajo, mientras no estén activos). No bloquea. */}
+            {!avisosOk && (
+              <div className="mt-4 rounded-2xl px-4 py-3.5" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)' }}>
+                <p className="text-sm font-extrabold" style={{ color: 'var(--app-text)' }}>🔔 Activa los avisos de tus rutas</p>
+                {esApk() ? (
+                  <>
+                    <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>Para que te lleguen al teléfono, abre la app <b>en Chrome</b> y actívalos (una sola vez). El aviso de ruta también te llega por <b>correo</b>.</p>
+                    <button onClick={abrirEnChrome} className="mt-2.5 w-full rounded-xl py-2.5 text-sm font-extrabold" style={{ background: primary, color: 'var(--on-brand-500)' }}>Abrir en Chrome y activar</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>Tócalo y luego "Permitir" para no perderte ninguna ruta asignada.</p>
+                    <button onClick={activarAvisos} className="mt-2.5 w-full rounded-xl py-2.5 text-sm font-extrabold" style={{ background: primary, color: 'var(--on-brand-500)' }}>Activar avisos ahora</button>
+                    {avisoMsg && <p className="mt-2 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)' }}>{avisoMsg}</p>}
+                  </>
+                )}
+              </div>
+            )}
+            {/* Confirmación cuando ya están activados. */}
             {avisosOk && (
               <div className="mt-4 rounded-xl px-4 py-3" style={{ background: 'var(--app-surface)', border: '1px solid var(--app-line)' }}>
                 <p className="text-sm font-bold" style={{ color: 'var(--app-text)' }}>🔔 Avisos activados en este teléfono</p>
