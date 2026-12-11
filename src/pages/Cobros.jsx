@@ -365,7 +365,7 @@ export default function Cobros() {
                       {(c.estado || 'pendiente') !== 'pagado' && (
                         <button onClick={() => setModal({ ...c, _soloPago: !puedeGestionar })} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-mint-500/40 px-2 py-1.5 text-xs font-bold text-mint-600 transition hover:bg-mint-500/10">✓ Registrar pago</button>
                       )}
-                      {puedeGestionar && <button onClick={() => setModal(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-bold text-brand-600 transition hover:bg-cloud">✎ Editar</button>}
+                      {puedeGestionar && <button onClick={() => setModal(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-bold text-brand-600 transition hover:bg-brand-50 hover:border-brand-300">✎ Editar</button>}
                       {puedeGestionar && <button onClick={() => borrar(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-bold text-coral-500 transition hover:bg-coral-400/10">🗑 Eliminar</button>}
                     </div>
                   </td>
