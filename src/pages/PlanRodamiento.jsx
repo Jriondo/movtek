@@ -128,10 +128,10 @@ export default function PlanRodamiento() {
   // Servicio mostrado en el panel de la derecha (escritorio). Se vuelve a resolver desde
   // la lista filtrada para que, tras recargar, muestre los datos más recientes.
   const sel = useMemo(() => filtrados.find((s) => String(s.id) === String(selId)) || null, [filtrados, selId])
-  // Selecciona automáticamente el primero si no hay nada elegido (o si lo elegido ya no está).
+  // Si el servicio elegido ya no está en la lista (cambió el filtro/periodo), se limpia la
+  // selección. NO se autoselecciona: el panel queda vacío hasta que el usuario toque uno.
   useEffect(() => {
-    if (!filtrados.length) { if (selId !== null) setSelId(null); return }
-    if (!filtrados.some((s) => String(s.id) === String(selId))) setSelId(filtrados[0].id)
+    if (selId !== null && !filtrados.some((s) => String(s.id) === String(selId))) setSelId(null)
   }, [filtrados, selId])
   // Lista agrupada por fecha para el encabezado "Servicios del día".
   const grupos = useMemo(() => {
