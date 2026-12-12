@@ -1865,9 +1865,12 @@ export async function saveRodamiento(data) {
   if (isSupabaseConfigured) {
     // Si alguna columna "nueva" (reprograma_de, km_*) aún no existe en la base, reintenta sin ellas (tolerante).
     const faltaCol = (e) => /does not exist|schema cache|PGRST204|42703/i.test((e?.message || '') + ' ' + (e?.code || ''))
+    // Se usa .select() (lista) en vez de .single(): cuando RLS filtra el RETURNING de un
+    // UPDATE, .single() lanzaba "Cannot coerce the result to a single JSON object" aunque
+    // el cambio sí se aplicara. Más abajo se verifica el resultado releyendo la fila.
     const run = async (p) => {
-      if (p.id) { const { id, created_at, ...rest } = p; return supabase.from('rodamiento').update(nulls(rest)).eq('id', id).select().single() }
-      const { id, ...ins } = p; return supabase.from('rodamiento').insert(nulls(ins)).select().single()
+      if (p.id) { const { id, created_at, ...rest } = p; return supabase.from('rodamiento').update(nulls(rest)).eq('id', id).select() }
+      const { id, ...ins } = p; return supabase.from('rodamiento').insert(nulls(ins)).select()
     }
     let { data: d, error } = await run(payload)
     const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido', 'recorrido_gps', 'km_gps', 'fuec_id', 'auto', 'retorno_de']
@@ -1875,7 +1878,19 @@ export async function saveRodamiento(data) {
       const sinCol = { ...payload }; OPC.forEach((c) => delete sinCol[c])
       ;({ data: d, error } = await run(sinCol))
     }
-    if (error) throw error; return d
+    if (error) throw error
+    const row = Array.isArray(d) ? d[0] : d
+    // UPDATE que no devolvió fila: puede ser que RLS solo ocultó el RETURNING (el cambio sí
+    // se hizo) o que la base rechazó el cambio. Se relee la fila para distinguirlo.
+    if (payload.id && !row) {
+      const { data: fresh } = await supabase.from('rodamiento').select('*').eq('id', payload.id).maybeSingle()
+      const aplicado = fresh && (payload.estado == null || fresh.estado === payload.estado)
+        && (payload.hora_inicio == null || (fresh.hora_inicio || '') === (payload.hora_inicio || ''))
+        && (payload.hora_final == null || (fresh.hora_final || '') === (payload.hora_final || ''))
+      if (aplicado) return fresh
+      throw new Error('La base de datos no aplicó el cambio en esta ruta (permiso insuficiente o la ruta ya no existe).')
+    }
+    return row
   }
   const rows = lsAllR()
   if (payload.id) { const i = rows.findIndex((r) => String(r.id) === String(payload.id)); if (i >= 0) rows[i] = { ...rows[i], ...payload }; lsSaveR(rows); return rows[i] || payload }
