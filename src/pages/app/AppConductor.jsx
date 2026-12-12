@@ -592,9 +592,12 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
     return <ReportesAppRO primary={primary} onBack={() => setPantalla('home')} />
   }
 
-  // --- Pantalla: Mantenimiento (cuando el conductor también es mecánico) ---
+  // --- Pantalla: Mantenimiento ---
+  // El técnico de mantenimiento ve todo; el conductor "normal" (con permiso) solo registra
+  // y consulta los mantenimientos de SUS vehículos, no puede agendar/asignar.
   if (pantalla === 'mantenimiento') {
-    return <PanelMantenimiento empresa={empresa} onBack={() => setPantalla('home')} />
+    return <PanelMantenimiento empresa={empresa} onBack={() => setPantalla('home')}
+      soloRegistrar={!conMantenimiento} vehiculoIds={conMantenimiento ? null : vehiculos.map((v) => v.id)} />
   }
 
   // --- Pantalla: elegir vehículo antes de entrar ---
@@ -674,11 +677,11 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
                 <span className="text-3xl">📊</span>
                 <span><span className="block font-display text-lg font-extrabold">Reportes</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Vencimientos de tu vehículo</span></span>
               </button>
-              {conMantenimiento && (
+              {(conMantenimiento || moduloHabilitado(empresa, 'propietario', '/mantenimiento')) && (
                 <button onClick={() => setPantalla('mantenimiento')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
                   style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
                   <span className="text-3xl">🔧</span>
-                  <span><span className="block font-display text-lg font-extrabold">Mantenimiento</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Preoperacional y ficha de mantenimientos</span></span>
+                  <span><span className="block font-display text-lg font-extrabold">Mantenimiento</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>{conMantenimiento ? 'Preoperacional y ficha de mantenimientos' : 'Registra y consulta los mantenimientos de tu vehículo'}</span></span>
                 </button>
               )}
             </div>
@@ -1306,7 +1309,8 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
     return <DocumentosApp empresa={empresa} vehiculos={vehiculos} usuario={nombreUsuario || 'Propietario'} rol="propietario" primary={primary} onBack={() => setPantalla('home')} />
   }
   if (pantalla === 'mantenimiento') {
-    return <PanelMantenimiento empresa={empresa} onBack={() => setPantalla('home')} />
+    return <PanelMantenimiento empresa={empresa} onBack={() => setPantalla('home')}
+      soloRegistrar={!conMantenimiento} vehiculoIds={conMantenimiento ? null : vehiculos.map((v) => v.id)} />
   }
   if (pantalla === 'vehiculos') {
     return <VehiculosAppRO vehiculos={vehiculos} primary={primary} onBack={() => setPantalla('home')} />
@@ -1445,10 +1449,10 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
               <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
             </button>
           )}
-          {conMantenimiento && ver('/mantenimiento') && (
+          {ver('/mantenimiento') && (
             <button onClick={() => setPantalla('mantenimiento')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
               <span className="text-3xl">🔧</span>
-              <span><span className="block font-display text-lg font-extrabold">Mantenimiento</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Preoperacional y ficha de mantenimientos</span></span>
+              <span><span className="block font-display text-lg font-extrabold">Mantenimiento</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>{conMantenimiento ? 'Preoperacional y ficha de mantenimientos' : 'Registra y consulta los mantenimientos de tus vehículos'}</span></span>
             </button>
           )}
         </div>
@@ -1514,7 +1518,9 @@ function FiltroFecha({ f, primary }) {
 //   2) Ficha de mantenimientos: registrar y ver todos los mantenimientos programados.
 // Se usa como app completa (solo mecánico) o embebido en la app del propietario/conductor
 // cuando el mecánico también tiene esa ficha. Si viene `onBack`, muestra "← Volver".
-function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActivaId, onCambiarEmpresa }) {
+// soloRegistrar: modo para PROPIETARIO/CONDUCTOR. Solo pueden SUBIR mantenimientos y ver los
+//   de SUS vehículos; no pueden asignar/agendar. vehiculoIds limita a sus vehículos.
+function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActivaId, onCambiarEmpresa, soloRegistrar = false, vehiculoIds = null }) {
   const { actualizarPassword, nombreUsuario, user } = useAuth()
   const [avisoPush, setAvisoPush] = useState('')
   // Activa las notificaciones push (llegan al teléfono aunque esté fuera de la app).
@@ -1537,7 +1543,8 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
   }
   const primary = empresa?.color_primario || '#16a34a'
   const hoy = fechaLocalISO()
-  const [pantalla, setPantalla] = useState('home')   // home | preop | preopCaptura | ficha
+  // En modo "solo registrar" entra directo a la ficha (sin el inicio con preoperacional).
+  const [pantalla, setPantalla] = useState(soloRegistrar ? 'ficha' : 'home')   // home | preop | preopCaptura | ficha
   const [seccion, setSeccion] = useState('plan')      // (ficha) plan | ultimos
   const [preopTab, setPreopTab] = useState('hacer')   // (preop) hacer | realizadas | novedades
   const [vehSel, setVehSel] = useState(null)
@@ -1562,12 +1569,17 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
   async function cargar() {
     setCargando(true)
     // Todas las consultas en paralelo (más rápido que una tras otra).
-    const [vs, planes, preops, notas] = await Promise.all([
+    const [vsAll, planesAll, preopsAll, notas] = await Promise.all([
       listVehiculos({ empresaId: empresa.id }).catch(() => []),
       listMantPlan({ empresaId: empresa.id }).catch(() => []),
       listPreoperacionales({ empresaId: empresa.id }).catch(() => []),
       getMantVencNotas(empresa.id).catch(() => ({})),
     ])
+    // En modo "solo registrar", el propietario/conductor solo ve SUS vehículos (y sus mantenimientos).
+    const permit = vehiculoIds ? new Set(vehiculoIds.map(String)) : null
+    const vs = permit ? vsAll.filter((v) => permit.has(String(v.id))) : vsAll
+    const planes = permit ? planesAll.filter((p) => permit.has(String(p.vehiculo_id))) : planesAll
+    const preops = permit ? preopsAll.filter((p) => permit.has(String(p.vehiculo_id))) : preopsAll
     setVehiculos(vs)
     setPlanes(planes)
     setVencNotas(notas || {})
@@ -1813,21 +1825,25 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
   if (pantalla === 'ficha') {
     return (
       <div className="min-h-screen" style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}>
-        <Header atras={() => setPantalla('home')} />
+        <Header atras={soloRegistrar ? onBack : () => setPantalla('home')} />
         <div className="mx-auto -mt-2 max-w-xl px-4 py-5">
           <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--app-text)' }}>🔧 Ficha de mantenimientos</h1>
+          {soloRegistrar && <p className="mt-1 text-sm" style={{ color: 'var(--app-text-soft)' }}>Registra los mantenimientos de tus vehículos y consulta los que ya se hicieron.</p>}
 
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className={`mt-4 grid gap-2 ${soloRegistrar ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <button onClick={() => setModalResultado({ r: { fecha_programada: fechaLocalISO(), tipo: 'Preventivo' }, tipo: 'realizado', nuevo: true })}
               className="rounded-2xl px-4 py-4 text-left text-white shadow-glow" style={{ background: primary }}>
-              <span className="block font-display text-base font-extrabold">✓ Registrar no programado</span>
-              <span className="block text-xs text-white/85">Algo imprevisto, ya hecho</span>
+              <span className="block font-display text-base font-extrabold">✓ Registrar mantenimiento</span>
+              <span className="block text-xs text-white/85">{soloRegistrar ? 'Sube uno que ya le hiciste al vehículo' : 'Algo imprevisto, ya hecho'}</span>
             </button>
-            <button onClick={() => setModalAsignar({})}
-              className="rounded-2xl border px-4 py-4 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
-              <span className="block font-display text-base font-extrabold">➕ Agendar mantenimiento</span>
-              <span className="block text-xs" style={{ color: 'var(--app-text-soft)' }}>Programa uno a futuro</span>
-            </button>
+            {/* "Agendar" (asignar a futuro) SOLO para el técnico de mantenimiento, no para propietario/conductor. */}
+            {!soloRegistrar && (
+              <button onClick={() => setModalAsignar({})}
+                className="rounded-2xl border px-4 py-4 text-left" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                <span className="block font-display text-base font-extrabold">➕ Agendar mantenimiento</span>
+                <span className="block text-xs" style={{ color: 'var(--app-text-soft)' }}>Programa uno a futuro</span>
+              </button>
+            )}
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -1882,8 +1898,10 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
                         className="rounded-lg py-2 text-xs font-extrabold" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text)', border: `2px solid ${primary}` }}>⏳ Se aplazó</button>
                     </div>
                     <div className="mt-1.5 flex items-center gap-3">
-                      <button onClick={() => setModalAsignar({ placa: r.placa, vehiculo_id: r.vehiculo_id, tipo: r.tipo, fecha_programada: r.fecha_programada, descripcion: r.descripcion })}
-                        className="text-xs font-bold" style={{ color: 'rgb(var(--brand-600))' }}>➕ Programar seguimiento</button>
+                      {!soloRegistrar && (
+                        <button onClick={() => setModalAsignar({ placa: r.placa, vehiculo_id: r.vehiculo_id, tipo: r.tipo, fecha_programada: r.fecha_programada, descripcion: r.descripcion })}
+                          className="text-xs font-bold" style={{ color: 'rgb(var(--brand-600))' }}>➕ Programar seguimiento</button>
+                      )}
                       {r.nota && <button onClick={() => guardarNotaVenc(r, '', '')} className="ml-auto text-xs font-bold" style={{ color: 'var(--app-text-soft)' }}>Quitar estado</button>}
                     </div>
                   </div>
@@ -1894,7 +1912,7 @@ function PanelMantenimiento({ empresa, onLogout, onBack, empresas, empresaActiva
               )}
               {planesFiltrados.length === 0 ? (
                 ((vencOculto || vencFiltrados.length === 0) && (
-                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos en ese periodo. Usa <b>➕ Agendar mantenimiento</b> para programar uno.</p>
+                  <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--app-surface)', color: 'var(--app-text-soft)' }}>No hay mantenimientos en ese periodo. Usa <b>✓ Registrar mantenimiento</b> para subir uno{soloRegistrar ? '.' : <> o <b>➕ Agendar mantenimiento</b> para programar uno.</>}</p>
                 ))
               ) : planesFiltrados.map(({ plan, veh, est, km }) => (
                 <div key={plan.id} className="rounded-xl border px-3 py-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)' }}>
