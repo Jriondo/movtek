@@ -10,7 +10,7 @@ const Reportes = lazy(() => import('../Reportes'))
 // Cobros reutiliza la página de la plataforma (filtra sola por rol: el propietario ve los suyos).
 const Cobros = lazy(() => import('../Cobros'))
 import { TIPO } from '../../lib/preoperacional'
-import { moduloHabilitado } from '../../lib/modulos'
+import { moduloHabilitado, moduloHabilitadoUnion } from '../../lib/modulos'
 import { applyTheme } from '../../lib/theme'
 import { activarPwaEmpresa, esStandalone, esApk, abrirEnChrome } from '../../lib/pwa'
 import { haySesionGuardada } from '../../lib/supabase'
@@ -555,6 +555,9 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
   const primerApellido = titulo((conductor?.apellidos || '').trim().split(/\s+/)[0])
   const nombreCond = (primerNombre || primerApellido) ? `${primerNombre} ${primerApellido}`.trim() : (nombreUsuario || 'Conductor')
   const primary = empresa?.color_primario || '#16a34a'
+  // Permisos del CONDUCTOR (configurados en la plataforma). Esta app es de conductor,
+  // así que se usan solo los permisos del rol conductor.
+  const ver = (to) => moduloHabilitadoUnion(empresa, ['conductor'], to)
 
   const Header = () => (
     <header className="flex items-center gap-3 px-4 pb-6 pt-3 text-white"
@@ -653,31 +656,39 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
               </div>
             )}
 
-            {/* Secciones (cada tarjeta lleva directo a su acción) */}
+            {/* Secciones (cada tarjeta lleva directo a su acción). Respetan los permisos del conductor. */}
             <div className="mt-5 flex flex-col gap-3">
-              <button onClick={() => setPantalla('captura')} disabled={!vehiculo || !conductor}
-                className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left disabled:opacity-50"
-                style={{ background: `linear-gradient(135deg, ${primary}, rgb(var(--brand-400)))`, color: 'var(--on-brand-500)', boxShadow: `0 12px 26px -12px ${primary}` }}>
-                <span className="text-3xl">📋</span>
-                <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm opacity-80" style={{ color: 'var(--on-brand-500)' }}>Registrar el día (operaciones, taller o descanso)</span></span>
-              </button>
-              <button onClick={verRutas} className="relative flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
-                style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
-                <span className="text-3xl">🗓️</span>
-                <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Recorridos asignados</span></span>
-                {nuevas > 0 && <span className="absolute right-3 top-3 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nuevas}</span>}
-              </button>
-              <button onClick={() => setPantalla('documentos')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
-                style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
-                <span className="text-3xl">📄</span>
-                <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
-              </button>
-              <button onClick={() => setPantalla('reportes')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
-                style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
-                <span className="text-3xl">📊</span>
-                <span><span className="block font-display text-lg font-extrabold">Reportes</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Vencimientos de tu vehículo</span></span>
-              </button>
-              {(conMantenimiento || moduloHabilitado(empresa, 'propietario', '/mantenimiento')) && (
+              {ver('/preoperacionales') && (
+                <button onClick={() => setPantalla('captura')} disabled={!vehiculo || !conductor}
+                  className="flex items-center gap-4 rounded-2xl px-5 py-5 text-left disabled:opacity-50"
+                  style={{ background: `linear-gradient(135deg, ${primary}, rgb(var(--brand-400)))`, color: 'var(--on-brand-500)', boxShadow: `0 12px 26px -12px ${primary}` }}>
+                  <span className="text-3xl">📋</span>
+                  <span><span className="block font-display text-lg font-extrabold">Preoperacional</span><span className="block text-sm opacity-80" style={{ color: 'var(--on-brand-500)' }}>Registrar el día (operaciones, taller o descanso)</span></span>
+                </button>
+              )}
+              {ver('/rodamiento') && (
+                <button onClick={verRutas} className="relative flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                  style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                  <span className="text-3xl">🗓️</span>
+                  <span><span className="block font-display text-lg font-extrabold">Mis rutas</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Recorridos asignados</span></span>
+                  {nuevas > 0 && <span className="absolute right-3 top-3 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: '#ef4444' }}>{nuevas}</span>}
+                </button>
+              )}
+              {ver('/vehiculos') && (
+                <button onClick={() => setPantalla('documentos')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                  style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                  <span className="text-3xl">📄</span>
+                  <span><span className="block font-display text-lg font-extrabold">Documentos</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Sube SOAT, tecnomecánica, pólizas…</span></span>
+                </button>
+              )}
+              {ver('/reportes') && (
+                <button onClick={() => setPantalla('reportes')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
+                  style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
+                  <span className="text-3xl">📊</span>
+                  <span><span className="block font-display text-lg font-extrabold">Reportes</span><span className="block text-sm" style={{ color: 'var(--app-text-soft)' }}>Vencimientos de tu vehículo</span></span>
+                </button>
+              )}
+              {(conMantenimiento || ver('/mantenimiento')) && (
                 <button onClick={() => setPantalla('mantenimiento')} className="flex items-center gap-4 rounded-2xl border px-5 py-5 text-left"
                   style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface)', color: 'var(--app-text)' }}>
                   <span className="text-3xl">🔧</span>
@@ -1160,7 +1171,9 @@ function HomeFuec({ empresa, user, propietarioId, esPropietario, conductorId, on
   const [vehSel, setVehSel] = useState(null)       // vehículo elegido para preoperacional
   const primary = empresa?.color_primario || '#16a34a'
   // Permisos por rol (configurados en la plataforma): se respetan también en la app/APK.
-  const ver = (to) => moduloHabilitado(empresa, 'propietario', to)
+  // Si la persona es propietario Y conductor, se UNEN los permisos de ambos roles.
+  const rolesVer = tambienConductor ? ['propietario', 'conductor'] : ['propietario']
+  const ver = (to) => moduloHabilitadoUnion(empresa, rolesVer, to)
 
   async function cargar() {
     setCargando(true)

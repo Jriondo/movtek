@@ -21,6 +21,7 @@ export const ROLES_PERMISO = [
   { value: 'operativo', label: 'Operativo' },
   { value: 'contabilidad', label: 'Contabilidad' },
   { value: 'propietario', label: 'Propietario' },
+  { value: 'conductor', label: 'Conductor' },
   { value: 'mantenimiento', label: 'Mantenimiento' },
 ]
 
@@ -33,6 +34,7 @@ const DEFAULTS = {
   operativo: ['/clientes', '/conductores', '/propietarios', '/transportadoras', '/vehiculos', '/destinos', '/fuec', '/preoperacionales', '/rodamiento', '/mantenimiento', '/reportes'],
   contabilidad: ['/cobros'],
   propietario: ['/conductores', '/vehiculos', '/fuec', '/preoperacionales', '/rodamiento', '/cobros'],
+  conductor: ['/preoperacionales', '/rodamiento', '/vehiculos', '/reportes'],
   mantenimiento: ['/vehiculos', '/preoperacionales', '/mantenimiento'],
 }
 export const modulosPorDefecto = (rol) => DEFAULTS[rol] || []
@@ -43,4 +45,10 @@ export function moduloHabilitado(empresa, rol, to) {
   const ov = empresa?.modulos_rol?.[rol]
   const lista = Array.isArray(ov) ? ov : modulosPorDefecto(rol)
   return lista.includes(to)
+}
+
+// ¿Habilitado para ALGUNO de estos roles? (unión de permisos).
+// Se usa cuando una persona es propietario Y conductor: ve lo que permita cualquiera de los dos.
+export function moduloHabilitadoUnion(empresa, roles, to) {
+  return (roles || []).some((r) => moduloHabilitado(empresa, r, to))
 }
