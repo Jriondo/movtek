@@ -4,9 +4,12 @@ import {
   listVehiculos, listPropietarios, nombrePropietario, saveEmpresa, saveVehiculo,
   periodoActual, periodoLabel, cobroVencido, fechaLocalISO, propietarioTieneVehiculo,
   getAdminAnual, setAdminAnual, listAdminAnual, registrarAbono, darPlazoCobro, saldoCobro,
+  solicitarPlazoCobro, resolverSolicitudPlazo, solicitudesPlazo, solicitudPlazoPendiente,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import { descargarComprobanteCobro } from '../lib/comprobante'
+import { subirComprobantePago } from '../lib/storage'
+import EscanearModal from '../components/EscanearModal'
 import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
@@ -37,7 +40,7 @@ const labelRango = (r) => r === 'semana' ? 'esta semana' : r === 'mes' ? 'este m
 
 export default function Cobros() {
   const { empresa, recargarEmpresas } = useEmpresa() || {}
-  const { esAdmin, rol, esPropietario, esContabilidad, propietarioId } = useAuth()
+  const { esAdmin, rol, esPropietario, esContabilidad, propietarioId, nombreUsuario } = useAuth()
   // Gestionar = editar/eliminar/generar/bloqueo: SOLO superadmin y administrador.
   const puedeGestionar = esAdmin || rol === 'admin_empresa'
   // Registrar (subir) un pago: superadmin, administrador y contabilidad.
@@ -70,6 +73,8 @@ export default function Cobros() {
   const [modal, setModal] = useState(null)        // cobro a crear/editar
   const [modalPago, setModalPago] = useState(null)   // cobro para registrar pago/abono
   const [modalPlazo, setModalPlazo] = useState(null) // cobro para dar plazo (solo administrativo)
+  const [modalSolicitar, setModalSolicitar] = useState(null) // cobro: contabilidad pide plazo
+  const [modalResolver, setModalResolver] = useState(null)   // cobro: administrativo revisa solicitud
   const [rangoPago, setRangoPago] = useState('hoy')  // vista "Pagos": hoy | semana | mes
 
   // Valor de administración por año (lo fija el administrativo).
@@ -195,6 +200,7 @@ export default function Cobros() {
         { label: 'Valor pagado', get: (c) => Number(c._a.monto) || 0 },
         { label: 'Método', get: (c) => c._a.metodo || '' },
         { label: 'Nota', get: (c) => c._a.nota || '' },
+        { label: 'Soporte', get: (c) => c._a.soporte || c.comprobante_url || '' },
       ]
       descargarExcel(`Pagos_${rangoPago}_${fechaLocalISO()}`, cols, filas, `PAGOS · ${labelRango(rangoPago).toUpperCase()}`, { empresa })
       return
@@ -213,6 +219,7 @@ export default function Cobros() {
       { label: 'Método', get: (c) => c.metodo || '' },
       { label: 'Plazo hasta', get: (c) => c.plazo_hasta || '' },
       { label: 'Nota', get: (c) => c.nota || '' },
+      { label: 'Soporte', get: (c) => c.comprobante_url || '' },
     ]
     const titulo = vista === 'anio' ? `COBROS · Año ${anio}` : `COBROS · ${periodoLabel(periodo)}`
     descargarExcel(`Cobros_${vista === 'anio' ? anio : periodo}`, cols, filtrados, titulo, { empresa })
@@ -242,10 +249,10 @@ export default function Cobros() {
   }
 
   // Registrar un ABONO (pago parcial o total) y repartirlo (deudas → mes → futuros).
-  async function guardarAbono({ monto, fecha, metodo, nota }) {
+  async function guardarAbono({ monto, fecha, metodo, nota, soporte }) {
     const c = modalPago; if (!c) return
     try {
-      const r = await registrarAbono({ empresaId: empresa?.id, cobroId: c.id, monto, fecha, metodo, nota })
+      const r = await registrarAbono({ empresaId: empresa?.id, cobroId: c.id, monto, fecha, metodo, nota, soporte })
       const total = Math.round(Number(monto) || 0)
       const detalle = r.aplicado.map((a) => `${periodoLabel(a.periodo)} ${money(a.monto)}${a.nuevo ? ' (adelantado)' : ''}`).join(' · ')
       // Comprobante del pago: total entregado + a qué meses se aplicó.
@@ -273,6 +280,28 @@ export default function Cobros() {
     } catch (e) { alert('No se pudo guardar el plazo. ' + (e?.message || '')) }
   }
 
+  // Contabilidad SOLICITA un plazo al administrativo (queda pendiente de aprobación).
+  async function enviarSolicitud({ hasta, nota }) {
+    const c = modalSolicitar; if (!c) return
+    try {
+      await solicitarPlazoCobro({ cobro: c, empresaId: empresa?.id, hasta, nota, por: nombreUsuario || 'Contabilidad' })
+      setModalSolicitar(null)
+      setMsg(`✅ Solicitud de plazo enviada para ${c.placa}. El administrador la revisará.`)
+      cargar()
+    } catch (e) { alert('No se pudo enviar la solicitud. ' + (e?.message || '')) }
+  }
+
+  // El administrativo APRUEBA o RECHAZA (con motivo) una solicitud de plazo.
+  async function resolverSolicitud({ solicitudId, aprobar, motivo }) {
+    const c = modalResolver; if (!c) return
+    try {
+      await resolverSolicitudPlazo({ cobro: c, empresaId: empresa?.id, solicitudId, aprobar, motivo, revisor: nombreUsuario || 'Administrador' })
+      setModalResolver(null)
+      setMsg(aprobar ? `✅ Solicitud aprobada: plazo concedido a ${c.placa}.` : `✅ Solicitud rechazada para ${c.placa}.`)
+      cargar()
+    } catch (e) { alert('No se pudo resolver la solicitud. ' + (e?.message || '')) }
+  }
+
   // Badge de estado: todos con el MISMO formato (punto + texto), para que se vean parejos.
   const Punto = ({ color }) => <span className="h-2 w-2 flex-none rounded-full" style={{ background: color }} />
   const estadoBadge = (c) => {
@@ -294,6 +323,17 @@ export default function Cobros() {
         ⏳ Plazo {vigente ? 'hasta' : 'venció el'} {c.plazo_hasta}{c.plazo_nota ? ` · ${c.plazo_nota}` : ''}
       </span>
     )
+  }
+  // Estado de la última solicitud de plazo (pendiente / aprobada / rechazada).
+  const solicitudInfo = (c) => {
+    const lista = solicitudesPlazo(c)
+    if (!lista.length) return null
+    const ult = lista[lista.length - 1]
+    if (ult.estado === 'pendiente')
+      return <span className="mt-1 block text-[11px] font-semibold text-amber-600">📩 Solicitud de plazo pendiente{ult.por ? ` · ${ult.por}` : ''}</span>
+    if (ult.estado === 'rechazada')
+      return <span className="mt-1 block text-[11px] font-semibold text-coral-500">❌ Solicitud rechazada{ult.motivo_rechazo ? ` · ${ult.motivo_rechazo}` : ''}</span>
+    return null
   }
 
   return (
@@ -488,6 +528,7 @@ export default function Cobros() {
               const saldo = saldoCobro(c)
               const abonado = Number(c.abonado) || 0
               const pagado = (c.estado || 'pendiente') === 'pagado' || saldo <= 0
+              const solPend = solicitudPlazoPendiente(c)
               return (
               <tr key={c.id} className="border-t border-cloud-line align-top">
                 <td className="px-3 py-2.5 font-semibold">{c.placa || '—'}</td>
@@ -498,15 +539,23 @@ export default function Cobros() {
                   {money(c.monto)}
                   {!pagado && abonado > 0 && <span className="block text-[11px] font-semibold text-sky-600">Abonado {money(abonado)} · falta {money(saldo)}</span>}
                 </td>
-                <td className="px-3 py-2.5">{estadoBadge(c)}{plazoInfo(c)}</td>
+                <td className="px-3 py-2.5">{estadoBadge(c)}{plazoInfo(c)}{solicitudInfo(c)}</td>
                 <td className="px-3 py-2.5 text-ink-soft">
                   {vista === 'pagos' ? (
                     <span className="inline-flex flex-col gap-0.5 text-xs">
                       <b className="text-mint-600">{money(c._pagRango)}</b>
-                      {(c._pagItems || []).map((a, i) => <span key={i} className="text-ink-faint">{a.fecha}{a.metodo ? ` · ${a.metodo}` : ''}</span>)}
+                      {(c._pagItems || []).map((a, i) => (
+                        <span key={i} className="text-ink-faint">
+                          {a.fecha}{a.metodo ? ` · ${a.metodo}` : ''}
+                          {a.soporte && <a href={a.soporte} target="_blank" rel="noreferrer" className="ml-1 font-bold text-brand-600 hover:underline">📎 soporte</a>}
+                        </span>
+                      ))}
                     </span>
                   ) : (abonado > 0)
-                    ? <span className="inline-flex flex-wrap items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}<button onClick={() => descargarComprobanteCobro(empresa, { ...c, monto: pagado ? c.monto : abonado }, nombreProp(c.propietario_id))} title="Descargar / imprimir comprobante" className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-100">🧾 Imprimir</button></span>
+                    ? <span className="inline-flex flex-wrap items-center gap-2">{`${c.fecha_pago || ''}${c.metodo ? ` · ${c.metodo}` : ''}`}
+                        <button onClick={() => descargarComprobanteCobro(empresa, { ...c, monto: pagado ? c.monto : abonado }, nombreProp(c.propietario_id))} title="Descargar / imprimir comprobante" className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-xs font-bold text-brand-600 hover:bg-brand-100">🧾 Imprimir</button>
+                        {c.comprobante_url && <a href={c.comprobante_url} target="_blank" rel="noreferrer" title="Ver soporte de pago adjunto" className="inline-flex items-center gap-1 rounded-lg bg-mint-500/10 px-2 py-1 text-xs font-bold text-mint-700 hover:bg-mint-500/20">📎 Ver soporte</a>}
+                      </span>
                     : '—'}
                 </td>
                 {puedeRegistrarPago && (
@@ -515,7 +564,19 @@ export default function Cobros() {
                       {!pagado && (
                         <button onClick={() => setModalPago(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-mint-500/40 px-2 py-1.5 text-xs font-bold text-mint-600 transition hover:bg-mint-500/10">✓ Registrar pago</button>
                       )}
+                      {/* Administrativo: revisar solicitud de plazo pendiente (contabilidad la pidió) */}
+                      {puedeGestionar && !pagado && solPend && (
+                        <button onClick={() => setModalResolver(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400 bg-amber-50 px-2 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100">📩 Revisar solicitud</button>
+                      )}
                       {puedeGestionar && !pagado && <button onClick={() => setModalPlazo(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-violet-300 px-2 py-1.5 text-xs font-bold text-violet-600 transition hover:bg-violet-50">⏳ {c.plazo_hasta ? 'Cambiar plazo' : 'Dar plazo'}</button>}
+                      {/* Contabilidad: solicitar plazo al administrativo */}
+                      {esContabilidad && !puedeGestionar && !pagado && (
+                        solPend
+                          ? <span className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs font-bold text-amber-600">📩 Solicitud enviada</span>
+                          : <button onClick={() => setModalSolicitar(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-violet-300 px-2 py-1.5 text-xs font-bold text-violet-600 transition hover:bg-violet-50">⏳ Solicitar plazo</button>
+                      )}
+                      {/* Ver historial de solicitudes de plazo (si existe alguna) */}
+                      {solicitudesPlazo(c).length > 0 && <button onClick={() => setModalResolver(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-[11px] font-bold text-ink-soft transition hover:bg-cloud">🕘 Historial de plazos</button>}
                       {puedeGestionar && <button onClick={() => setModal(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-bold text-brand-600 transition hover:bg-brand-50 hover:border-brand-300">✎ Editar</button>}
                       {puedeGestionar && <button onClick={() => borrar(c)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-coral-400/40 px-2 py-1.5 text-xs font-bold text-coral-500 transition hover:bg-coral-400/10">🗑 Eliminar</button>}
                     </div>
@@ -531,27 +592,65 @@ export default function Cobros() {
         <ModalCobro base={modal} soloPago={false} vehiculos={vehiculos} propietarios={propietarios} nombreProp={nombreProp} onClose={() => setModal(null)} onSave={guardar} />
       )}
       {modalPago && puedeRegistrarPago && (
-        <ModalPago cobro={modalPago} nombreProp={nombreProp} onClose={() => setModalPago(null)} onSave={guardarAbono} />
+        <ModalPago cobro={modalPago} empresa={empresa} nombreProp={nombreProp} onClose={() => setModalPago(null)} onSave={guardarAbono} />
       )}
       {modalPlazo && puedeGestionar && (
         <ModalPlazo cobro={modalPlazo} nombreProp={nombreProp} onClose={() => setModalPlazo(null)} onSave={guardarPlazo} />
+      )}
+      {modalSolicitar && (
+        <ModalSolicitarPlazo cobro={modalSolicitar} nombreProp={nombreProp} onClose={() => setModalSolicitar(null)} onSave={enviarSolicitud} />
+      )}
+      {modalResolver && (
+        <ModalResolverPlazo cobro={modalResolver} nombreProp={nombreProp} puedeResolver={puedeGestionar} onClose={() => setModalResolver(null)} onResolver={resolverSolicitud} />
       )}
     </div>
   )
 }
 
 // Registrar un pago / abono. Avisa si el monto supera el saldo y muestra cómo se repartirá.
-function ModalPago({ cobro, nombreProp, onClose, onSave }) {
+function ModalPago({ cobro, empresa, nombreProp, onClose, onSave }) {
   const saldo = saldoCobro(cobro)
   const [monto, setMonto] = useState(String(saldo || cobro.monto || ''))
   const [fecha, setFecha] = useState(fechaLocalISO())
   const [metodo, setMetodo] = useState('Efectivo')
   const [nota, setNota] = useState('')
   const [busy, setBusy] = useState(false)
+  const [soporte, setSoporte] = useState('')          // dataUrl o URL del comprobante de pago
+  const [subiendo, setSubiendo] = useState(false)
+  const [escanear, setEscanear] = useState(false)
   const n = Math.round(Number(monto) || 0)
   const excede = n > saldo
   const puede = n > 0
-  async function enviar() { if (!puede || busy) return; setBusy(true); await onSave({ monto: n, fecha, metodo, nota }); setBusy(false) }
+
+  // Convierte un archivo (imagen o PDF) a dataUrl para subirlo luego.
+  function archivoADataUrl(file) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader()
+      fr.onload = () => res(fr.result)
+      fr.onerror = rej
+      fr.readAsDataURL(file)
+    })
+  }
+  async function elegirArchivo(e) {
+    const file = e.target.files?.[0]; if (!file) return
+    setSubiendo(true)
+    try { setSoporte(await archivoADataUrl(file)) } catch {}
+    setSubiendo(false)
+  }
+
+  async function enviar() {
+    if (!puede || busy) return
+    setBusy(true)
+    let urlSoporte = ''
+    // Si hay un soporte en dataUrl, lo sube a storage; si falla, lo guarda igual como dataUrl.
+    if (soporte) {
+      if (soporte.startsWith('data:')) {
+        try { urlSoporte = await subirComprobantePago(soporte, empresa?.id) } catch { urlSoporte = soporte }
+      } else urlSoporte = soporte
+    }
+    await onSave({ monto: n, fecha, metodo, nota, soporte: urlSoporte })
+    setBusy(false)
+  }
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
       <div className="card max-h-[88vh] w-full max-w-sm overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
@@ -571,6 +670,27 @@ function ModalPago({ cobro, nombreProp, onClose, onSave }) {
             <div><label className="label">Método</label><select className="input mt-1" value={metodo} onChange={(e) => setMetodo(e.target.value)}>{METODOS.map((m) => <option key={m}>{m}</option>)}</select></div>
           </div>
           <div><label className="label">Nota (opcional)</label><input className="input mt-1" value={nota} onChange={(e) => setNota(e.target.value)} /></div>
+
+          {/* Soporte de pago: foto/PDF del comprobante (transferencia, consignación, etc.) */}
+          <div>
+            <label className="label">Soporte de pago (opcional)</label>
+            {soporte ? (
+              <div className="mt-1 flex items-center gap-2 rounded-xl border border-mint-500/40 bg-mint-500/10 px-3 py-2 text-sm font-semibold text-mint-700">
+                <span className="truncate">✓ Comprobante adjunto</span>
+                <button onClick={() => setSoporte('')} className="ml-auto rounded-lg px-2 py-1 text-xs font-bold text-coral-500 hover:bg-coral-400/10">Quitar</button>
+              </div>
+            ) : (
+              <div className="mt-1 flex flex-wrap gap-2">
+                <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg border border-cloud-line px-3 py-1.5 text-xs font-bold text-ink-soft transition hover:bg-brand-50 hover:border-brand-300 ${subiendo ? 'opacity-60' : ''}`}>
+                  📎 {subiendo ? 'Cargando…' : 'Adjuntar archivo'}
+                  <input type="file" accept="image/*,application/pdf" className="hidden" onChange={elegirArchivo} disabled={subiendo} />
+                </label>
+                <button type="button" onClick={() => setEscanear(true)} className="flex items-center gap-1.5 rounded-lg border border-cloud-line px-3 py-1.5 text-xs font-bold text-ink-soft transition hover:bg-brand-50 hover:border-brand-300">📷 Escanear</button>
+              </div>
+            )}
+            <p className="mt-1 text-[11px] text-ink-faint">Puedes adjuntar la foto o el PDF del comprobante (transferencia, consignación, Nequi…).</p>
+          </div>
+
           {excede && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
               ⚠️ El valor <b>{money(n)}</b> es mayor que el saldo del mes (<b>{money(saldo)}</b>). El excedente de <b>{money(n - saldo)}</b> se aplicará así, en orden: primero las <b>deudas de meses anteriores</b>, luego este mes y, por último, los <b>próximos meses</b> (quedan adelantados).
@@ -582,6 +702,7 @@ function ModalPago({ cobro, nombreProp, onClose, onSave }) {
           <button onClick={enviar} disabled={!puede || busy} className="btn-primary">{busy ? 'Registrando…' : 'Registrar pago'}</button>
         </div>
       </div>
+      {escanear && <EscanearModal onReady={(pdf) => { setSoporte(pdf); setEscanear(false) }} onClose={() => setEscanear(false)} />}
     </div>
   )
 }
@@ -616,6 +737,122 @@ function ModalPlazo({ cobro, nombreProp, onClose, onSave }) {
           {cobro.plazo_hasta && <button onClick={() => enviar(true)} disabled={busy} className="rounded-lg border border-coral-400/40 px-3 py-2 text-sm font-bold text-coral-500 transition hover:bg-coral-400/10">Quitar plazo</button>}
           <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
           <button onClick={() => enviar(false)} disabled={busy || !hasta} className="btn-primary">{busy ? 'Guardando…' : 'Dar plazo'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Contabilidad SOLICITA un plazo (no lo concede): queda pendiente para que el administrativo decida.
+function ModalSolicitarPlazo({ cobro, nombreProp, onClose, onSave }) {
+  const hoy = fechaLocalISO()
+  const masDias = (dias) => { const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + dias); return d.toISOString().slice(0, 10) }
+  const [hasta, setHasta] = useState(masDias(7))
+  const [nota, setNota] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function enviar() { if (busy || !hasta || !nota.trim()) return; setBusy(true); await onSave({ hasta, nota: nota.trim() }); setBusy(false) }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="card w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold text-ink">⏳ Solicitar plazo de pago</h2>
+        <div className="mt-3 rounded-xl border border-cloud-line bg-cloud/50 p-3 text-sm">
+          <p className="font-bold text-ink">{cobro.placa || '—'} · {nombreProp(cobro.propietario_id)}</p>
+          <p className="text-ink-soft">{periodoLabel(cobro.periodo)} · saldo <b className="text-ink">{money(saldoCobro(cobro))}</b></p>
+        </div>
+        <div className="mt-3 flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            {[{ t: '+1 semana', d: 7 }, { t: '+2 semanas', d: 14 }, { t: '+1 mes', d: 30 }].map((o) => (
+              <button key={o.d} onClick={() => setHasta(masDias(o.d))} className="rounded-lg border border-cloud-line px-3 py-1.5 text-xs font-bold text-ink-soft transition hover:bg-brand-50 hover:border-brand-300">{o.t}</button>
+            ))}
+          </div>
+          <div><label className="label">Plazo solicitado hasta</label><input type="date" min={hoy} className="input mt-1" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
+          <div><label className="label">Motivo de la solicitud</label><input className="input mt-1" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej. el propietario pagará el viernes" /></div>
+          <p className="text-xs text-ink-faint">La solicitud queda <b>pendiente</b>. El administrador la aprueba o la rechaza con una razón. Todo queda en el historial.</p>
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="btn-ghost ml-auto">Cancelar</button>
+          <button onClick={enviar} disabled={busy || !hasta || !nota.trim()} className="btn-primary">{busy ? 'Enviando…' : 'Enviar solicitud'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// El administrativo revisa la solicitud pendiente (aprobar / rechazar con motivo) y ve el historial.
+function ModalResolverPlazo({ cobro, nombreProp, puedeResolver, onClose, onResolver }) {
+  const lista = solicitudesPlazo(cobro)
+  const pend = solicitudPlazoPendiente(cobro)
+  const [motivo, setMotivo] = useState('')
+  const [rechazando, setRechazando] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const fmt = (iso) => { try { return new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) } catch { return iso || '' } }
+  async function aprobar() { if (busy || !pend) return; setBusy(true); await onResolver({ solicitudId: pend.id, aprobar: true, motivo: '' }); setBusy(false) }
+  async function rechazar() { if (busy || !pend || !motivo.trim()) return; setBusy(true); await onResolver({ solicitudId: pend.id, aprobar: false, motivo: motivo.trim() }); setBusy(false) }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="card max-h-[88vh] w-full max-w-md overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-extrabold text-ink">📩 Solicitudes de plazo</h2>
+        <div className="mt-3 rounded-xl border border-cloud-line bg-cloud/50 p-3 text-sm">
+          <p className="font-bold text-ink">{cobro.placa || '—'} · {nombreProp(cobro.propietario_id)}</p>
+          <p className="text-ink-soft">{periodoLabel(cobro.periodo)} · saldo <b className="text-ink">{money(saldoCobro(cobro))}</b></p>
+        </div>
+
+        {/* Solicitud pendiente: el administrativo decide */}
+        {pend && puedeResolver && (
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3">
+            <p className="text-sm font-bold text-amber-800">Solicitud pendiente</p>
+            <p className="mt-1 text-sm text-ink">Pide plazo hasta <b>{pend.hasta || '—'}</b></p>
+            {pend.nota && <p className="text-sm text-ink-soft">Motivo: {pend.nota}</p>}
+            <p className="text-xs text-ink-faint">{pend.por ? `Solicitó: ${pend.por} · ` : ''}{fmt(pend.fecha)}</p>
+            {rechazando ? (
+              <div className="mt-3 flex flex-col gap-2">
+                <label className="label">Razón del rechazo</label>
+                <input className="input" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Escribe por qué no se aprueba" autoFocus />
+                <div className="flex gap-2">
+                  <button onClick={() => setRechazando(false)} className="btn-ghost">Cancelar</button>
+                  <button onClick={rechazar} disabled={busy || !motivo.trim()} className="ml-auto rounded-lg bg-coral-500 px-3 py-2 text-sm font-bold text-white transition hover:bg-coral-600 disabled:opacity-50">{busy ? 'Guardando…' : 'Confirmar rechazo'}</button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 flex gap-2">
+                <button onClick={() => setRechazando(true)} disabled={busy} className="rounded-lg border border-coral-400/40 px-3 py-2 text-sm font-bold text-coral-500 transition hover:bg-coral-400/10">❌ Rechazar</button>
+                <button onClick={aprobar} disabled={busy} className="ml-auto rounded-lg bg-mint-500 px-3 py-2 text-sm font-bold text-white transition hover:bg-mint-600 disabled:opacity-50">{busy ? 'Aprobando…' : '✓ Aprobar plazo'}</button>
+              </div>
+            )}
+          </div>
+        )}
+        {pend && !puedeResolver && (
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+            📩 Tu solicitud de plazo hasta <b>{pend.hasta || '—'}</b> está <b>pendiente</b> de que el administrador la apruebe.
+          </div>
+        )}
+
+        {/* Historial completo */}
+        <p className="mt-4 mb-2 text-xs font-bold uppercase tracking-wide text-ink-faint">Historial</p>
+        <div className="flex flex-col gap-2">
+          {lista.length === 0 && <p className="text-sm text-ink-faint">Aún no hay solicitudes.</p>}
+          {[...lista].reverse().map((s) => {
+            const color = s.estado === 'aprobada' ? 'border-mint-500/40 bg-mint-500/10' : s.estado === 'rechazada' ? 'border-coral-400/40 bg-coral-400/10' : 'border-amber-300 bg-amber-50'
+            const tag = s.estado === 'aprobada' ? '✓ Aprobada' : s.estado === 'rechazada' ? '❌ Rechazada' : '📩 Pendiente'
+            return (
+              <div key={s.id} className={`rounded-xl border ${color} p-3 text-sm`}>
+                <div className="flex items-center justify-between gap-2">
+                  <b className="text-ink">{tag}</b>
+                  <span className="text-xs text-ink-faint">{fmt(s.fecha)}</span>
+                </div>
+                <p className="mt-0.5 text-ink-soft">Plazo pedido hasta <b className="text-ink">{s.hasta || '—'}</b>{s.por ? ` · por ${s.por}` : ''}</p>
+                {s.nota && <p className="text-ink-soft">Motivo: {s.nota}</p>}
+                {s.estado === 'rechazada' && s.motivo_rechazo && <p className="font-semibold text-coral-600">Razón del rechazo: {s.motivo_rechazo}</p>}
+                {(s.estado === 'aprobada' || s.estado === 'rechazada') && (s.resuelto_por || s.resuelto_fecha) && (
+                  <p className="text-xs text-ink-faint">{s.resuelto_por ? `Resolvió: ${s.resuelto_por} · ` : ''}{fmt(s.resuelto_fecha)}</p>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="mt-4 flex">
+          <button onClick={onClose} className="btn-ghost ml-auto">Cerrar</button>
         </div>
       </div>
     </div>

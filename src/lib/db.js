@@ -2464,7 +2464,7 @@ export async function deleteCobro(id) {
 //   2) el mes que se está pagando (el cobro abierto)
 //   3) meses FUTUROS (se crean como prepago si no existen), hasta agotar el dinero
 // Devuelve { aplicado:[{periodo,monto,pagado,nuevo?}], sobrante } para mostrar el resumen.
-export async function registrarAbono({ empresaId, cobroId, monto, fecha, metodo = 'Efectivo', nota = '' }) {
+export async function registrarAbono({ empresaId, cobroId, monto, fecha, metodo = 'Efectivo', nota = '', soporte = '' }) {
   const total = Math.round(Number(monto) || 0)
   if (total <= 0) return { aplicado: [], sobrante: 0 }
   const todos = await listCobros({ empresaId }).catch(() => [])
@@ -2485,12 +2485,13 @@ export async function registrarAbono({ empresaId, cobroId, monto, fecha, metodo 
     const s = saldoCobro(c); if (s <= 0) continue
     const ap = Math.min(restante, s)
     const abonos = Array.isArray(c.abonos) ? [...c.abonos] : []
-    abonos.push({ fecha, monto: ap, metodo, nota })
+    abonos.push({ fecha, monto: ap, metodo, nota, soporte })
     const abonado = (Number(c.abonado) || 0) + ap
     const pagado = abonado >= (Number(c.monto) || 0)
     await saveCobro({
       id: c.id, empresa_id: c.empresa_id, vehiculo_id: c.vehiculo_id, placa: c.placa,
       abonos, abonado, estado: pagado ? 'pagado' : 'pendiente', fecha_pago: fecha, metodo,
+      ...(soporte ? { comprobante_url: soporte } : {}),
       ...(pagado ? { plazo_hasta: null, plazo_nota: null } : {}),
     })
     restante -= ap
@@ -2513,8 +2514,9 @@ export async function registrarAbono({ empresaId, cobroId, monto, fecha, metodo 
         empresa_id: empresaId, vehiculo_id: abierto.vehiculo_id, placa: abierto.placa,
         propietario_id: abierto.propietario_id || null, tenedor_id: abierto.tenedor_id || null,
         periodo: ultimo, concepto: 'Mensualidad', monto: montoMes,
-        abonado: ap, abonos: [{ fecha, monto: ap, metodo, nota }],
+        abonado: ap, abonos: [{ fecha, monto: ap, metodo, nota, soporte }],
         estado: pagado ? 'pagado' : 'pendiente', fecha_pago: fecha, metodo,
+        ...(soporte ? { comprobante_url: soporte } : {}),
       })
       restante -= ap
       aplicado.push({ periodo: ultimo, monto: ap, pagado, nuevo: true })
@@ -2526,6 +2528,29 @@ export async function registrarAbono({ empresaId, cobroId, monto, fecha, metodo 
 // Dar / quitar un PLAZO (días o semanas extra) a un cobro. Solo lo usa el administrativo.
 export async function darPlazoCobro({ cobroId, empresaId, placa, hasta, nota }) {
   return saveCobro({ id: cobroId, empresa_id: empresaId, placa, plazo_hasta: hasta || null, plazo_nota: nota || null })
+}
+
+// Solicitudes de plazo: contabilidad las pide, el administrativo aprueba/rechaza.
+// Todo queda guardado en el cobro (plazo_solicitudes jsonb) como historial.
+export const solicitudesPlazo = (c) => Array.isArray(c?.plazo_solicitudes) ? c.plazo_solicitudes : []
+export const solicitudPlazoPendiente = (c) => solicitudesPlazo(c).find((s) => s.estado === 'pendiente') || null
+
+// Contabilidad pide un plazo (queda "pendiente" para que el administrativo decida).
+export async function solicitarPlazoCobro({ cobro, empresaId, hasta, nota, por }) {
+  const lista = solicitudesPlazo(cobro)
+  const sol = { id: newId(), por: por || '', fecha: new Date().toISOString(), hasta: hasta || null, nota: nota || '', estado: 'pendiente' }
+  return saveCobro({ id: cobro.id, empresa_id: empresaId, placa: cobro.placa, plazo_solicitudes: [...lista, sol] })
+}
+
+// El administrativo aprueba o rechaza una solicitud. Si aprueba, aplica el plazo al cobro.
+export async function resolverSolicitudPlazo({ cobro, empresaId, solicitudId, aprobar, motivo = '', revisor = '' }) {
+  const ahora = new Date().toISOString()
+  const lista = solicitudesPlazo(cobro).map((s) => String(s.id) === String(solicitudId)
+    ? { ...s, estado: aprobar ? 'aprobada' : 'rechazada', resuelto_por: revisor, resuelto_fecha: ahora, motivo_rechazo: aprobar ? '' : (motivo || '') }
+    : s)
+  const sol = lista.find((s) => String(s.id) === String(solicitudId))
+  const extra = aprobar && sol ? { plazo_hasta: sol.hasta || null, plazo_nota: sol.nota || '' } : {}
+  return saveCobro({ id: cobro.id, empresa_id: empresaId, placa: cobro.placa, plazo_solicitudes: lista, ...extra })
 }
 
 // ---- Valor de administración por AÑO (lo fija el administrativo). ----

@@ -49,6 +49,12 @@ export function subirDocumentoVehiculo(dataUrl, empresaId) {
   return subirDataUrl(dataUrl, `documentos/${empresaId || 'gen'}/${rid()}.${ext}`)
 }
 
+// Soporte / comprobante de un pago (foto o PDF).
+export function subirComprobantePago(dataUrl, empresaId) {
+  const ext = /application\/pdf/.test(dataUrl.slice(0, 40)) ? 'pdf' : (/(jpe?g)/i.test(dataUrl.slice(0, 30)) ? 'jpg' : 'png')
+  return subirDataUrl(dataUrl, `comprobantes/${empresaId || 'gen'}/${rid()}.${ext}`)
+}
+
 // Documento de una entidad (cliente/maestro, transportadora, conductor): PDF o foto.
 export function subirDocumentoEntidad(dataUrl, empresaId, entidad = 'gen') {
   const ext = /application\/pdf/.test(dataUrl.slice(0, 40)) ? 'pdf' : (/(jpe?g)/i.test(dataUrl.slice(0, 30)) ? 'jpg' : 'png')
