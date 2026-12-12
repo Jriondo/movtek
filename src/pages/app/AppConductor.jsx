@@ -358,28 +358,37 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
   // Antes bloqueábamos TODO el APK, pero el APK es un TWA y el push SÍ funciona ahí:
   // por eso nadie quedaba registrado (0 dispositivos). Ahora usamos detección real.
   const puedePush = () => typeof Notification !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window
-  const autoSubRef = useRef(false)   // evita reintentar suscribir en cada visibilitychange
+  const subRef = useRef(false)   // evita suscripciones concurrentes (no bloquea reintentos)
+  // Bandera local: "este teléfono ya quedó activado bien alguna vez". Evita que la pantalla
+  // se "apague" sola por un chequeo momentáneo que no encuentra la suscripción (parpadeo).
+  const pushOk = () => { try { return localStorage.getItem('mv_push_ok') === '1' } catch { return false } }
+  const marcarPushOk = (v) => { try { v ? localStorage.setItem('mv_push_ok', '1') : localStorage.removeItem('mv_push_ok') } catch {} }
 
   // Comprueba el estado REAL de los avisos (permiso + suscripción activa).
   // Se re-chequea al volver a la app (p. ej. tras cambiar Ajustes del teléfono).
-  // Si el permiso ya está concedido pero falta la suscripción, la crea sola (una vez).
+  // Si el permiso está concedido pero falta la suscripción, la (re)crea en silencio.
   async function revisarAvisos() {
     const p = typeof Notification !== 'undefined' ? Notification.permission : 'denied'
     setPermiso(p)
     if (!puedePush()) { setSuscrito(false); return }
-    if (p === 'granted') setAvisoMsg('')   // limpia mensajes viejos de "bloqueadas"
+    if (p !== 'granted') { setSuscrito(false); marcarPushOk(false); return }  // sin permiso no hay avisos
+    setAvisoMsg('')   // limpia mensajes viejos de "bloqueadas"
     try {
       const reg = await navigator.serviceWorker?.ready
       let sub = await reg?.pushManager?.getSubscription()
-      if (p === 'granted' && !sub && conductor && !autoSubRef.current) {
-        // Permiso concedido pero sin suscripción → la creamos automáticamente (solo una vez
-        // por sesión, para no reintentar en cada regreso a la app y quedar colgado).
-        autoSubRef.current = true
-        await activarPushConductor({ empresa, conductor, email: user?.email }).catch(() => {})
+      if (!sub && conductor && !subRef.current) {
+        // Falta la suscripción (primera vez o se cayó) → la recreamos sin molestar al usuario.
+        subRef.current = true
+        const r = await activarPushConductor({ empresa, conductor, email: user?.email }).catch(() => null)
+        subRef.current = false
+        if (r?.ok) marcarPushOk(true)
         sub = await reg?.pushManager?.getSubscription().catch(() => null)
       }
-      setSuscrito(!!sub)
-    } catch { setSuscrito(false) }
+      // NO apagamos los avisos por un chequeo transitorio: si ya quedaron bien (bandera) y el
+      // permiso sigue concedido, se mantienen y la suscripción se recrea sola en segundo plano.
+      if (sub) { marcarPushOk(true); setSuscrito(true) }
+      else setSuscrito(pushOk())
+    } catch { setSuscrito(pushOk()) }
   }
   useEffect(() => {
     revisarAvisos()
@@ -405,7 +414,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
     return () => clearTimeout(t)
   }, [conductor?.id])
 
-  const avisosOk = permiso === 'granted' && suscrito === true
+  const avisosOk = permiso === 'granted' && (suscrito === true || pushOk())
 
   // Enviarse una notificación de PRUEBA al propio teléfono (para verificar).
   async function enviarPrueba() {
@@ -438,7 +447,7 @@ function Home({ empresa, user, conductorId, onLogout, conMantenimiento, empresas
         new Promise((res) => setTimeout(() => res({ ok: false, motivo: 'timeout' }), 40000)),
       ])
       setPermiso(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
-      if (r.ok) setSuscrito(true); else revisarAvisos()
+      if (r.ok) { setSuscrito(true); marcarPushOk(true) } else revisarAvisos()
       if (r.motivo === 'timeout' || r.motivo === 'sw-timeout') { setAvisoMsg('⚠️ Tardó demasiado. Verifica tu conexión y vuelve a tocar el botón. Si ya diste "Permitir", reintenta.'); return }
       if (r.motivo === 'subscribe-timeout') { setAvisoMsg('⚠️ No se pudo registrar este teléfono para avisos. Suele pasar con mala señal o en teléfonos sin los Servicios de Google (Play Services). Conéctate a wifi e intenta de nuevo; si sigue igual, prueba en otro teléfono.'); return }
       if (r.motivo === 'guardar-timeout') { setAvisoMsg('⚠️ Se registró el teléfono pero no se pudo guardar por la conexión. Revisa el internet y vuelve a tocar el botón.'); return }
