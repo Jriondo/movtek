@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { TIPOS_DOC_VEHICULO, docTipoLabel, listDocsVehiculo, listDocsPendientes, crearDocVehiculo, aprobarDocVehiculo, rechazarDocVehiculo, deleteDocVehiculo, fechaLocalISO, listVehiculos } from '../lib/db'
 import { subirDocumentoVehiculo } from '../lib/storage'
 import { descargarHojaVidaPdf } from '../lib/hojaVidaPdf'
+import EscanearModal from './EscanearModal'
 
 const leerDataUrl = (file) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file) })
 const fmt = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : ''
@@ -22,6 +23,7 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
   const [msg, setMsg] = useState('')
   const [elegir, setElegir] = useState(false)      // ¿mostrar el selector de documentos a descargar?
   const [sel, setSel] = useState(() => new Set())  // ids de documentos elegidos para el PDF
+  const [escanear, setEscanear] = useState(false)  // escáner de cámara (foto → PDF)
 
   const def = TIPOS_DOC_VEHICULO.find((t) => t.tipo === tipo) || {}
   // Documentos aprobados (con archivo) que se pueden incluir en el PDF.
@@ -69,17 +71,11 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
   docs.filter((d) => d.vigente && d.estado === 'aprobado').forEach((d) => { vigentes[d.tipo] = d })
   const foto = vigentes.foto
 
-  async function subir(e) {
-    const file = e.target.files?.[0]; e.target.value = ''
-    if (!file) return
-    const esPdf = /pdf$/i.test(file.type)
-    if (def.formato === 'pdf' && !esPdf) { setMsg('Este documento debe ser PDF.'); return }
-    if (def.formato === 'img' && esPdf) { setMsg('La foto debe ser PNG o JPG.'); return }
-    // 'libre' (p. ej. Preventiva): acepta PDF o foto; se guarda el formato real del archivo.
-    const fmtReal = def.formato === 'libre' ? (esPdf ? 'pdf' : 'img') : def.formato
+  // Guarda un documento a partir de un dataURL (archivo elegido o escaneado con la cámara).
+  async function guardarDataUrl(dataUrl, fmtReal) {
     setSubiendo(true); setMsg('')
     try {
-      const url = await subirDocumentoVehiculo(await leerDataUrl(file), empresa?.id)
+      const url = await subirDocumentoVehiculo(dataUrl, empresa?.id)
       await crearDocVehiculo({
         empresa_id: empresa?.id, vehiculo_id: vehiculo.id, placa: vehiculo.placa, tipo,
         archivo_url: url, formato: fmtReal, vence: null,
@@ -88,6 +84,16 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
       setMsg('✅ Documento subido y aprobado.'); cargar()
     } catch (x) { setMsg('No se pudo subir: ' + (x?.message || '')) }
     setSubiendo(false)
+  }
+  async function subir(e) {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    const esPdf = /pdf$/i.test(file.type)
+    if (def.formato === 'pdf' && !esPdf) { setMsg('Este documento debe ser PDF. Si tienes el papel, usa “Escanear”.'); return }
+    if (def.formato === 'img' && esPdf) { setMsg('La foto debe ser PNG o JPG.'); return }
+    // 'libre' (p. ej. Preventiva): acepta PDF o foto; se guarda el formato real del archivo.
+    const fmtReal = def.formato === 'libre' ? (esPdf ? 'pdf' : 'img') : def.formato
+    await guardarDataUrl(await leerDataUrl(file), fmtReal)
   }
 
   return (
@@ -184,10 +190,13 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
                   {TIPOS_DOC_VEHICULO.map((t) => <option key={t.tipo} value={t.tipo}>{t.label}</option>)}
                 </select>
               </div>
-              <label className="btn-primary cursor-pointer whitespace-nowrap text-center">
-                {subiendo ? 'Subiendo…' : (def.formato === 'img' ? '🖼️ Subir foto' : def.formato === 'libre' ? '📎 Subir archivo' : '📄 Subir PDF')}
-                <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : def.formato === 'libre' ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} onChange={subir} disabled={subiendo} />
-              </label>
+              <div className="flex flex-wrap gap-2">
+                <label className="btn-primary cursor-pointer whitespace-nowrap text-center">
+                  {subiendo ? 'Subiendo…' : (def.formato === 'img' ? '🖼️ Subir foto' : def.formato === 'libre' ? '📎 Subir archivo' : '📄 Subir PDF')}
+                  <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : def.formato === 'libre' ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} onChange={subir} disabled={subiendo} />
+                </label>
+                {def.formato !== 'img' && <button type="button" onClick={() => setEscanear(true)} disabled={subiendo} className="btn-ghost whitespace-nowrap">📷 Escanear</button>}
+              </div>
             </div>
             <p className="mt-1 text-xs text-ink-faint">Lo que subes queda <b>aprobado</b> y reemplaza al anterior (el viejo pasa al historial).</p>
           </div>
@@ -228,6 +237,7 @@ export default function HojaVidaVehiculo({ empresa, vehiculo, puedeGestionar, es
           <button onClick={onClose} className="btn-ghost ml-auto">Cerrar</button>
         </div>
       </div>
+      {escanear && <EscanearModal onClose={() => setEscanear(false)} onReady={(pdf) => { setEscanear(false); guardarDataUrl(pdf, 'pdf') }} />}
     </div>
   )
 }

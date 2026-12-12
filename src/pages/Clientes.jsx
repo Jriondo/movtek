@@ -1,14 +1,27 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listClientes, exportClientesCsv, nombreMostrar, asegurarContratoGrupo, deleteCliente } from '../lib/db'
+import { listClientes, exportClientesCsv, nombreMostrar, asegurarContratoGrupo, deleteCliente, listDocsEntidadPendientes } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
+import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
 import BotonEliminar from '../components/BotonEliminar'
+import DocumentosEntidad from '../components/DocumentosEntidad'
 
 // Consulta de clientes maestros: búsqueda, lista, nuevo y descargar a Excel.
 export default function Clientes() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
+  const { esAdmin, rol, nombreUsuario, user } = useAuth()
+  const puedeAprobar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
+  const puedeSubir = puedeAprobar || rol === 'propietario'
+  const revisor = nombreUsuario || user?.email || ''
+  const [docCliente, setDocCliente] = useState(null)   // cliente para ver/subir documentos
+  const [pendIds, setPendIds] = useState(() => new Set())   // ids con documentos por revisar
+  async function cargarPendientes() {
+    if (!puedeAprobar) return
+    const p = await listDocsEntidadPendientes({ empresaId: empresa?.id, entidad: 'cliente' }).catch(() => [])
+    setPendIds(new Set(p.map((d) => String(d.entidad_id))))
+  }
   const [documento, setDocumento] = useState('')
   const [nombre, setNombre] = useState('')
   const [estado, setEstado] = useState('todos')
@@ -26,6 +39,7 @@ export default function Clientes() {
     try {
       await asegurarContratoGrupo(empresa?.id)
       setRows(await listClientes({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }))
+      cargarPendientes()
     } finally {
       setLoading(false)
     }
@@ -98,6 +112,7 @@ export default function Clientes() {
                   </div>
                   <div className="mt-3 flex gap-2">
                     <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/clientes/${c.id}`)}>✎ Editar</button>
+                    {puedeSubir && <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => setDocCliente(c)}>📄 Contrato{pendIds.has(String(c.id)) ? ' 🔴' : ''}</button>}
                     <BotonEliminar nombre={`el cliente ${nombreMostrar(c) || ''}`.trim()} onConfirm={async () => { await deleteCliente(c.id); buscar() }} />
                   </div>
                 </div>
@@ -133,6 +148,7 @@ export default function Clientes() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/clientes/${c.id}`)}>✎ Editar</button>
+                        {puedeSubir && <button className="btn-ghost ml-1 !px-3 !py-1.5 text-xs" onClick={() => setDocCliente(c)}>📄 Contrato{pendIds.has(String(c.id)) ? ' 🔴' : ''}</button>}
                         <BotonEliminar className="ml-1" nombre={`el cliente ${nombreMostrar(c) || ''}`.trim()} onConfirm={async () => { await deleteCliente(c.id); buscar() }} />
                       </td>
                     </tr>
@@ -143,6 +159,15 @@ export default function Clientes() {
             </>
           )}
         </div>
+      )}
+
+      {docCliente && (
+        <DocumentosEntidad
+          empresa={empresa} entidad="cliente" entidadId={docCliente.id}
+          titulo={nombreMostrar(docCliente)} nombreRef={nombreMostrar(docCliente)}
+          puedeSubir={puedeSubir} puedeAprobar={puedeAprobar} esAdmin={esAdmin}
+          revisor={revisor} subidoRol={rol} onClose={() => { setDocCliente(null); cargarPendientes() }}
+        />
       )}
     </div>
   )

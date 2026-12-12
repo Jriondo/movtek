@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion, autoInactivarPorFuec, reactivarConductor, FUEC_INACTIVIDAD_MESES, listVehiculos, propietarioTieneVehiculo } from '../lib/db'
+import { listConductores, exportConductoresCsv, nombreConductor, deleteConductor, registrarCambio, probarNotificacion, autoInactivarPorFuec, reactivarConductor, FUEC_INACTIVIDAD_MESES, listVehiculos, propietarioTieneVehiculo, listDocsEntidadPendientes } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
+import DocumentosEntidad from '../components/DocumentosEntidad'
 
 // Módulo 4.2 — Consulta de conductores (empleados).
 export default function Conductores() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
-  const { esPropietario, esAdmin, propietarioId } = useAuth()
+  const { esPropietario, esAdmin, propietarioId, rol, nombreUsuario, user } = useAuth()
+  const puedeAprobar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
+  const puedeSubir = puedeAprobar || rol === 'propietario'
+  const revisor = nombreUsuario || user?.email || ''
+  const [docCond, setDocCond] = useState(null)   // conductor para ver/subir documentos
+  const [pendIds, setPendIds] = useState(() => new Set())
+  async function cargarPendientes() {
+    if (!puedeAprobar) return
+    const p = await listDocsEntidadPendientes({ empresaId: empresa?.id, entidad: 'conductor' }).catch(() => [])
+    setPendIds(new Set(p.map((d) => String(d.entidad_id))))
+  }
   const [documento, setDocumento] = useState('')
   const [nombre, setNombre] = useState('')
   const [estado, setEstado] = useState('todos')
@@ -51,6 +62,7 @@ export default function Conductores() {
         }
       }
       setRows(lista)
+      cargarPendientes()
     } finally {
       setLoading(false)
     }
@@ -161,6 +173,7 @@ export default function Conductores() {
                       <button className="btn-ghost flex-1 !py-1.5 text-xs text-mint-600" title={`Reactivar (le da ${FUEC_INACTIVIDAD_MESES} meses más)`} onClick={async () => { await reactivarConductor(c.id); consultar() }}>↺ Reactivar</button>
                     )}
                     <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/conductores/${c.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
+                    {puedeSubir && <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => setDocCond(c)}>📄 Docs{pendIds.has(String(c.id)) ? ' 🔴' : ''}</button>}
                     {esAdmin && <button className="btn-ghost !px-3 !py-1.5 text-xs" disabled={probando === c.id} onClick={() => probar(c)}>{probando === c.id ? '⏳' : '🔔'}</button>}
                     {esAdmin && <button className="btn-ghost !px-3 !py-1.5 text-xs text-coral-500" onClick={() => eliminar(c)}>🗑️</button>}
                   </div>
@@ -203,6 +216,7 @@ export default function Conductores() {
                             <button className="btn-ghost !px-3 !py-1.5 text-xs text-mint-600" title={`Reactivar (le da ${FUEC_INACTIVIDAD_MESES} meses más)`} onClick={async () => { await reactivarConductor(c.id); consultar() }}>↺ Reactivar</button>
                           )}
                           <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/conductores/${c.id}`)}>{esPropietario ? '👁 Ver' : '✎ Editar'}</button>
+                          {puedeSubir && <button className="btn-ghost !px-2 !py-1.5 text-xs" title="Documentos del conductor" onClick={() => setDocCond(c)}>📄 Docs{pendIds.has(String(c.id)) ? ' 🔴' : ''}</button>}
                           {esAdmin && <button className="btn-ghost !px-2 !py-1.5 text-xs" title="Enviar notificación de prueba" disabled={probando === c.id} onClick={() => probar(c)}>{probando === c.id ? '⏳' : '🔔 Probar'}</button>}
                           {/* ⚠️ SOLO PRUEBAS · el propietario no puede eliminar */}
                           {esAdmin && <button className="btn-ghost !px-2 !py-1.5 text-xs text-coral-500" title="Eliminar" onClick={() => eliminar(c)}>🗑️</button>}
@@ -216,6 +230,15 @@ export default function Conductores() {
             </>
           )}
         </div>
+      )}
+
+      {docCond && (
+        <DocumentosEntidad
+          empresa={empresa} entidad="conductor" entidadId={docCond.id}
+          titulo={nombreConductor(docCond)} nombreRef={nombreConductor(docCond)}
+          puedeSubir={puedeSubir} puedeAprobar={puedeAprobar} esAdmin={esAdmin}
+          revisor={revisor} subidoRol={rol} onClose={() => { setDocCond(null); cargarPendientes() }}
+        />
       )}
     </div>
   )

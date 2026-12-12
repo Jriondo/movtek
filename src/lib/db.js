@@ -2144,6 +2144,8 @@ export const TIPOS_DOC_VEHICULO = [
   { tipo: 'soat', label: 'SOAT', formato: 'pdf', vence: true },
   { tipo: 'tecnomecanica', label: 'Tecnomecánica', formato: 'pdf', vence: true },
   { tipo: 'poliza', label: 'Pólizas (RCC/RCE)', formato: 'pdf', vence: true },
+  { tipo: 'contrato_vinculacion', label: 'Contrato de vinculación', formato: 'pdf', vence: false },
+  { tipo: 'convenio_colaboracion', label: 'Convenio de colaboración', formato: 'pdf', vence: true },
   { tipo: 'preventiva', label: 'Preventiva (mantenimiento)', formato: 'libre', vence: false },
   { tipo: 'foto', label: 'Foto del vehículo', formato: 'libre', vence: false },
 ]
@@ -2238,6 +2240,114 @@ export async function rechazarDocVehiculo(doc, motivo = '', revisor = '') {
 export async function deleteDocVehiculo(id) {
   if (isSupabaseConfigured) { const { error } = await supabase.from('vehiculo_documentos').delete().eq('id', id); if (error) throw error; return }
   lsSaveDocs(lsDocs().filter((d) => String(d.id) !== String(id)))
+}
+
+// ================= DOCUMENTOS DE ENTIDADES (cliente / transportadora / conductor) =================
+// Mismo flujo que los documentos del vehículo (subir → pendiente → aprobar/rechazar),
+// pero genérico para cualquier entidad. Tabla: entidad_documentos.
+export const TIPOS_DOC_CLIENTE = [
+  { tipo: 'contrato', label: 'Contrato', formato: 'pdf', vence: true },
+]
+export const TIPOS_DOC_TRANSPORTADORA = [
+  { tipo: 'camara_comercio', label: 'Cámara de comercio', formato: 'pdf', vence: true },
+  { tipo: 'rut', label: 'RUT', formato: 'pdf', vence: false },
+  { tipo: 'habilitacion', label: 'Habilitación', formato: 'pdf', vence: true },
+  { tipo: 'cedula_rep_legal', label: 'Cédula del representante legal', formato: 'pdf', vence: false },
+]
+export const TIPOS_DOC_CONDUCTOR = [
+  { tipo: 'hoja_vida', label: 'Hoja de vida', formato: 'pdf', vence: false },
+  { tipo: 'cedula', label: 'Cédula', formato: 'pdf', vence: false },
+  { tipo: 'licencia', label: 'Licencia de conducción', formato: 'pdf', vence: true },
+  { tipo: 'seguridad_social', label: 'Seguridad social', formato: 'pdf', vence: true },
+]
+const TIPOS_DOC_POR_ENTIDAD = { cliente: TIPOS_DOC_CLIENTE, transportadora: TIPOS_DOC_TRANSPORTADORA, conductor: TIPOS_DOC_CONDUCTOR }
+export const tiposDocEntidad = (entidad) => TIPOS_DOC_POR_ENTIDAD[entidad] || []
+export const docTipoLabelEntidad = (entidad, tipo) => (tiposDocEntidad(entidad).find((x) => x.tipo === tipo) || {}).label || tipo
+
+const LS_KEY_EDOC = 'movtek_ent_docs'
+const lsEDocs = () => { try { return JSON.parse(localStorage.getItem(LS_KEY_EDOC) || '[]') } catch { return [] } }
+const lsSaveEDocs = (r) => { try { localStorage.setItem(LS_KEY_EDOC, JSON.stringify(r)) } catch {} }
+
+export async function listDocsEntidad({ empresaId = null, entidad = '', entidadId = '' } = {}) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('entidad_documentos').select('*').order('created_at', { ascending: false })
+    if (empresaId) q = q.eq('empresa_id', empresaId)
+    if (entidad) q = q.eq('entidad', entidad)
+    if (entidadId) q = q.eq('entidad_id', entidadId)
+    const { data, error } = await q; if (error) throw error; return data || []
+  }
+  let r = lsEDocs()
+  if (empresaId) r = r.filter((d) => d.empresa_id === empresaId)
+  if (entidad) r = r.filter((d) => d.entidad === entidad)
+  if (entidadId) r = r.filter((d) => String(d.entidad_id) === String(entidadId))
+  return r
+}
+
+// Documentos de entidad PENDIENTES de revisión (para la cola del administrador).
+export async function listDocsEntidadPendientes({ empresaId = null, entidad = '' } = {}) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('entidad_documentos').select('*').eq('estado', 'pendiente').order('created_at', { ascending: false })
+    if (empresaId) q = q.eq('empresa_id', empresaId)
+    if (entidad) q = q.eq('entidad', entidad)
+    const { data, error } = await q; if (error) throw error; return data || []
+  }
+  return lsEDocs().filter((d) => d.estado === 'pendiente' && (!empresaId || d.empresa_id === empresaId) && (!entidad || d.entidad === entidad))
+}
+
+export async function crearDocEntidad(data) {
+  const payload = { ...data }
+  if (isSupabaseConfigured) {
+    delete payload.id
+    const { data: d, error } = await supabase.from('entidad_documentos').insert(nulls(payload)).select().single()
+    if (error) throw error
+    if (d.estado === 'aprobado') await aprobarDocEntidad(d, d.revisado_por || d.subido_por || '')
+    else if (d.estado === 'pendiente' && d.empresa_id) {
+      try {
+        await supabase.functions.invoke('notificar-correo', {
+          body: {
+            empresa_id: d.empresa_id, roles: ['admin_empresa', 'operativo'], enlace: '/vehiculos',
+            asunto: 'Documento por revisar',
+            titulo: 'Hay un documento nuevo por aprobar',
+            cuerpo: `${[d.ref, docTipoLabelEntidad(d.entidad, d.tipo)].filter(Boolean).join(' · ')}${d.subido_por ? `, subido por ${d.subido_por}` : ''}.`,
+          },
+        })
+      } catch {}
+    }
+    return d
+  }
+  const rows = lsEDocs(); payload.id = newId(); payload.created_at = new Date().toISOString(); rows.unshift(payload); lsSaveEDocs(rows)
+  if (payload.estado === 'aprobado') await aprobarDocEntidad(payload, payload.subido_por || '')
+  return payload
+}
+
+export async function aprobarDocEntidad(doc, revisor = '') {
+  const ahora = new Date().toISOString()
+  if (isSupabaseConfigured) {
+    // Quita la vigencia al anterior del mismo tipo de esa entidad (queda en el historial).
+    await supabase.from('entidad_documentos').update({ vigente: false }).eq('entidad', doc.entidad).eq('entidad_id', doc.entidad_id).eq('tipo', doc.tipo).eq('vigente', true)
+    await supabase.from('entidad_documentos').update({ estado: 'aprobado', vigente: true, revisado_por: revisor, fecha_revision: ahora, motivo_rechazo: null, vence: doc.vence || null }).eq('id', doc.id)
+    return
+  }
+  const rows = lsEDocs().map((d) => {
+    if (d.entidad === doc.entidad && String(d.entidad_id) === String(doc.entidad_id) && d.tipo === doc.tipo && d.vigente) return { ...d, vigente: false }
+    if (String(d.id) === String(doc.id)) return { ...d, estado: 'aprobado', vigente: true, revisado_por: revisor, fecha_revision: ahora, motivo_rechazo: null }
+    return d
+  })
+  lsSaveEDocs(rows)
+}
+
+export async function rechazarDocEntidad(doc, motivo = '', revisor = '') {
+  const ahora = new Date().toISOString()
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('entidad_documentos').update({ estado: 'rechazado', vigente: false, motivo_rechazo: motivo, revisado_por: revisor, fecha_revision: ahora }).eq('id', doc.id)
+    if (error) throw error; return
+  }
+  lsSaveEDocs(lsEDocs().map((d) => String(d.id) === String(doc.id) ? { ...d, estado: 'rechazado', vigente: false, motivo_rechazo: motivo, revisado_por: revisor, fecha_revision: ahora } : d))
+}
+
+export async function deleteDocEntidad(id) {
+  if (isSupabaseConfigured) { const { error } = await supabase.from('entidad_documentos').delete().eq('id', id); if (error) throw error; return }
+  lsSaveEDocs(lsEDocs().filter((d) => String(d.id) !== String(id)))
 }
 
 export async function saveMantPreguntas(empresaId, preguntas) {
@@ -2451,11 +2561,12 @@ export async function setAdminAnual({ empresaId, anio, valor }) {
   return v
 }
 
-// Genera los cobros del periodo para los vehículos activos que aún no lo tengan.
+// Genera los cobros del periodo para los vehículos vinculados que aún no lo tengan.
 export async function generarCobrosMes({ empresaId, periodo }) {
-  // Solo vehículos ACTIVOS ese mes. Un vehículo inactivo NO genera cobro.
+  // Se cobra la administración a todos los vehículos VINCULADOS, aunque estén inactivos
+  // (siguen perteneciendo a la empresa). SOLO no se cobra a los DESVINCULADOS.
   const todos = await listVehiculos({ empresaId }).catch(() => [])
-  const vehiculos = todos.filter((v) => (v.estado || 'activo') !== 'inactivo')
+  const vehiculos = todos.filter((v) => String(v.desvinculacion || 'NO').toUpperCase() !== 'SI')
   const existentes = await listCobros({ empresaId, periodo }).catch(() => [])
   const yaTiene = new Set(existentes.map((c) => String(c.vehiculo_id)))
   // Valor de administración fijado para el AÑO del periodo (igual para todos los vehículos).

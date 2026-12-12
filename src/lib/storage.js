@@ -49,6 +49,13 @@ export function subirDocumentoVehiculo(dataUrl, empresaId) {
   return subirDataUrl(dataUrl, `documentos/${empresaId || 'gen'}/${rid()}.${ext}`)
 }
 
+// Documento de una entidad (cliente/maestro, transportadora, conductor): PDF o foto.
+export function subirDocumentoEntidad(dataUrl, empresaId, entidad = 'gen') {
+  const ext = /application\/pdf/.test(dataUrl.slice(0, 40)) ? 'pdf' : (/(jpe?g)/i.test(dataUrl.slice(0, 30)) ? 'jpg' : 'png')
+  const carpeta = String(entidad || 'gen').replace(/[^a-z0-9_-]/gi, '')
+  return subirDataUrl(dataUrl, `documentos/${empresaId || 'gen'}/${carpeta}/${rid()}.${ext}`)
+}
+
 // Contenido del sitio (imágenes, videos o documentos) que sube el superadministrador.
 // Detecta la extensión a partir del dataURL para que el archivo quede con su tipo correcto.
 function extDeDataUrl(dataUrl) {

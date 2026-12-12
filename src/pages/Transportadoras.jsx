@@ -1,14 +1,27 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listTransportadoras, exportTransportadorasCsv, nombreTransportadora, deleteTransportadora } from '../lib/db'
+import { listTransportadoras, exportTransportadorasCsv, nombreTransportadora, deleteTransportadora, listDocsEntidadPendientes } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
+import { useAuth } from '../context/AuthContext'
 import BotonExcel from '../components/BotonExcel'
 import BotonEliminar from '../components/BotonEliminar'
+import DocumentosEntidad from '../components/DocumentosEntidad'
 
 // Módulo 4.4 — Consulta de empresas transportadoras.
 export default function Transportadoras() {
   const navigate = useNavigate()
   const { empresa } = useEmpresa()
+  const { esAdmin, rol, nombreUsuario, user } = useAuth()
+  const puedeAprobar = esAdmin || rol === 'admin_empresa' || rol === 'operativo'
+  const puedeSubir = puedeAprobar || rol === 'propietario'
+  const revisor = nombreUsuario || user?.email || ''
+  const [docTrans, setDocTrans] = useState(null)   // transportadora para ver/subir documentos
+  const [pendIds, setPendIds] = useState(() => new Set())
+  async function cargarPendientes() {
+    if (!puedeAprobar) return
+    const p = await listDocsEntidadPendientes({ empresaId: empresa?.id, entidad: 'transportadora' }).catch(() => [])
+    setPendIds(new Set(p.map((d) => String(d.entidad_id))))
+  }
   const [documento, setDocumento] = useState('')
   const [nombre, setNombre] = useState('')
   const [estado, setEstado] = useState('todos')
@@ -22,6 +35,7 @@ export default function Transportadoras() {
     setBuscado(true)
     try {
       setRows(await listTransportadoras({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }))
+      cargarPendientes()
     } finally {
       setLoading(false)
     }
@@ -94,6 +108,7 @@ export default function Transportadoras() {
                   </div>
                   <div className="mt-3 flex gap-2">
                     <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => navigate(`/transportadoras/${t.id}`)}>✎ Editar</button>
+                    {puedeSubir && <button className="btn-ghost flex-1 !py-1.5 text-xs" onClick={() => setDocTrans(t)}>📄 Documentos{pendIds.has(String(t.id)) ? ' 🔴' : ''}</button>}
                     <BotonEliminar nombre={`la transportadora ${nombreTransportadora(t) || ''}`.trim()} onConfirm={async () => { await deleteTransportadora(t.id); buscar() }} />
                   </div>
                 </div>
@@ -127,6 +142,7 @@ export default function Transportadoras() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => navigate(`/transportadoras/${t.id}`)}>✎ Editar</button>
+                        {puedeSubir && <button className="btn-ghost ml-1 !px-3 !py-1.5 text-xs" onClick={() => setDocTrans(t)}>📄 Documentos{pendIds.has(String(t.id)) ? ' 🔴' : ''}</button>}
                         <BotonEliminar className="ml-1" nombre={`la transportadora ${nombreTransportadora(t) || ''}`.trim()} onConfirm={async () => { await deleteTransportadora(t.id); buscar() }} />
                       </td>
                     </tr>
@@ -137,6 +153,15 @@ export default function Transportadoras() {
             </>
           )}
         </div>
+      )}
+
+      {docTrans && (
+        <DocumentosEntidad
+          empresa={empresa} entidad="transportadora" entidadId={docTrans.id}
+          titulo={nombreTransportadora(docTrans)} nombreRef={nombreTransportadora(docTrans)}
+          puedeSubir={puedeSubir} puedeAprobar={puedeAprobar} esAdmin={esAdmin}
+          revisor={revisor} subidoRol={rol} onClose={() => { setDocTrans(null); cargarPendientes() }}
+        />
       )}
     </div>
   )

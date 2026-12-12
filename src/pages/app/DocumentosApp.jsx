@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TIPOS_DOC_VEHICULO, docTipoLabel, listDocsDeVehiculos, crearDocVehiculo } from '../../lib/db'
 import { subirDocumentoVehiculo } from '../../lib/storage'
+import EscanearModal from '../../components/EscanearModal'
 
 const leerDataUrl = (file) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file) })
 const fmt = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : ''
@@ -12,6 +13,7 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
   const [vence, setVence] = useState('')
   const [docs, setDocs] = useState([])
   const [subiendo, setSubiendo] = useState(false)
+  const [escanear, setEscanear] = useState(false)
   const [msg, setMsg] = useState('')
 
   const def = TIPOS_DOC_VEHICULO.find((t) => t.tipo === tipo) || {}
@@ -22,30 +24,33 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
   }
   useEffect(() => { cargar() }, [empresa?.id])
 
-  async function subir(e) {
-    const file = e.target.files?.[0]; e.target.value = ''
-    if (!file) return
+  // Guarda un documento desde un dataURL (archivo elegido o escaneado con la cámara).
+  async function guardarDataUrl(dataUrl, fmtReal) {
     if (!sel) { setMsg('Elige el vehículo.'); return }
-    const esPdf = /pdf$/i.test(file.type)
-    if (def.formato === 'pdf' && !esPdf) { setMsg('Este documento debe ser PDF.'); return }
-    if (def.formato === 'img' && esPdf) { setMsg('La foto debe ser PNG o JPG.'); return }
-    // Para los documentos que vencen (SOAT, tecnomecánica, pólizas…) pedimos la fecha
-    // aquí, al subir. Así la empresa solo tiene que aprobar (sin volver a preguntarla).
     if (def.vence && !vence) { setMsg('Indica la fecha de vencimiento del documento.'); return }
     const v = vehiculos.find((x) => String(x.id) === String(sel))
     setSubiendo(true); setMsg('')
     try {
-      const url = await subirDocumentoVehiculo(await leerDataUrl(file), empresa?.id)
+      const url = await subirDocumentoVehiculo(dataUrl, empresa?.id)
       await crearDocVehiculo({
         empresa_id: empresa?.id, vehiculo_id: v.id, placa: v.placa, tipo,
-        // Para 'libre' (ej. Foto) se guarda el formato REAL del archivo (pdf o img),
-        // así se muestra y se arma el PDF correctamente.
-        archivo_url: url, formato: def.formato === 'libre' ? (esPdf ? 'pdf' : 'img') : def.formato, vence: def.vence ? (vence || null) : null,
+        archivo_url: url, formato: fmtReal, vence: def.vence ? (vence || null) : null,
         estado: 'pendiente', subido_por: usuario, subido_rol: rol,
       })
       setMsg('✅ Documento enviado. Queda pendiente de aprobación.'); setVence(''); cargar()
     } catch (x) { setMsg('No se pudo enviar: ' + (x?.message || '')) }
     setSubiendo(false)
+  }
+  async function subir(e) {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    if (!sel) { setMsg('Elige el vehículo.'); return }
+    const esPdf = /pdf$/i.test(file.type)
+    if (def.formato === 'pdf' && !esPdf) { setMsg('Este documento debe ser PDF. Si tienes el papel, usa “Escanear”.'); return }
+    if (def.formato === 'img' && esPdf) { setMsg('La foto debe ser PNG o JPG.'); return }
+    // Para 'libre' (ej. Foto) se guarda el formato REAL del archivo (pdf o img).
+    const fmtReal = def.formato === 'libre' ? (esPdf ? 'pdf' : 'img') : def.formato
+    await guardarDataUrl(await leerDataUrl(file), fmtReal)
   }
 
   const estadoInfo = (d) => d.estado === 'aprobado'
@@ -83,10 +88,13 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
                 <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>La fecha que aparece en el documento (ej. hasta cuándo está vigente el SOAT).</p>
               </div>
             )}
-            <label className="btn-primary mt-3 block cursor-pointer text-center">
-              {subiendo ? 'Enviando…' : (def.formato === 'img' ? '🖼️ Elegir foto (PNG/JPG)' : def.formato === 'libre' ? '📎 Elegir archivo (PDF o foto)' : '📄 Elegir PDF')}
-              <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : def.formato === 'libre' ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} capture={def.formato === 'img' ? 'environment' : undefined} onChange={subir} disabled={subiendo} />
-            </label>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <label className="btn-primary block flex-1 cursor-pointer text-center">
+                {subiendo ? 'Enviando…' : (def.formato === 'img' ? '🖼️ Elegir foto' : def.formato === 'libre' ? '📎 Elegir archivo' : '📄 Elegir PDF')}
+                <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : def.formato === 'libre' ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} capture={def.formato === 'img' ? 'environment' : undefined} onChange={subir} disabled={subiendo} />
+              </label>
+              {def.formato !== 'img' && <button type="button" onClick={() => { if (!sel) { setMsg('Elige el vehículo.'); return } if (def.vence && !vence) { setMsg('Indica la fecha de vencimiento del documento.'); return } setEscanear(true) }} disabled={subiendo} className="btn-ghost flex-1">📷 Escanear</button>}
+            </div>
             {msg && <p className={`mt-3 rounded-lg px-3 py-2 text-sm font-semibold ${msg.startsWith('✅') ? 'bg-mint-500/15 text-mint-600' : 'bg-coral-400/15 text-coral-500'}`}>{msg}</p>}
           </div>
         )}
@@ -115,6 +123,7 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
           {docs.length === 0 && <p className="text-sm" style={{ color: 'var(--app-text-soft)' }}>Aún no has subido documentos.</p>}
         </div>
       </div>
+      {escanear && <EscanearModal onClose={() => setEscanear(false)} onReady={(pdf) => { setEscanear(false); guardarDataUrl(pdf, 'pdf') }} />}
     </div>
   )
 }
