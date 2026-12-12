@@ -1815,6 +1815,23 @@ export function paradasGps(puntos) {
   return paradas
 }
 
+// Enlace a Google Maps que dibuja el recorrido GPS (muestrea hasta ~20 puntos para
+// no pasar el límite de la URL). '' si no hay recorrido suficiente.
+export function enlaceRecorridoGoogle(puntos) {
+  if (!Array.isArray(puntos) || puntos.length < 2) return ''
+  const max = 20
+  const step = Math.max(1, Math.ceil(puntos.length / max))
+  const sel = []
+  for (let i = 0; i < puntos.length; i += step) sel.push(puntos[i])
+  const ult = puntos[puntos.length - 1]
+  if (sel[sel.length - 1] !== ult) sel.push(ult)
+  const path = sel
+    .filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))
+    .map((p) => `${p.lat},${p.lng}`)
+    .join('/')
+  return path ? `https://www.google.com/maps/dir/${path}` : ''
+}
+
 // Kilómetros recorridos = odómetro final - odómetro inicial (vacío si no hay datos válidos o es negativo).
 export function kmRecorrido(ini, fin) {
   const a = Number(ini), b = Number(fin)
@@ -2056,7 +2073,8 @@ export async function generarRetorno(servicio) {
     tipo: servicio.tipo || 'fijo', estado: 'programado',
     fuec_id: servicio.fuec_id || null, auto: !!servicio.auto, retorno_de: servicio.id,
   }
-  return await saveRodamiento(nuevo).catch(() => null)
+  // Si falla el guardado se propaga el error (para poder avisar); el dedup devuelve null.
+  return await saveRodamiento(nuevo)
 }
 
 // ---- Rutas maestras (plantillas de ruta con datos fijos) ----

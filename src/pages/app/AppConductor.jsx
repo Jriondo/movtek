@@ -877,7 +877,14 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
         })
         limpiarTrack(s.id); trackRef.current = { id: null, pts: [] }; setKmVivo('')
         // Si el conductor indicó que hubo viaje de regreso, se genera la ruta de vuelta.
-        if (regreso) await generarRetorno(s).catch(() => {})
+        if (regreso) {
+          try {
+            const nr = await generarRetorno(s)
+            if (!nr) alert('El servicio se terminó. No se creó la ruta de regreso (ya existía una).')
+          } catch (e) {
+            alert('El servicio se terminó, pero NO se pudo crear la ruta de regreso.\n' + (e?.message || 'Revisa tu conexión.'))
+          }
+        }
       } else {
         await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' })
         limpiarTrack(s.id)

@@ -91,12 +91,22 @@ export async function descargarExcel(nombreArchivo, columnas, filas, titulo = ''
     columnas.forEach((c, i) => {
       const cell = row.getCell(i + 1)
       const v = typeof c.get === 'function' ? c.get(f) : f[c.key]
-      cell.value = v == null ? '' : v
-      // Color opcional por celda (p. ej. Estado: rojo cancelado, verde realizado).
-      const argb = typeof c.color === 'function' ? c.color(f) : null
-      cell.font = argb
-        ? { name: 'Arial', size: 9, bold: true, color: { argb } }
-        : { name: 'Arial', size: 9, color: { argb: 'FF111827' } }
+      // Enlace opcional por celda (p. ej. "Ver recorrido" -> Google Maps). Si no hay URL,
+      // la celda queda vacía (no se pone un enlace roto).
+      const link = typeof c.link === 'function' ? c.link(f) : null
+      if (c.link) {
+        cell.value = link ? { text: (v || 'Ver'), hyperlink: link } : ''
+        cell.font = link
+          ? { name: 'Arial', size: 9, color: { argb: 'FF2563EB' }, underline: true }
+          : { name: 'Arial', size: 9, color: { argb: 'FF9CA3AF' } }
+      } else {
+        cell.value = v == null ? '' : v
+        // Color opcional por celda (p. ej. Estado: rojo cancelado, verde realizado).
+        const argb = typeof c.color === 'function' ? c.color(f) : null
+        cell.font = argb
+          ? { name: 'Arial', size: 9, bold: true, color: { argb } }
+          : { name: 'Arial', size: 9, color: { argb: 'FF111827' } }
+      }
       cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
       cell.border = borde()
       if (idx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } }

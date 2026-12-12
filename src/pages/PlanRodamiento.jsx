@@ -4,7 +4,7 @@ import {
   listRodamiento, saveRodamiento, deleteRodamiento,
   listRutasMaestras, saveRutaMaestra, deleteRutaMaestra,
   tiempoRecorrido, kmRecorrido, paradasGps, DESCRIPCIONES_ROD, notificarRutaNueva, propietarioTieneVehiculo,
-  generarRodamientoAutomatico,
+  generarRodamientoAutomatico, enlaceRecorridoGoogle,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
@@ -203,10 +203,8 @@ export default function PlanRodamiento() {
       { label: 'Hora de inicio (real)', get: (r) => hhmm(r.hora_inicio) },
       { label: 'Hora final', get: (r) => hhmm(r.hora_final) },
       { label: 'Tiempo de recorrido', get: (r) => (r.estado === 'cancelado' ? '' : (r.tiempo || tiempoRecorrido(r.hora_inicial, r.hora_final))) },
-      { label: 'Odómetro inicial', get: (r) => (r.km_inicial != null && r.km_inicial !== '' ? Number(r.km_inicial) : '') },
-      { label: 'Odómetro final', get: (r) => (r.km_final != null && r.km_final !== '' ? Number(r.km_final) : '') },
-      { label: 'Km recorridos', get: (r) => (r.estado === 'cancelado' ? '' : (r.km_recorrido != null && r.km_recorrido !== '' ? Number(r.km_recorrido) : (kmRecorrido(r.km_inicial, r.km_final) || ''))) },
-      { label: 'Km por GPS (estimado)', get: (r) => (r.estado === 'cancelado' ? '' : (r.km_gps != null && r.km_gps !== '' ? Number(r.km_gps) : '')) },
+      { label: 'Km recorridos (GPS)', get: (r) => (r.estado === 'cancelado' ? '' : (r.km_recorrido != null && r.km_recorrido !== '' ? Number(r.km_recorrido) : (r.km_gps != null && r.km_gps !== '' ? Number(r.km_gps) : (kmRecorrido(r.km_inicial, r.km_final) || '')))) },
+      { label: 'Ver recorrido (mapa)', get: () => 'Ver recorrido', link: (r) => enlaceRecorridoGoogle(r.recorrido_gps) },
       { label: 'Ruta', get: (r) => r.ruta || '' },
       { label: 'Origen', get: (r) => r.origen || '' },
       { label: 'Destino', get: (r) => r.destino || '' },
