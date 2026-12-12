@@ -38,7 +38,7 @@ export default function DocumentosEntidad({ empresa, entidad, entidadId, titulo,
   const pendientes = docs.filter((d) => d.estado === 'pendiente')
 
   async function guardarArchivo(dataUrl) {
-    if (def.vence && !vence) { setMsg('Indica la fecha de vencimiento de este documento.'); return }
+    // La fecha de vencimiento es OPCIONAL: si no la ponen, el documento se sube igual.
     setSubiendo(true); setMsg('')
     try {
       const url = await subirDocumentoEntidad(dataUrl, empresa?.id, entidad)
@@ -115,7 +115,7 @@ export default function DocumentosEntidad({ empresa, entidad, entidadId, titulo,
               </div>
               {def.vence && (
                 <div>
-                  <label className="label">Vence</label>
+                  <label className="label">Vence <span className="font-normal text-ink-faint">(opcional)</span></label>
                   <input type="date" className="input mt-1" value={vence} onChange={(e) => setVence(e.target.value)} />
                 </div>
               )}

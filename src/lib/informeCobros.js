@@ -26,7 +26,9 @@ async function cargarLogo(url) {
   } catch { return null }
 }
 
-export async function descargarInformeCobros({ empresa, vista, ambito, rangoPago, filas, resumen, nombreProp, periodoLabel, cobroVencido, saldoCobro }) {
+export async function descargarInformeCobros({ empresa, vista, ambito, rangoPago, filas, resumen, nombreProp, periodoLabel, cobroVencido, saldoCobro, estadoTexto, notaDe }) {
+  const estadoDe = estadoTexto || ((r) => saldoCobro(r) <= 0 ? 'Pagado' : ((Number(r.abonado) || 0) > 0 ? 'Abono' : (cobroVencido(r) ? 'Vencido' : 'Pendiente')))
+  const notaG = notaDe || ((r) => r?.nota || '')
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a4' }) // vertical
   const W = doc.internal.pageSize.getWidth()
@@ -75,20 +77,23 @@ export async function descargarInformeCobros({ empresa, vista, ambito, rangoPago
 
   // ---------- Columnas según la vista ----------
   const cols = esPagos ? [
-    { h: 'Fecha', w: 24, get: (r) => r._a.fecha || '' },
-    { h: 'Placa', w: 24, get: (r) => r.placa || '' },
-    { h: 'Propietario', w: 56, get: (r) => nombreProp(r.propietario_id) },
-    { h: 'Mes', w: 34, get: (r) => periodoLabel(r.periodo) },
-    { h: 'Valor', w: 30, get: (r) => money(r._a.monto), right: true },
-    { h: 'Método', w: 0, get: (r) => r._a.metodo || '' },
+    { h: 'Fecha', w: 22, get: (r) => r._a.fecha || '' },
+    { h: 'Placa', w: 18, get: (r) => r.placa || '' },
+    { h: 'Propietario', w: 40, get: (r) => nombreProp(r.propietario_id) },
+    { h: 'Mes', w: 28, get: (r) => periodoLabel(r.periodo) },
+    { h: 'Valor', w: 24, get: (r) => money(r._a.monto), right: true },
+    { h: 'Método', w: 22, get: (r) => r._a.metodo || '' },
+    { h: 'Nota', w: 0, get: (r) => r._a.nota || '' },
   ] : [
-    { h: 'Mes', w: 30, get: (r) => periodoLabel(r.periodo) },
-    { h: 'Placa', w: 22, get: (r) => r.placa || '' },
-    { h: 'Propietario', w: 50, get: (r) => nombreProp(r.propietario_id) },
-    { h: 'Monto', w: 26, get: (r) => money(r.monto), right: true },
-    { h: 'Abonado', w: 26, get: (r) => money(r.abonado || 0), right: true },
-    { h: 'Saldo', w: 26, get: (r) => money(saldoCobro(r)), right: true },
-    { h: 'Estado', w: 0, get: (r) => saldoCobro(r) <= 0 ? 'Pagado' : ((Number(r.abonado) || 0) > 0 ? 'Abono' : (cobroVencido(r) ? 'Vencido' : 'Pendiente')) },
+    { h: 'Mes', w: 23, get: (r) => periodoLabel(r.periodo) },
+    { h: 'Placa', w: 17, get: (r) => r.placa || '' },
+    { h: 'Propietario', w: 34, get: (r) => nombreProp(r.propietario_id) },
+    { h: 'Monto', w: 19, get: (r) => money(r.monto), right: true },
+    { h: 'Abonado', w: 19, get: (r) => money(r.abonado || 0), right: true },
+    { h: 'Saldo', w: 19, get: (r) => money(saldoCobro(r)), right: true },
+    { h: 'Estado', w: 23, get: (r) => estadoDe(r) },
+    { h: 'Plazo', w: 20, get: (r) => r.plazo_hasta || '' },
+    { h: 'Nota', w: 0, get: (r) => notaG(r) },
   ]
   // Reparte el ancho restante a la última columna (w:0).
   const usado = cols.reduce((s, c) => s + c.w, 0)

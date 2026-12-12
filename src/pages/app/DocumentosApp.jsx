@@ -27,7 +27,7 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
   // Guarda un documento desde un dataURL (archivo elegido o escaneado con la cámara).
   async function guardarDataUrl(dataUrl, fmtReal) {
     if (!sel) { setMsg('Elige el vehículo.'); return }
-    if (def.vence && !vence) { setMsg('Indica la fecha de vencimiento del documento.'); return }
+    // La fecha de vencimiento es OPCIONAL: si no la ponen, el documento se sube igual.
     const v = vehiculos.find((x) => String(x.id) === String(sel))
     setSubiendo(true); setMsg('')
     try {
@@ -83,9 +83,9 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
             </select>
             {def.vence && (
               <div className="mt-3">
-                <label className="label">Fecha de vencimiento</label>
+                <label className="label">Fecha de vencimiento <span style={{ color: 'var(--app-text-soft)', fontWeight: 400 }}>(opcional)</span></label>
                 <input type="date" className="input mt-1" value={vence} onChange={(e) => setVence(e.target.value)} />
-                <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>La fecha que aparece en el documento (ej. hasta cuándo está vigente el SOAT).</p>
+                <p className="mt-1 text-xs" style={{ color: 'var(--app-text-soft)' }}>Si la conoces, ponla (ej. hasta cuándo está vigente el SOAT). Si no, puedes subir el documento igual.</p>
               </div>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
@@ -93,7 +93,7 @@ export default function DocumentosApp({ empresa, vehiculos = [], usuario = '', r
                 {subiendo ? 'Enviando…' : (def.formato === 'img' ? '🖼️ Elegir foto' : def.formato === 'libre' ? '📎 Elegir archivo' : '📄 Elegir PDF')}
                 <input type="file" className="hidden" accept={def.formato === 'img' ? 'image/png,image/jpeg' : def.formato === 'libre' ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} capture={def.formato === 'img' ? 'environment' : undefined} onChange={subir} disabled={subiendo} />
               </label>
-              {def.formato !== 'img' && <button type="button" onClick={() => { if (!sel) { setMsg('Elige el vehículo.'); return } if (def.vence && !vence) { setMsg('Indica la fecha de vencimiento del documento.'); return } setEscanear(true) }} disabled={subiendo} className="btn-ghost flex-1">📷 Escanear</button>}
+              {def.formato !== 'img' && <button type="button" onClick={() => { if (!sel) { setMsg('Elige el vehículo.'); return } setEscanear(true) }} disabled={subiendo} className="btn-ghost flex-1">📷 Escanear</button>}
             </div>
             {msg && <p className={`mt-3 rounded-lg px-3 py-2 text-sm font-semibold ${msg.startsWith('✅') ? 'bg-mint-500/15 text-mint-600' : 'bg-coral-400/15 text-coral-500'}`}>{msg}</p>}
           </div>

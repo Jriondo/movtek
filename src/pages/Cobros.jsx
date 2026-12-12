@@ -16,6 +16,19 @@ import { useAuth } from '../context/AuthContext'
 
 const money = (n) => '$' + (Number(n) || 0).toLocaleString('es-CO')
 const METODOS = ['Efectivo', 'Transferencia', 'Nequi', 'Daviplata', 'Otro']
+// Para los campos de dinero: deja solo dígitos y los muestra con separador de miles (220.000).
+const soloDigitos = (v) => String(v ?? '').replace(/[^\d]/g, '')
+const miles = (v) => { const n = soloDigitos(v); return n ? Number(n).toLocaleString('es-CO') : '' }
+// Campo de dinero con "$" al frente y separador de miles automático.
+function InputPeso({ value, onChange, className = '', autoFocus = false }) {
+  return (
+    <div className="relative mt-1">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-bold text-ink-faint">$</span>
+      <input inputMode="numeric" autoFocus={autoFocus} className={`input pl-7 ${className}`}
+        value={miles(value)} onChange={(e) => onChange(soloDigitos(e.target.value))} />
+    </div>
+  )
+}
 
 // Abonos de un cobro (si es viejo y no tiene abonos[], usa fecha_pago/metodo como un abono).
 function abonosDe(c) {
@@ -23,7 +36,7 @@ function abonosDe(c) {
   if ((c?.estado || '') === 'pagado' && c?.fecha_pago) return [{ fecha: c.fecha_pago, monto: Number(c.monto) || 0, metodo: c.metodo || '' }]
   return []
 }
-// Rango [desde, hasta] (ISO) para hoy / semana (lun-dom) / mes actual.
+// Rango [desde, hasta] (ISO) para hoy / semana (lun-dom) / mes / año actual.
 function boundsRango(r) {
   const hoy = fechaLocalISO()
   if (r === 'semana') {
@@ -34,9 +47,35 @@ function boundsRango(r) {
     return [iso(lun), iso(dom)]
   }
   if (r === 'mes') return [hoy.slice(0, 7) + '-01', hoy.slice(0, 7) + '-31']
+  if (r === 'anio') return [hoy.slice(0, 4) + '-01-01', hoy.slice(0, 4) + '-12-31']
   return [hoy, hoy] // hoy
 }
-const labelRango = (r) => r === 'semana' ? 'esta semana' : r === 'mes' ? 'este mes' : 'hoy'
+const labelRango = (r) => r === 'semana' ? 'esta semana' : r === 'mes' ? 'este mes' : r === 'anio' ? 'este año' : 'hoy'
+
+// La nota puede estar en el cobro (cuando lo edita el admin) o en los abonos (cuando se
+// registra el pago). Las juntamos para que SIEMPRE aparezca en el Excel y el informe.
+function notaDe(c) {
+  const notas = []
+  if (c?.nota) notas.push(c.nota)
+  for (const a of (Array.isArray(c?.abonos) ? c.abonos : [])) if (a?.nota) notas.push(a.nota)
+  return [...new Set(notas)].join(' · ')
+}
+
+// Texto del estado (para Excel e informe), distinguiendo "Con plazo" de "Vencido".
+function estadoTexto(c) {
+  if (saldoCobro(c) <= 0) return 'Pagado'
+  if ((Number(c.abonado) || 0) > 0) return 'Abono parcial'
+  if (c.plazo_hasta && fechaLocalISO() <= String(c.plazo_hasta)) return 'Con plazo'
+  if (cobroVencido(c)) return 'Vencido'
+  return 'Pendiente'
+}
+function estadoColorXlsx(c) {
+  if (saldoCobro(c) <= 0) return 'FF16A34A'
+  if ((Number(c.abonado) || 0) > 0) return 'FF0284C7'
+  if (c.plazo_hasta && fechaLocalISO() <= String(c.plazo_hasta)) return 'FF7C3AED'
+  if (cobroVencido(c)) return 'FFDC2626'
+  return 'FFB45309'
+}
 
 export default function Cobros() {
   const { empresa, recargarEmpresas } = useEmpresa() || {}
@@ -122,12 +161,14 @@ export default function Cobros() {
     ])
     setVehiculos(vs)
     setPropietarios(props)
+    // 'plazo' y 'vencido' no son estados de la base: se cargan todos y se filtran en pantalla.
+    const estadoQuery = (estado === 'pendiente' || estado === 'pagado') ? estado : ''
     // Por mes: un periodo exacto. Por año: todos los del año elegido. Pagos: todos (se filtra por fecha de pago).
     let cs = (vista === 'anio')
-      ? (await listCobros({ empresaId: empresa?.id, estado }).catch(() => [])).filter((c) => (c.periodo || '').startsWith(`${anio}-`))
+      ? (await listCobros({ empresaId: empresa?.id, estado: estadoQuery }).catch(() => [])).filter((c) => (c.periodo || '').startsWith(`${anio}-`))
       : (vista === 'pagos')
         ? await listCobros({ empresaId: empresa?.id }).catch(() => [])
-        : await listCobros({ empresaId: empresa?.id, periodo, estado }).catch(() => [])
+        : await listCobros({ empresaId: empresa?.id, periodo, estado: estadoQuery }).catch(() => [])
     // El propietario/tenedor solo ve los cobros de SUS vehículos.
     if (esPropietario && propietarioId) {
       const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))
@@ -155,10 +196,15 @@ export default function Cobros() {
         return { ...c, _pagRango: total, _pagItems: items }
       }).filter((c) => c._pagRango > 0)
     }
+    // Filtros especiales que no vienen de la base: "Con plazo" y "Vencidos".
+    if (vista !== 'pagos') {
+      if (estado === 'plazo') base = base.filter((c) => !!c.plazo_hasta && saldoCobro(c) > 0)
+      else if (estado === 'vencido') base = base.filter((c) => saldoCobro(c) > 0 && cobroVencido(c))
+    }
     const t = qPlaca.trim().toLowerCase()
     if (!t) return base
     return base.filter((c) => (c.placa || '').toLowerCase().includes(t) || nombreProp(c.propietario_id).toLowerCase().includes(t))
-  }, [cobros, qPlaca, propietarios, vista, rangoPago])
+  }, [cobros, qPlaca, propietarios, vista, rangoPago, estado])
 
   const resumen = useMemo(() => {
     let pend = 0, pagado = 0, venc = 0, enRango = 0
@@ -213,12 +259,12 @@ export default function Cobros() {
       { label: 'Monto', get: (c) => Number(c.monto) || 0 },
       { label: 'Abonado', get: (c) => Number(c.abonado) || 0 },
       { label: 'Saldo', get: (c) => saldoCobro(c) },
-      { label: 'Estado', get: (c) => saldoCobro(c) <= 0 ? 'Pagado' : ((Number(c.abonado) || 0) > 0 ? 'Abono parcial' : (cobroVencido(c) ? 'Vencido' : 'Pendiente')),
-        color: (c) => saldoCobro(c) <= 0 ? 'FF16A34A' : ((Number(c.abonado) || 0) > 0 ? 'FF0284C7' : (cobroVencido(c) ? 'FFDC2626' : 'FFB45309')) },
+      { label: 'Estado', get: (c) => estadoTexto(c), color: (c) => estadoColorXlsx(c) },
       { label: 'Fecha de pago', get: (c) => c.fecha_pago || '' },
       { label: 'Método', get: (c) => c.metodo || '' },
       { label: 'Plazo hasta', get: (c) => c.plazo_hasta || '' },
-      { label: 'Nota', get: (c) => c.nota || '' },
+      { label: 'Nota del plazo', get: (c) => c.plazo_nota || '' },
+      { label: 'Nota', get: (c) => notaDe(c) },
       { label: 'Soporte', get: (c) => c.comprobante_url || '' },
     ]
     const titulo = vista === 'anio' ? `COBROS · Año ${anio}` : `COBROS · ${periodoLabel(periodo)}`
@@ -236,6 +282,7 @@ export default function Cobros() {
       await descargarInformeCobros({
         empresa, vista, ambito, rangoPago,
         filas: filtrados, resumen, nombreProp, periodoLabel, cobroVencido, saldoCobro,
+        estadoTexto, notaDe,
       })
     } catch (e) { alert('No se pudo generar el informe. ' + (e?.message || '')) }
   }
@@ -437,8 +484,7 @@ export default function Cobros() {
                 </div>
                 <div>
                   <span className="label">Valor mensual por vehículo</span>
-                  <input className="input mt-1 w-44" inputMode="numeric" value={adminValor}
-                    onChange={(e) => setAdminValor(e.target.value.replace(/[^\d]/g, ''))} placeholder="Ej. 150000" />
+                  <InputPeso value={adminValor} onChange={setAdminValor} className="w-44" />
                 </div>
                 <div className="ml-auto">
                   <button onClick={guardarAdmin} disabled={adminGuardando} className="btn-primary">{adminGuardando ? 'Guardando…' : '💾 Guardar'}</button>
@@ -466,6 +512,7 @@ export default function Cobros() {
               <option value="hoy">Hoy</option>
               <option value="semana">Esta semana</option>
               <option value="mes">Este mes</option>
+              <option value="anio">Este año</option>
             </select>
           </div>
         ) : vista === 'mes' ? (
@@ -486,6 +533,8 @@ export default function Cobros() {
               <option value="">Todos</option>
               <option value="pendiente">Pendientes</option>
               <option value="pagado">Pagados</option>
+              <option value="plazo">Con plazo (aplazados)</option>
+              <option value="vencido">Vencidos</option>
             </select>
           </div>
         )}
@@ -663,7 +712,7 @@ function ModalPago({ cobro, empresa, nombreProp, onClose, onSave }) {
         <div className="mt-3 flex flex-col gap-3">
           <div>
             <label className="label">Valor que paga</label>
-            <input inputMode="numeric" autoFocus className="input mt-1 text-lg font-bold" value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^\d]/g, ''))} />
+            <InputPeso value={monto} onChange={setMonto} className="text-lg font-bold" autoFocus />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="label">Fecha de pago</label><input type="date" className="input mt-1" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
@@ -896,7 +945,7 @@ function ModalCobro({ base, soloPago = false, vehiculos, propietarios, nombrePro
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="label">Mes</label><input type="month" className="input mt-1" value={f.periodo} onChange={(e) => set('periodo', e.target.value)} /></div>
-                <div><label className="label">Monto</label><input inputMode="numeric" className="input mt-1" value={f.monto} onChange={(e) => set('monto', e.target.value.replace(/[^\d]/g, ''))} /></div>
+                <div><label className="label">Monto</label><InputPeso value={f.monto} onChange={(v) => set('monto', v)} /></div>
               </div>
               <div><label className="label">Concepto</label><input className="input mt-1" value={f.concepto} onChange={(e) => set('concepto', e.target.value)} /></div>
               <div><label className="label">Estado</label>

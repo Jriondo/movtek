@@ -47,6 +47,9 @@ function guardarSnapshot(e) {
     localStorage.setItem(SNAP_KEY, JSON.stringify({
       id: e.id, nombre: e.nombre, slug: e.slug, logo_url: e.logo_url,
       color_primario: e.color_primario, color_acento: e.color_acento,
+      // Incluimos los permisos por rol para que el menú NO parpadee ni muestre lo que no debe
+      // en la primera renderización (antes de que llegue la empresa completa por la red).
+      modulos_rol: e.modulos_rol || null,
     }))
   } catch {}
 }
