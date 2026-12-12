@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, distanciaGps, distanciaMetros, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -9,6 +9,9 @@ const FuecImprimir = lazy(() => import('../FuecImprimir'))
 const Reportes = lazy(() => import('../Reportes'))
 // Cobros reutiliza la página de la plataforma (filtra sola por rol: el propietario ve los suyos).
 const Cobros = lazy(() => import('../Cobros'))
+// Mapa del recorrido GPS: se carga solo cuando se abre (no pesa en la carga inicial).
+const MapaRecorrido = lazy(() => import('../../components/MapaRecorrido'))
+import { leerTrack, guardarTrack, limpiarTrack } from '../../lib/gpsTrack'
 import { TIPO } from '../../lib/preoperacional'
 import { moduloHabilitado, moduloHabilitadoUnion } from '../../lib/modulos'
 import { applyTheme } from '../../lib/theme'
@@ -755,9 +758,12 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const [estadoF, setEstadoF] = useState('todos')   // todos | pendiente | realizado | cancelado
   const [rodas, setRodas] = useState([])
   const [alertas, setAlertas] = useState([])
-  const [accion, setAccion] = useState(null)   // { tipo:'terminar'|'cancelar', servicio }
+  const [accion, setAccion] = useState(null)   // { tipo:'iniciar'|'terminar'|'cancelar', servicio }
+  const [verMapa, setVerMapa] = useState(null)  // servicio cuyo recorrido se muestra en el mapa
   const hoyISO = fechaLocalISO()
   const ahoraHHMM = new Date().toTimeString().slice(0, 5)
+  const watchRef = useRef(null)
+  const trackRef = useRef({ id: null, pts: [] })
 
   const rangos = useMemo(() => {
     const d = new Date(hoyISO + 'T12:00:00')
@@ -786,6 +792,34 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       .catch(() => setAlertas([]))
   }, [conductor?.id, empresa?.id])
 
+  // Servicio actualmente EN CURSO hoy (tiene hora de inicio, sin terminar ni cancelar).
+  const activo = rodas.find((r) => r.hora_inicio && !r.hora_final && r.estado !== 'cancelado' && r.fecha === hoyISO)
+
+  // Mientras hay un servicio EN CURSO, graba el recorrido con el GPS del celular.
+  // Cada punto se guarda en localStorage para no perderlo si se cierra la app.
+  useEffect(() => {
+    if (!activo?.id || typeof navigator === 'undefined' || !navigator.geolocation) return
+    const id = activo.id
+    trackRef.current = { id, pts: leerTrack(id) }   // retoma lo ya grabado (si se reabrió la app)
+    const onPos = (pos) => {
+      const c = pos && pos.coords
+      if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) return
+      const p = { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), t: Date.now() }
+      const pts = trackRef.current.pts
+      const last = pts[pts.length - 1]
+      // Guarda un punto nuevo solo si se movió >20 m o pasaron >15 s (evita listas enormes).
+      const mover = !last || distanciaMetros(last, p) > 20 || (p.t - (last.t || 0)) > 15000
+      if (!mover) return
+      if (pts.length < 6000) { pts.push(p); guardarTrack(id, pts) }
+    }
+    const opts = { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }
+    navigator.geolocation.getCurrentPosition(onPos, () => {}, opts)
+    watchRef.current = navigator.geolocation.watchPosition(onPos, () => {}, opts)
+    return () => {
+      if (watchRef.current != null) { try { navigator.geolocation.clearWatch(watchRef.current) } catch {} ; watchRef.current = null }
+    }
+  }, [activo?.id])
+
   const estadoDe = (r) => {
     if (r.estado === 'cancelado') return 'cancelado'
     return r.hora_final ? 'realizado' : 'pendiente'
@@ -813,6 +847,8 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
     const s = accion.servicio
     if (accion.tipo === 'iniciar') {
       const ahora = new Date().toTimeString().slice(0, 5)
+      // Empieza el recorrido GPS desde cero para este servicio.
+      limpiarTrack(s.id); trackRef.current = { id: s.id, pts: [] }
       await saveRodamiento({ ...s, hora_inicio: ahora, estado: 'en_curso', km_inicial: km_inicial ?? s.km_inicial ?? '' }).catch(() => {})
     } else if (accion.tipo === 'terminar') {
       if (!hora_final) return
@@ -820,13 +856,19 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       const desde = s.hora_inicio || s.hora_inicial
       const kmIni = s.km_inicial
       const kmFin = km_final
+      // Recorrido GPS grabado durante el servicio (del buffer en memoria o de localStorage).
+      const track = (trackRef.current.id === s.id ? trackRef.current.pts : leerTrack(s.id)) || []
+      const kmGps = distanciaGps(track)
       await saveRodamiento({
         ...s, hora_final, estado: 'completado', novedad: novedad || '',
         tiempo: tiempoRecorrido(desde, hora_final),
         km_final: kmFin ?? '', km_recorrido: kmRecorrido(kmIni, kmFin),
+        recorrido_gps: track.length ? track : null, km_gps: kmGps === '' ? null : kmGps,
       }).catch(() => {})
+      limpiarTrack(s.id); trackRef.current = { id: null, pts: [] }
     } else {
       await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' }).catch(() => {})
+      limpiarTrack(s.id)
     }
     setAccion(null); cargarRodas()
   }
@@ -895,7 +937,17 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                   </p>
                 )}
 
+                {iniciado && (
+                  <p className="mt-0.5 text-[11px] font-bold" style={{ color: '#15803d' }}>📍 Grabando recorrido… (mantén la app abierta)</p>
+                )}
+
                 {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#15803d' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}{r.km_recorrido ? ` · ${Number(r.km_recorrido).toLocaleString('es-CO')} km` : ''}</p>}
+                {completado && Array.isArray(r.recorrido_gps) && r.recorrido_gps.length > 1 && (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <button onClick={() => setVerMapa(r)} className="rounded-lg px-2.5 py-1 text-[11px] font-extrabold" style={{ background: 'rgba(var(--brand-500),.18)', color: 'rgb(var(--brand-200))' }}>🗺️ Ver recorrido</button>
+                    {r.km_gps != null && r.km_gps !== '' && <span className="text-[11px] tabular-nums" style={{ color: 'var(--app-text-soft)' }}>· {Number(r.km_gps).toLocaleString('es-CO')} km por GPS</span>}
+                  </div>
+                )}
                 {cancelado && <p className="mt-1 text-xs font-bold" style={{ color: '#dc2626' }}>✕ No realizado{r.motivo_cancelacion ? ` · ${r.motivo_cancelacion}` : ''}</p>}
 
                 {pendiente && !iniciado && (() => {
@@ -927,6 +979,23 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       )}
 
       {accion && <ModalAccionServicio accion={accion} onClose={() => setAccion(null)} onSave={guardarAccion} />}
+      {verMapa && (
+        <div className="fixed inset-0 z-50 grid place-items-end bg-black/60 sm:place-items-center" onClick={() => setVerMapa(null)}>
+          <div className="w-full rounded-t-3xl bg-white p-4 sm:max-w-lg sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-base font-extrabold text-ink">🗺️ {verMapa.ruta || 'Recorrido'}</h2>
+                <p className="text-xs text-ink-soft">{fechaCorta(verMapa.fecha)}{verMapa.km_gps != null && verMapa.km_gps !== '' ? ` · ${Number(verMapa.km_gps).toLocaleString('es-CO')} km por GPS` : ''}</p>
+              </div>
+              <button onClick={() => setVerMapa(null)} className="rounded-lg px-3 py-1.5 text-sm font-bold text-ink-soft hover:bg-cloud">✕</button>
+            </div>
+            <Suspense fallback={<div className="grid h-[280px] place-items-center text-sm text-ink-faint">Cargando mapa…</div>}>
+              <MapaRecorrido puntos={verMapa.recorrido_gps || []} alto={300} />
+            </Suspense>
+            <p className="mt-2 text-[11px] text-ink-faint">Línea trazada con los puntos GPS del celular durante el servicio. La distancia es una estimación.</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

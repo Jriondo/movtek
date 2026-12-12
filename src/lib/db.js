@@ -1778,6 +1778,23 @@ const LS_KEY_ROD = 'movtek_rodamiento'
 function lsAllR() { try { return JSON.parse(localStorage.getItem(LS_KEY_ROD) || '[]') } catch { return [] } }
 function lsSaveR(rows) { try { localStorage.setItem(LS_KEY_ROD, JSON.stringify(rows)) } catch {} }
 
+// Distancia en metros entre dos puntos {lat,lng} (fórmula de Haversine).
+export function distanciaMetros(a, b) {
+  if (!a || !b) return 0
+  const R = 6371000, rad = (x) => (x * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng)
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)))
+}
+
+// Suma la distancia de un recorrido (array de {lat,lng}) y la devuelve en km (1 decimal). '' si no hay suficiente.
+export function distanciaGps(puntos) {
+  if (!Array.isArray(puntos) || puntos.length < 2) return ''
+  let m = 0
+  for (let i = 1; i < puntos.length; i++) m += distanciaMetros(puntos[i - 1], puntos[i])
+  return Math.round(m / 100) / 10   // km con 1 decimal
+}
+
 // Kilómetros recorridos = odómetro final - odómetro inicial (vacío si no hay datos válidos o es negativo).
 export function kmRecorrido(ini, fin) {
   const a = Number(ini), b = Number(fin)
@@ -1833,7 +1850,7 @@ export async function saveRodamiento(data) {
       const { id, ...ins } = p; return supabase.from('rodamiento').insert(nulls(ins)).select().single()
     }
     let { data: d, error } = await run(payload)
-    const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido']
+    const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido', 'recorrido_gps', 'km_gps']
     if (error && faltaCol(error) && OPC.some((c) => c in payload)) {
       const sinCol = { ...payload }; OPC.forEach((c) => delete sinCol[c])
       ;({ data: d, error } = await run(sinCol))

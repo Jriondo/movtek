@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   listVehiculos, listConductores, nombreConductor, fechaLocalISO,
   listRodamiento, saveRodamiento, deleteRodamiento,
@@ -9,6 +9,8 @@ import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
+// Mapa del recorrido GPS: se carga solo cuando se abre un servicio con recorrido.
+const MapaRecorrido = lazy(() => import('../components/MapaRecorrido'))
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DIAS_COR = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
@@ -179,6 +181,7 @@ export default function PlanRodamiento() {
       { label: 'Odómetro inicial', get: (r) => (r.km_inicial != null && r.km_inicial !== '' ? Number(r.km_inicial) : '') },
       { label: 'Odómetro final', get: (r) => (r.km_final != null && r.km_final !== '' ? Number(r.km_final) : '') },
       { label: 'Km recorridos', get: (r) => (r.estado === 'cancelado' ? '' : (r.km_recorrido != null && r.km_recorrido !== '' ? Number(r.km_recorrido) : (kmRecorrido(r.km_inicial, r.km_final) || ''))) },
+      { label: 'Km por GPS (estimado)', get: (r) => (r.estado === 'cancelado' ? '' : (r.km_gps != null && r.km_gps !== '' ? Number(r.km_gps) : '')) },
       { label: 'Ruta', get: (r) => r.ruta || '' },
       { label: 'Origen', get: (r) => r.origen || '' },
       { label: 'Destino', get: (r) => r.destino || '' },
@@ -500,6 +503,19 @@ function ModalDetalleServicio({ s, puedeEditar, esAdmin, onClose, onIniciar, onF
           <Fila label="Odómetro inicial → final">{fmtKm(s.km_inicial)} → {fmtKm(s.km_final)}</Fila>
           <Fila label="Km recorridos">{cancelado ? '—' : (kmRec !== '' && kmRec != null ? <span className="text-mint-600">{Number(kmRec).toLocaleString('es-CO')} km</span> : '—')}</Fila>
         </div>
+
+        {/* Mapa del recorrido GPS (si el conductor lo grabó desde su app) */}
+        {Array.isArray(s.recorrido_gps) && s.recorrido_gps.length > 1 && (
+          <div className="mt-3">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">🗺️ Recorrido por GPS</span>
+              {s.km_gps != null && s.km_gps !== '' && <span className="text-xs font-bold tabular-nums text-ink-soft">{Number(s.km_gps).toLocaleString('es-CO')} km (estimado)</span>}
+            </div>
+            <Suspense fallback={<div className="grid h-[240px] place-items-center rounded-xl bg-cloud text-sm text-ink-faint">Cargando mapa…</div>}>
+              <MapaRecorrido puntos={s.recorrido_gps} alto={240} />
+            </Suspense>
+          </div>
+        )}
 
         {cancelado && s.motivo_cancelacion && <p className="mt-2 rounded-lg bg-coral-400/10 px-3 py-2 text-sm font-semibold text-coral-500">✕ {s.motivo_cancelacion}</p>}
         {!cancelado && s.novedad && s.novedad !== REPROG_DESCARTADA && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">⚠ Novedad: {s.novedad}</p>}

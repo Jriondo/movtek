@@ -15,3 +15,12 @@
 alter table rodamiento add column if not exists km_inicial   numeric;
 alter table rodamiento add column if not exists km_final     numeric;
 alter table rodamiento add column if not exists km_recorrido numeric;
+
+-- ------------------------------------------------------------
+--  FASE 2: recorrido por GPS (mapa de por dónde pasó el vehículo)
+-- ------------------------------------------------------------
+--    recorrido_gps -> lista de puntos {lat, lng, t} que el celular del
+--                     conductor va guardando mientras el servicio está en curso
+--    km_gps        -> distancia calculada con esos puntos (km), estimada por GPS
+alter table rodamiento add column if not exists recorrido_gps jsonb;
+alter table rodamiento add column if not exists km_gps        numeric;
