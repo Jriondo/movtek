@@ -764,6 +764,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const ahoraHHMM = new Date().toTimeString().slice(0, 5)
   const watchRef = useRef(null)
   const trackRef = useRef({ id: null, pts: [] })
+  const [kmVivo, setKmVivo] = useState('')   // km recorridos por GPS del servicio en curso (en vivo)
 
   const rangos = useMemo(() => {
     const d = new Date(hoyISO + 'T12:00:00')
@@ -801,6 +802,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
     if (!activo?.id || typeof navigator === 'undefined' || !navigator.geolocation) return
     const id = activo.id
     trackRef.current = { id, pts: leerTrack(id) }   // retoma lo ya grabado (si se reabrió la app)
+    setKmVivo(distanciaGps(trackRef.current.pts))   // km ya acumulados (si se reabrió la app)
     const onPos = (pos) => {
       const c = pos && pos.coords
       if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) return
@@ -810,7 +812,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       // Guarda un punto nuevo solo si se movió >20 m o pasaron >15 s (evita listas enormes).
       const mover = !last || distanciaMetros(last, p) > 20 || (p.t - (last.t || 0)) > 15000
       if (!mover) return
-      if (pts.length < 6000) { pts.push(p); guardarTrack(id, pts) }
+      if (pts.length < 6000) { pts.push(p); guardarTrack(id, pts); setKmVivo(distanciaGps(pts)) }
     }
     const opts = { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }
     navigator.geolocation.getCurrentPosition(onPos, () => {}, opts)
@@ -843,36 +845,47 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const nVenc = alertas.filter((a) => a._est === 'vencido').length
   const nProx = alertas.filter((a) => a._est === 'proximo').length
 
-  async function guardarAccion({ hora_final, motivo, novedad, km_inicial, km_final, regreso }) {
-    const s = accion.servicio
-    if (accion.tipo === 'iniciar') {
-      const ahora = new Date().toTimeString().slice(0, 5)
-      // Empieza el recorrido GPS desde cero para este servicio.
-      limpiarTrack(s.id); trackRef.current = { id: s.id, pts: [] }
-      await saveRodamiento({ ...s, hora_inicio: ahora, estado: 'en_curso', km_inicial: km_inicial ?? s.km_inicial ?? '' }).catch(() => {})
-    } else if (accion.tipo === 'terminar') {
-      if (!hora_final) return
-      // El tiempo se mide desde la hora REAL de inicio (si la hay); si no, desde la asignada.
-      const desde = s.hora_inicio || s.hora_inicial
-      const kmIni = s.km_inicial
-      const kmFin = km_final
-      // Recorrido GPS grabado durante el servicio (del buffer en memoria o de localStorage).
-      const track = (trackRef.current.id === s.id ? trackRef.current.pts : leerTrack(s.id)) || []
-      const kmGps = distanciaGps(track)
-      await saveRodamiento({
-        ...s, hora_final, estado: 'completado', novedad: novedad || '',
-        tiempo: tiempoRecorrido(desde, hora_final),
-        km_final: kmFin ?? '', km_recorrido: kmRecorrido(kmIni, kmFin),
-        recorrido_gps: track.length ? track : null, km_gps: kmGps === '' ? null : kmGps,
-      }).catch(() => {})
-      limpiarTrack(s.id); trackRef.current = { id: null, pts: [] }
-      // Si el conductor indicó que hubo viaje de regreso, se genera la ruta de vuelta.
-      if (regreso) await generarRetorno(s).catch(() => {})
-    } else {
-      await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' }).catch(() => {})
-      limpiarTrack(s.id)
+  // ▶ Iniciar: arranca el servicio de inmediato (sin pedir odómetro). La hora de inicio es
+  // la del momento y el kilometraje se cuenta solo con el GPS desde 0.
+  async function iniciarRoda(r) {
+    const ahora = new Date().toTimeString().slice(0, 5)
+    limpiarTrack(r.id); trackRef.current = { id: r.id, pts: [] }; setKmVivo('')
+    try {
+      await saveRodamiento({ ...r, hora_inicio: ahora, estado: 'en_curso' })
+      await cargarRodas()
+    } catch (e) {
+      alert('No se pudo iniciar el servicio.\n' + (e?.message || 'Revisa tu conexión e inténtalo otra vez.'))
     }
-    setAccion(null); cargarRodas()
+  }
+
+  async function guardarAccion({ motivo, novedad, regreso }) {
+    const s = accion.servicio
+    try {
+      if (accion.tipo === 'terminar') {
+        const horaFin = new Date().toTimeString().slice(0, 5)
+        // El tiempo se mide desde la hora REAL de inicio (si la hay); si no, desde la asignada.
+        const desde = s.hora_inicio || s.hora_inicial
+        // Recorrido GPS grabado durante el servicio (del buffer en memoria o de localStorage).
+        const track = (trackRef.current.id === s.id ? trackRef.current.pts : leerTrack(s.id)) || []
+        const kmGps = distanciaGps(track)
+        await saveRodamiento({
+          ...s, hora_final: horaFin, estado: 'completado', novedad: novedad || '',
+          tiempo: tiempoRecorrido(desde, horaFin),
+          // El kilometraje del servicio es el recorrido medido por GPS (arrancó en 0).
+          km_recorrido: kmGps === '' ? null : kmGps,
+          recorrido_gps: track.length ? track : null, km_gps: kmGps === '' ? null : kmGps,
+        })
+        limpiarTrack(s.id); trackRef.current = { id: null, pts: [] }; setKmVivo('')
+        // Si el conductor indicó que hubo viaje de regreso, se genera la ruta de vuelta.
+        if (regreso) await generarRetorno(s).catch(() => {})
+      } else {
+        await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' })
+        limpiarTrack(s.id)
+      }
+      setAccion(null); await cargarRodas()
+    } catch (e) {
+      alert('No se pudo guardar.\n' + (e?.message || 'Revisa tu conexión e inténtalo otra vez.'))
+    }
   }
 
   return (
@@ -932,18 +945,13 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                   </p>
                 )}
 
-                {(r.km_inicial || r.km_final) && (
-                  <p className="mt-0.5 text-[11px] tabular-nums" style={{ color: 'var(--app-text-soft)' }}>
-                    🚍 Odómetro {r.km_inicial ? <b>{Number(r.km_inicial).toLocaleString('es-CO')}</b> : '—'}{r.km_final ? <> → <b>{Number(r.km_final).toLocaleString('es-CO')}</b></> : ''}
-                    {r.km_recorrido !== '' && r.km_recorrido != null && <> · <b style={{ color: '#15803d' }}>{Number(r.km_recorrido).toLocaleString('es-CO')} km</b></>}
+                {iniciado && (
+                  <p className="mt-0.5 text-[11px] font-bold" style={{ color: '#15803d' }}>
+                    📍 Grabando recorrido…{r.id === activo?.id && kmVivo !== '' ? <> · <b>{Number(kmVivo).toLocaleString('es-CO')} km</b></> : ''} (mantén la app abierta)
                   </p>
                 )}
 
-                {iniciado && (
-                  <p className="mt-0.5 text-[11px] font-bold" style={{ color: '#15803d' }}>📍 Grabando recorrido… (mantén la app abierta)</p>
-                )}
-
-                {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#15803d' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}{r.km_recorrido ? ` · ${Number(r.km_recorrido).toLocaleString('es-CO')} km` : ''}</p>}
+                {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#15803d' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}{(r.km_recorrido ?? r.km_gps) != null && (r.km_recorrido ?? r.km_gps) !== '' ? ` · ${Number(r.km_recorrido ?? r.km_gps).toLocaleString('es-CO')} km` : ''}</p>}
                 {completado && Array.isArray(r.recorrido_gps) && r.recorrido_gps.length > 1 && (
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <button onClick={() => setVerMapa(r)} className="rounded-lg px-2.5 py-1 text-[11px] font-extrabold" style={{ background: 'rgba(var(--brand-500),.18)', color: 'rgb(var(--brand-200))' }}>🗺️ Ver recorrido</button>
@@ -957,7 +965,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                   return (
                     <>
                       <div className="mt-2 flex gap-2">
-                        <button onClick={() => puedeIniciar && setAccion({ tipo: 'iniciar', servicio: r })} disabled={!puedeIniciar}
+                        <button onClick={() => puedeIniciar && iniciarRoda(r)} disabled={!puedeIniciar}
                           className="flex-1 rounded-lg py-2 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
                           style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: 'var(--on-brand-400)' }}>▶ Iniciar</button>
                         <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
@@ -1004,20 +1012,14 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
 
 // Modal del conductor: terminar servicio (hora fin) o cancelar con motivo.
 function ModalAccionServicio({ accion, onClose, onSave }) {
-  const esIniciar = accion.tipo === 'iniciar'
   const esTerminar = accion.tipo === 'terminar'
   const [motivo, setMotivo] = useState('')
   const [huboNovedad, setHuboNovedad] = useState(null)   // null | true | false
   const [novedad, setNovedad] = useState('')
-  const [kmInicial, setKmInicial] = useState('')
-  const [kmFinal, setKmFinal] = useState('')
   const [regreso, setRegreso] = useState(null)   // null | true | false
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const s = accion.servicio
-  const soloDig = (v) => (v || '').replace(/[^\d]/g, '')
-  // Recorrido en vivo al terminar (odómetro final − odómetro inicial del servicio).
-  const recorrido = esTerminar ? kmRecorrido(s.km_inicial, kmFinal) : ''
   const metro = esAreaMetropolitana(s.destino) || esAreaMetropolitana(s.origen)
 
   async function confirmar() {
@@ -1025,52 +1027,29 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
     if (esTerminar) {
       if (huboNovedad === null) { setErr('Indica si hubo alguna novedad.'); return }
       if (huboNovedad && !novedad.trim()) { setErr('Describe la novedad que tuviste.'); return }
-      if (s.km_inicial && kmFinal && Number(kmFinal) < Number(s.km_inicial)) { setErr('El odómetro final no puede ser menor que el inicial.'); return }
       if (regreso === null) { setErr('Indica si hubo viaje de regreso.'); return }
-    } else if (!esIniciar) {
+    } else {
       if (!motivo.trim()) { setErr('El motivo es obligatorio para marcar "No pude".'); return }
     }
     setBusy(true)
-    // La hora final es AUTOMÁTICA: la del momento en que se da "Terminar".
-    const horaFin = esTerminar ? new Date().toTimeString().slice(0, 5) : ''
     await onSave({
-      hora_final: horaFin, motivo, novedad: huboNovedad ? novedad.trim() : '',
-      km_inicial: esIniciar ? (kmInicial || '') : undefined,
-      km_final: esTerminar ? (kmFinal || '') : undefined,
+      motivo, novedad: huboNovedad ? novedad.trim() : '',
       regreso: esTerminar ? !!regreso : undefined,
     })
     setBusy(false)
   }
 
-  const titulo = esIniciar ? '▶ Iniciar servicio' : esTerminar ? '✓ Terminar servicio' : '✕ No pude terminar'
+  const titulo = esTerminar ? '✓ Terminar servicio' : '✕ No pude terminar'
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 sm:place-items-center" onClick={onClose}>
       <div className="w-full rounded-t-3xl bg-white p-5 sm:max-w-sm sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-lg font-extrabold text-ink">{titulo}</h2>
         <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicio ? ` · inició ${(s.hora_inicio || '').slice(0, 5)}` : (s.hora_inicial ? ` · asignada ${(s.hora_inicial || '').slice(0, 5)}` : '')}</p>
-        {esIniciar ? (
+        {esTerminar ? (
           <>
             <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>
-              🕒 La hora de inicio se registra automáticamente al iniciar.
+              🕒 La hora de finalización se registra automáticamente. El kilometraje se calcula solo con el GPS del recorrido.
             </p>
-            <div className="mt-4">
-              <label className="label">Kilometraje del odómetro al iniciar <span className="text-ink-faint">(opcional)</span></label>
-              <input inputMode="numeric" className="input mt-1 tabular-nums" value={kmInicial} onChange={(e) => setKmInicial(soloDig(e.target.value))} placeholder="Ej. 125400" />
-              <p className="mt-1 text-[11px] text-ink-faint">Anota lo que marca el tablero del vehículo. Al terminar anotarás el kilometraje final y el sistema calcula los km recorridos.</p>
-            </div>
-          </>
-        ) : esTerminar ? (
-          <>
-            <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>
-              🕒 La hora de finalización se registra automáticamente al terminar.
-            </p>
-            <div className="mt-4">
-              <label className="label">Kilometraje del odómetro al terminar <span className="text-ink-faint">(opcional)</span></label>
-              <input inputMode="numeric" className="input mt-1 tabular-nums" value={kmFinal} onChange={(e) => setKmFinal(soloDig(e.target.value))} placeholder="Ej. 125480" />
-              {s.km_inicial
-                ? <p className="mt-1 text-[11px] text-ink-faint">Odómetro al iniciar: <b className="text-ink-soft">{Number(s.km_inicial).toLocaleString('es-CO')}</b>{recorrido !== '' ? <> · Recorrido: <b style={{ color: '#15803d' }}>{Number(recorrido).toLocaleString('es-CO')} km</b></> : ''}</p>
-                : <p className="mt-1 text-[11px] text-ink-faint">No anotaste el odómetro al iniciar, así que no se calcularán los km recorridos.</p>}
-            </div>
             <div className="mt-4">
               <label className="label">¿Hubo alguna novedad en el recorrido?</label>
               <div className="mt-1 flex gap-2">
@@ -1108,7 +1087,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
         {err && <p className="mt-2 rounded-lg bg-coral-400/15 px-3 py-2 text-xs font-semibold text-coral-600">{err}</p>}
         <div className="mt-4 flex gap-2">
           <button onClick={onClose} className="btn-ghost flex-1">Cancelar</button>
-          <button onClick={confirmar} disabled={busy} className="btn-primary flex-1">{busy ? 'Guardando…' : esIniciar ? 'Iniciar' : esTerminar ? 'Terminar' : 'Enviar'}</button>
+          <button onClick={confirmar} disabled={busy} className="btn-primary flex-1">{busy ? 'Guardando…' : esTerminar ? 'Terminar' : 'Enviar'}</button>
         </div>
       </div>
     </div>
