@@ -1798,6 +1798,23 @@ export function distanciaGps(puntos) {
   return Math.round(m / 100) / 10   // km con 1 decimal
 }
 
+// Cuenta las "paradas" de un recorrido GPS (array de {lat,lng,t}): tramos en los que el
+// vehículo se quedó dentro de ~40 m durante al menos 2 minutos. Sirve de estimación para
+// la ficha del servicio (no cuenta el arranque ni el final como parada).
+export function paradasGps(puntos) {
+  if (!Array.isArray(puntos) || puntos.length < 3) return 0
+  const RADIO = 40, MIN_MS = 120000
+  let paradas = 0, i = 0
+  while (i < puntos.length) {
+    let j = i + 1
+    while (j < puntos.length && distanciaMetros(puntos[i], puntos[j]) <= RADIO) j++
+    const ini = Number(puntos[i]?.t), fin = Number(puntos[j - 1]?.t)
+    if (j - 1 > i && Number.isFinite(ini) && Number.isFinite(fin) && (fin - ini) >= MIN_MS) paradas++
+    i = Math.max(j, i + 1)
+  }
+  return paradas
+}
+
 // Kilómetros recorridos = odómetro final - odómetro inicial (vacío si no hay datos válidos o es negativo).
 export function kmRecorrido(ini, fin) {
   const a = Number(ini), b = Number(fin)
@@ -1969,6 +1986,30 @@ export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehicul
   }
   for (const r of nuevos) { await saveRodamiento(r).catch(() => {}); res.creadas++ }
   return res
+}
+
+// Genera la ruta de REGRESO de un servicio (mismo día). Normalmente invierte
+// origen/destino; pero si el destino es un Área Metropolitana, mantiene el mismo
+// inicio (ciudad) y destino (área metropolitana), igual que la ida.
+// No duplica: si ya existe un regreso de este servicio, no crea otro.
+export async function generarRetorno(servicio) {
+  if (!servicio || !servicio.id) return null
+  const existentes = await listRodamiento({ empresaId: servicio.empresa_id, desde: servicio.fecha, hasta: servicio.fecha }).catch(() => [])
+  if (existentes.some((r) => String(r.retorno_de) === String(servicio.id))) return null
+  const metro = esAreaMetropolitana(servicio.destino) || esAreaMetropolitana(servicio.origen)
+  const origen = metro ? (servicio.origen || '') : (servicio.destino || '')
+  const destino = metro ? (servicio.destino || '') : (servicio.origen || '')
+  const nuevo = {
+    empresa_id: servicio.empresa_id, fecha: servicio.fecha,
+    placa: servicio.placa || '', vehiculo_id: servicio.vehiculo_id || null,
+    conductor_id: servicio.conductor_id || null, conductor_nombre: servicio.conductor_nombre || '',
+    ruta: (origen && destino) ? `${origen} - ${destino} (regreso)` : `${servicio.ruta || 'Servicio'} (regreso)`,
+    origen, destino, empresa_cliente: servicio.empresa_cliente || '',
+    descripcion: servicio.descripcion || '', clase: servicio.clase || '',
+    tipo: servicio.tipo || 'fijo', estado: 'programado',
+    fuec_id: servicio.fuec_id || null, auto: !!servicio.auto, retorno_de: servicio.id,
+  }
+  return await saveRodamiento(nuevo).catch(() => null)
 }
 
 // ---- Rutas maestras (plantillas de ruta con datos fijos) ----

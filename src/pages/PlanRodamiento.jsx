@@ -3,7 +3,7 @@ import {
   listVehiculos, listConductores, nombreConductor, fechaLocalISO,
   listRodamiento, saveRodamiento, deleteRodamiento,
   listRutasMaestras, saveRutaMaestra, deleteRutaMaestra,
-  tiempoRecorrido, kmRecorrido, DESCRIPCIONES_ROD, notificarRutaNueva, propietarioTieneVehiculo,
+  tiempoRecorrido, kmRecorrido, paradasGps, DESCRIPCIONES_ROD, notificarRutaNueva, propietarioTieneVehiculo,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
@@ -62,7 +62,8 @@ export default function PlanRodamiento() {
   const [cargando, setCargando] = useState(true)
   const [modalServ, setModalServ] = useState(null)   // servicio a crear/editar
   const [modalRuta, setModalRuta] = useState(null)   // ruta maestra a crear/editar
-  const [detalle, setDetalle] = useState(null)       // servicio seleccionado (iniciar/finalizar/no pude)
+  const [selId, setSelId] = useState(null)           // servicio seleccionado en el panel (escritorio)
+  const [modalDet, setModalDet] = useState(null)     // servicio abierto en modal (celular)
 
   const desde = fIni, hasta = fFin
   function aplicarPeriodo(p) {
@@ -124,6 +125,21 @@ export default function PlanRodamiento() {
     () => filtrados.filter((s) => s.estado === 'cancelado' && !reprogramadas.has(String(s.id)) && !esDescartada(s)).length,
     [filtrados, reprogramadas])
 
+  // Servicio mostrado en el panel de la derecha (escritorio). Se vuelve a resolver desde
+  // la lista filtrada para que, tras recargar, muestre los datos más recientes.
+  const sel = useMemo(() => filtrados.find((s) => String(s.id) === String(selId)) || null, [filtrados, selId])
+  // Selecciona automáticamente el primero si no hay nada elegido (o si lo elegido ya no está).
+  useEffect(() => {
+    if (!filtrados.length) { if (selId !== null) setSelId(null); return }
+    if (!filtrados.some((s) => String(s.id) === String(selId))) setSelId(filtrados[0].id)
+  }, [filtrados, selId])
+  // Lista agrupada por fecha para el encabezado "Servicios del día".
+  const grupos = useMemo(() => {
+    const m = new Map()
+    for (const s of filtrados) { const k = s.fecha || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(s) }
+    return [...m.entries()]
+  }, [filtrados])
+
   // Abre el formulario para reprogramar un servicio NO realizado: crea uno NUEVO con TODA
   // la información del original ya prellenada (conductor, placa, hora), sin tocar el
   // cancelado. Desde ahí se puede cambiar el vehículo/conductor o escribir a mano quién
@@ -145,25 +161,8 @@ export default function PlanRodamiento() {
     await deleteRodamiento(id); cargarServicios()
   }
 
-  // ---- Iniciar / Finalizar / No se pudo (desde el detalle del servicio) ----
-  function horaAhora() { return new Date().toTimeString().slice(0, 5) }
-  async function iniciarServicio(s, km_inicial) {
-    await saveRodamiento({ ...s, hora_inicio: s.hora_inicio || horaAhora(), estado: 'en_curso', km_inicial: km_inicial ?? s.km_inicial ?? '' })
-      .catch((e) => alert('No se pudo iniciar. ' + (e?.message || '')))
-    setDetalle(null); cargarServicios()
-  }
-  async function finalizarServicio(s, { km_final, novedad }) {
-    const desde = s.hora_inicio || s.hora_inicial
-    const fin = horaAhora()
-    await saveRodamiento({ ...s, hora_final: fin, estado: 'completado', novedad: novedad || '', tiempo: tiempoRecorrido(desde, fin), km_final: km_final ?? '', km_recorrido: kmRecorrido(s.km_inicial, km_final) })
-      .catch((e) => alert('No se pudo finalizar. ' + (e?.message || '')))
-    setDetalle(null); cargarServicios()
-  }
-  async function noPudoServicio(s, motivo) {
-    await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' })
-      .catch((e) => alert('No se pudo registrar. ' + (e?.message || '')))
-    setDetalle(null); cargarServicios()
-  }
+  // El inicio / finalización / "no se pudo" del servicio se registra ÚNICAMENTE desde la app
+  // del conductor o propietario (en la calle). La plataforma web solo consulta y administra.
 
   function exportarExcel() {
     if (!filtrados.length) { alert('No hay servicios en este mes para exportar.'); return }
@@ -254,109 +253,51 @@ export default function PlanRodamiento() {
                   🔁 {pendientesReprogramar} servicio{pendientesReprogramar > 1 ? 's' : ''} no realizado{pendientesReprogramar > 1 ? 's' : ''} pendiente{pendientesReprogramar > 1 ? 's' : ''} de reprogramar.
                 </div>
               )}
-              {/* TARJETAS (celular) */}
-              <div className="flex flex-col gap-3 md:hidden">
-                {filtrados.map((s) => <TarjetaServicio key={s.id} s={s} puedeEditar={puedeEditar} esAdmin={esAdmin}
-                  reprogramada={reprogramadas.has(String(s.id))} origen={s.reprograma_de ? servPorId[String(s.reprograma_de)] : null}
-                  onAbrir={() => setDetalle(s)}
-                  onEdit={() => setModalServ(s)} onDelete={() => borrarServicio(s.id)} onReprogramar={() => reprogramarServicio(s)} />)}
-                {filtrados.length === 0 && (
-                  <div className="card p-8 text-center text-ink-soft">
-                    {puedeEditar ? 'Sin servicios en este periodo. Usa "+ Servicio" para agregar al cronograma.' : 'No hay servicios en este periodo.'}
-                  </div>
-                )}
-              </div>
-
-              {/* TABLA (computador) — columnas agrupadas para que quepa sin tanto desplazamiento */}
-              <div className="hidden card overflow-x-auto p-0 md:block">
-                <table className="w-full min-w-[860px] text-xs">
-                  <thead>
-                    <tr className="bg-cloud text-left">
-                      {['Fecha', 'Placa', 'Conductor', 'Servicio', 'Ruta (origen → destino)', 'Estado', 'Ejecución', 'Km', 'Motivo / Novedad', 'Acciones'].map((h) => (
-                        <th key={h} className="whitespace-nowrap px-2.5 py-2.5 font-bold text-ink">{h}</th>
+              {/* MAESTRO-DETALLE: a la izquierda la lista de servicios del día; a la derecha, el detalle. */}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                {/* LISTA ("Servicios del día") */}
+                <div className="md:col-span-5 lg:col-span-4">
+                  <div className="card overflow-hidden p-0">
+                    <div className="border-b px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-ink-faint" style={{ borderColor: 'var(--app-line)' }}>
+                      Servicios del día · {filtrados.length}
+                    </div>
+                    <div className="max-h-[74vh] overflow-y-auto p-2.5">
+                      {grupos.length === 0 && (
+                        <div className="px-3 py-10 text-center text-sm text-ink-soft">
+                          {puedeEditar ? 'Sin servicios en este periodo. Usa “+ Servicio” para agregar.' : 'No hay servicios en este periodo.'}
+                        </div>
+                      )}
+                      {grupos.map(([fecha, items]) => (
+                        <div key={fecha || 'sin'} className="mb-2">
+                          <p className="px-1 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-faint">{fechaCorta(fecha) || 'Sin fecha'}</p>
+                          <div className="flex flex-col gap-1.5">
+                            {items.map((s) => (
+                              <MiniServicio key={s.id} s={s} activo={String(s.id) === String(sel?.id)}
+                                reprogramada={reprogramadas.has(String(s.id))} descartada={esDescartada(s)}
+                                onClick={() => { setSelId(s.id); if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 767px)').matches) setModalDet(s) }} />
+                            ))}
+                          </div>
+                        </div>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtrados.map((s) => {
-                      const cancelado = s.estado === 'cancelado'
-                      const kmRec = s.km_recorrido != null && s.km_recorrido !== '' ? s.km_recorrido : kmRecorrido(s.km_inicial, s.km_final)
-                      return (
-                      <tr key={s.id} onClick={() => setDetalle(s)} className="cursor-pointer border-t border-cloud-line align-top hover:bg-brand-50/60" title="Ver / gestionar servicio (iniciar, finalizar, no se pudo)">
-                        <td className="whitespace-nowrap px-2.5 py-2">
-                          <div className="font-semibold text-ink">{s.fecha}</div>
-                          {s.hora_inicial && <div className="text-[11px] tabular-nums text-ink-faint">⏱ asignada {hhmm(s.hora_inicial)}</div>}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2 font-bold">{s.placa || '—'}</td>
-                        <td className="px-2.5 py-2">{s.conductor_nombre || '—'}</td>
-                        <td className="px-2.5 py-2 max-w-[180px]">
-                          <div className="text-ink">{s.descripcion || (s.empresa_cliente || '—')}</div>
-                          {(s.clase || s.empresa_cliente) && <div className="text-[11px] text-ink-faint">{[s.clase, s.empresa_cliente].filter(Boolean).join(' · ')}</div>}
-                          {s.auto && <div className="mt-0.5"><span className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-600">⚙️ Automática</span></div>}
-                        </td>
-                        <td className="px-2.5 py-2 max-w-[190px]">
-                          {s.ruta && <div className="font-medium text-ink">{s.ruta}</div>}
-                          {(s.origen || s.destino)
-                            ? <div className="text-[11px] text-ink-faint">{s.origen || '—'} → {s.destino || '—'}</div>
-                            : (!s.ruta && <span className="text-ink-faint">—</span>)}
-                        </td>
-                        <td className="px-2.5 py-2">
-                          {cancelado
-                            ? <span className="pill bg-coral-400/15 text-coral-500">✕ Cancelado</span>
-                            : s.hora_final
-                              ? <span className="pill bg-mint-500/15 text-mint-600">✓ Realizado</span>
-                              : s.hora_inicio
-                                ? <span className="pill bg-teal-400/20 text-teal-700">▶ En curso</span>
-                                : <span className="pill bg-amber-400/20 text-amber-700">⏳ Pendiente</span>}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2 tabular-nums">
-                          {cancelado
-                            ? <span className="font-bold text-coral-500" title={s.motivo_cancelacion || ''}>—</span>
-                            : <>
-                                <div>{s.hora_inicio ? hhmm(s.hora_inicio) : '—'} <span className="text-ink-faint">→</span> {s.hora_final ? hhmm(s.hora_final) : '—'}</div>
-                                {s.hora_final
-                                  ? <div className="text-[11px] text-ink-faint">⏱ {s.tiempo || ''}</div>
-                                  : <div className="text-[11px] text-amber-600">⏳ pendiente</div>}
-                              </>}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2 tabular-nums">
-                          {cancelado ? <span className="text-ink-faint">—</span>
-                            : kmRec !== '' && kmRec != null
-                              ? <><div className="font-bold text-ink">{Number(kmRec).toLocaleString('es-CO')} km</div>
-                                  {(s.km_inicial || s.km_final) && <div className="text-[11px] text-ink-faint">{s.km_inicial ? Number(s.km_inicial).toLocaleString('es-CO') : '—'}→{s.km_final ? Number(s.km_final).toLocaleString('es-CO') : '—'}</div>}</>
-                              : (s.km_inicial ? <div className="text-[11px] text-ink-faint">desde {Number(s.km_inicial).toLocaleString('es-CO')}</div> : <span className="text-ink-faint">—</span>)}
-                        </td>
-                        <td className="px-2.5 py-2 max-w-[200px]">
-                          {cancelado
-                            ? <span className="text-coral-500">{s.motivo_cancelacion || 'Sin especificar'}</span>
-                            : s.novedad
-                              ? <span className="text-amber-700">{s.novedad}</span>
-                              : s.reprograma_de && servPorId[String(s.reprograma_de)]
-                                ? <span className="text-ink-faint italic">↩︎ reprograma del {servPorId[String(s.reprograma_de)].fecha}</span>
-                                : <span className="text-ink-faint">—</span>}
-                        </td>
-                        <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
-                          {(() => {
-                            const realizado = !cancelado && !!s.hora_final
-                            const editar = puedeEditar && !realizado && !cancelado
-                            const yaReprog = reprogramadas.has(String(s.id))
-                            const descartada = esDescartada(s)
-                            const puedeReprog = puedeEditar && cancelado && !yaReprog && !descartada
-                            if (!editar && !esAdmin && !puedeReprog) return <span className="text-ink-faint" title={realizado ? 'Servicio realizado' : ''}>{realizado ? '🔒' : (cancelado && yaReprog ? '↻ Reprogramada' : (descartada ? '↩︎ Dejada cancelada' : '—'))}</span>
-                            return <div className="flex flex-col items-stretch gap-1.5">
-                              {puedeReprog && <button onClick={() => reprogramarServicio(s)} className="rounded-md bg-brand-500 px-2 py-1 font-bold text-white transition hover:bg-brand-600" title="Crear un servicio nuevo con esta ruta (el cancelado queda como historial)">🔁 Reprogramar</button>}
-                              {cancelado && yaReprog && <span className="font-bold text-amber-700">↻ Reprogramada</span>}
-                              {cancelado && descartada && !yaReprog && <span className="font-bold text-ink-faint">↩︎ Dejada cancelada</span>}
-                              {editar && <button onClick={() => setModalServ(s)} className="rounded-md border border-cloud-line px-2 py-1 font-bold text-brand-600 transition hover:bg-brand-50 hover:border-brand-300">✎ Editar</button>}
-                              {esAdmin && <button onClick={() => borrarServicio(s.id)} className="rounded-md border border-coral-400/40 px-2 py-1 font-bold text-coral-500 transition hover:bg-coral-400/10" title="Eliminar (solo superadministrador)">🗑 Eliminar</button>}
-                            </div>
-                          })()}
-                        </td>
-                      </tr>
-                    )})}
-                    {filtrados.length === 0 && <tr><td colSpan={10} className="px-3 py-8 text-center text-ink-soft">{puedeEditar ? 'Sin servicios. Usa "+ Servicio" para agregar al cronograma.' : 'No tienes servicios asignados en este periodo.'}</td></tr>}
-                  </tbody>
-                </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* DETALLE (panel fijo, solo en pantallas grandes; en celular se abre en modal) */}
+                <div className="hidden md:col-span-7 md:block lg:col-span-8">
+                  {sel ? (
+                    <div className="card p-5 md:sticky md:top-4">
+                      <DetalleContenido s={sel} servPorId={servPorId} />
+                      <AccionesDetalle s={sel} puedeEditar={puedeEditar} esAdmin={esAdmin}
+                        yaReprog={reprogramadas.has(String(sel.id))} descartada={esDescartada(sel)}
+                        onEditar={() => setModalServ(sel)} onReprogramar={() => reprogramarServicio(sel)} onEliminar={() => borrarServicio(sel.id)} />
+                    </div>
+                  ) : (
+                    <div className="card grid min-h-[200px] place-items-center p-10 text-center text-sm text-ink-soft">
+                      Selecciona un servicio de la lista para ver su detalle.
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -371,228 +312,195 @@ export default function PlanRodamiento() {
         <ModalRuta empresa={empresa} base={modalRuta}
           onClose={() => setModalRuta(null)} onSaved={() => { setModalRuta(null); cargarBase() }} />
       )}
-      {detalle && (
-        <ModalDetalleServicio s={detalle} puedeEditar={puedeEditar} esAdmin={esAdmin}
-          onClose={() => setDetalle(null)}
-          onIniciar={iniciarServicio} onFinalizar={finalizarServicio} onNoPudo={noPudoServicio}
-          onEditar={() => { setDetalle(null); setModalServ(detalle) }}
-          onReprogramar={() => { setDetalle(null); reprogramarServicio(detalle) }}
-          onEliminar={() => { const id = detalle.id; setDetalle(null); borrarServicio(id) }} />
+      {modalDet && (
+        <ModalDetalleServicio s={modalDet} puedeEditar={puedeEditar} esAdmin={esAdmin} servPorId={servPorId}
+          yaReprog={reprogramadas.has(String(modalDet.id))} descartada={esDescartada(modalDet)}
+          onClose={() => setModalDet(null)}
+          onEditar={() => { const m = modalDet; setModalDet(null); setModalServ(m) }}
+          onReprogramar={() => { const m = modalDet; setModalDet(null); reprogramarServicio(m) }}
+          onEliminar={() => { const id = modalDet.id; setModalDet(null); borrarServicio(id) }} />
       )}
     </div>
   )
 }
 
-// ---------- Tarjeta de un servicio (estilo "Mis rutas") ----------
-function TarjetaServicio({ s, puedeEditar, esAdmin, onEdit, onDelete, reprogramada = false, origen = null, onReprogramar, onAbrir }) {
-  const cancelada = s.estado === 'cancelado'
-  const realizada = !cancelada && !!s.hora_final
-  const horaBadge = realizada && s.hora_inicio
-    ? `${hhmm(s.hora_inicio)}–${hhmm(s.hora_final)}`
-    : (realizada ? hhmm(s.hora_final) : hhmm(s.hora_inicial))
-  const tiempo = s.tiempo || tiempoRecorrido(s.hora_inicial, s.hora_final)
-  const kmRec = s.km_recorrido != null && s.km_recorrido !== '' ? s.km_recorrido : kmRecorrido(s.km_inicial, s.km_final)
+// Estado legible de un servicio (sin "en curso" como botón: eso vive en la app).
+function estadoServicio(s) {
+  if (s.estado === 'cancelado') return { k: 'cancelado', txt: 'No realizado', icon: '✕', cls: 'bg-coral-400/15 text-coral-500' }
+  if (s.hora_final) return { k: 'realizado', txt: 'Realizado', icon: '✓', cls: 'bg-mint-500/15 text-mint-600' }
+  if (s.hora_inicio) return { k: 'en_curso', txt: 'En curso', icon: '▶', cls: 'bg-teal-400/20 text-teal-700' }
+  return { k: 'pendiente', txt: 'Pendiente', icon: '⏳', cls: 'bg-amber-400/20 text-amber-700' }
+}
+const EstadoPill = ({ s }) => { const e = estadoServicio(s); return <span className={`pill ${e.cls}`}>{e.icon} {e.txt}</span> }
+// Km del servicio: un solo número (odómetro si existe; si no, el estimado por GPS).
+function kmServicio(s) {
+  const odo = s.km_recorrido != null && s.km_recorrido !== '' ? s.km_recorrido : kmRecorrido(s.km_inicial, s.km_final)
+  if (odo !== '' && odo != null) return Number(odo)
+  if (s.km_gps != null && s.km_gps !== '') return Number(s.km_gps)
+  return null
+}
+const minutosHHMM = (t) => { if (!t) return 0; const [h, m] = String(t).split(':').map(Number); return (Number.isFinite(h) ? h * 60 : 0) + (Number.isFinite(m) ? m : 0) }
+
+// ---------- Tarjeta compacta de la lista (maestro) ----------
+function MiniServicio({ s, activo, onClick, reprogramada = false, descartada = false }) {
+  const e = estadoServicio(s)
+  const km = kmServicio(s)
+  const dur = s.tiempo || tiempoRecorrido(s.hora_inicio || s.hora_inicial, s.hora_final)
+  const hora = hhmm(s.hora_inicio) || hhmm(s.hora_inicial)
   return (
-    <div className={`card p-4 ${cancelada ? 'border-coral-400/40' : ''}`}>
-      <div className="-m-1 flex cursor-pointer items-start justify-between gap-3 rounded-xl p-1 hover:bg-brand-50/60" onClick={onAbrir} title="Tocar para gestionar (iniciar, finalizar, no se pudo)">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-ink-soft">{fechaCorta(s.fecha)}{s.descripcion ? ` · ${s.descripcion}` : ''}</p>
-          <h3 className="truncate font-display text-lg font-extrabold text-ink">{s.empresa_cliente || s.ruta || s.placa || 'Servicio'}</h3>
-          {(s.origen || s.destino) && <p className="text-sm text-ink-soft">{s.origen || '—'} → {s.destino || '—'}</p>}
-          <p className="truncate text-xs text-ink-faint">{[s.placa, s.conductor_nombre].filter(Boolean).join(' · ') || '—'}</p>
-        </div>
-        {horaBadge && <span className="pill flex-none bg-brand-50 tabular-nums text-brand-600">{horaBadge}</span>}
+    <button onClick={onClick}
+      className="w-full rounded-xl border p-3 text-left transition"
+      style={{
+        borderColor: activo ? 'rgb(var(--brand-400))' : 'var(--app-line)',
+        background: activo ? 'rgba(var(--brand-400), .14)' : 'var(--app-surface-2)',
+        boxShadow: activo ? '0 0 0 1px rgb(var(--brand-400)) inset' : 'none',
+      }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-display text-sm font-extrabold text-ink">{s.placa || s.ruta || 'Servicio'}</span>
+        <span className={`pill flex-none ${e.cls}`}>{e.icon} {e.txt}</span>
       </div>
-
-      <div className="mt-2 text-sm font-semibold">
-        {cancelada ? <span className="text-coral-500">✕ No realizado{s.motivo_cancelacion ? ` · ${s.motivo_cancelacion}` : ''}</span>
-          : realizada ? <span className="text-mint-600">✓ Terminado{tiempo ? ` · ${tiempo}` : ''}</span>
-            : s.hora_inicio ? <span className="text-teal-600">▶ En curso</span>
-              : <span className="text-amber-600">⏳ Pendiente</span>}
-        {!cancelada && s.novedad && <span className="text-amber-600"> · {s.novedad}</span>}
+      <p className="mt-0.5 truncate text-xs text-ink-soft">{(s.origen || '—')} → {(s.destino || '—')}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-ink-faint">
+        {hora && <span>🕒 {hora}</span>}
+        {km != null && <span>🚍 {km.toLocaleString('es-CO')} km</span>}
+        {s.estado !== 'cancelado' && dur && <span>⏱ {dur}</span>}
+        {s.auto && <span className="font-bold text-brand-600">⚙️ Auto</span>}
       </div>
-      {!cancelada && (kmRec !== '' && kmRec != null || s.km_inicial) && (
-        <p className="mt-0.5 text-xs tabular-nums text-ink-soft">🚍 {kmRec !== '' && kmRec != null ? <b className="text-ink">{Number(kmRec).toLocaleString('es-CO')} km</b> : <>desde {Number(s.km_inicial).toLocaleString('es-CO')}</>}</p>
-      )}
+      {s.estado === 'cancelado' && reprogramada && <p className="mt-1 text-[11px] font-bold text-amber-700">↻ Reprogramada</p>}
+      {s.estado === 'cancelado' && !reprogramada && descartada && <p className="mt-1 text-[11px] font-bold text-ink-faint">↩︎ Dejada cancelada</p>}
+    </button>
+  )
+}
 
-      {/* Este servicio REPROGRAMA a uno anterior no realizado */}
-      {origen && <p className="mt-1 text-xs italic text-ink-faint">↩︎ Reprograma la ruta del {fechaCorta(origen.fecha)} (no realizada)</p>}
-      {/* Servicio cancelado que YA fue reprogramado */}
-      {cancelada && reprogramada && <p className="mt-1 text-xs font-bold text-amber-700">↻ Reprogramada</p>}
-      {/* Servicio cancelado que se decidió DEJAR cancelado (no reprogramar) */}
-      {cancelada && !reprogramada && esDescartada(s) && <p className="mt-1 text-xs font-bold text-ink-faint">↩︎ Dejada cancelada (no se reprograma)</p>}
-
-      {(() => {
-        const editar = puedeEditar && !realizada && !cancelada
-        const puedeReprog = puedeEditar && cancelada && !reprogramada && !esDescartada(s)
-        if (!editar && !esAdmin && !puedeReprog) return realizada ? <p className="mt-3 text-xs font-semibold text-ink-faint">🔒 Servicio realizado — no editable.</p> : null
-        return (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {puedeReprog && <button onClick={onReprogramar} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">🔁 Reprogramar</button>}
-            {editar && <button onClick={onEdit} className={`${puedeReprog ? 'flex-none px-4' : 'flex-1'} rounded-xl border border-cloud-line py-2 text-sm font-bold text-ink-soft hover:bg-cloud`}>✎ Editar</button>}
-            {esAdmin && <button onClick={onDelete} title="Eliminar (solo superadministrador)" className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10">🗑️</button>}
-          </div>
-        )
-      })()}
+// Casilla de estadística (dark-safe con variables --app-*).
+function Tile({ label, value, unit, acento }) {
+  return (
+    <div className="rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface-2)' }}>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">{label}</p>
+      <p className="mt-0.5 font-display text-lg font-extrabold leading-none text-ink">
+        {value}{unit && <span className="ml-1 text-xs font-bold text-ink-soft">{unit}</span>}
+      </p>
+      {acento && <p className="mt-0.5 text-[10px] font-semibold" style={{ color: 'rgb(var(--brand-400))' }}>{acento}</p>}
     </div>
   )
 }
 
-// ---------- Detalle del servicio: iniciar / finalizar / no se pudo ----------
-function ModalDetalleServicio({ s, puedeEditar, esAdmin, onClose, onIniciar, onFinalizar, onNoPudo, onEditar, onReprogramar, onEliminar }) {
+// ---------- Contenido del detalle (compartido por el panel y el modal). Dark-safe. ----------
+function DetalleContenido({ s, servPorId = {} }) {
+  const cancelado = s.estado === 'cancelado'
+  const km = kmServicio(s)
+  const dur = s.tiempo || tiempoRecorrido(s.hora_inicio || s.hora_inicial, s.hora_final)
+  const mins = minutosHHMM(dur)
+  const velProm = (km != null && mins > 0) ? Math.round(km / (mins / 60)) : null
+  const paradas = Array.isArray(s.recorrido_gps) ? paradasGps(s.recorrido_gps) : null
+  const tieneGps = Array.isArray(s.recorrido_gps) && s.recorrido_gps.length > 1
+  const fmt = (x) => (x == null ? '—' : Number(x).toLocaleString('es-CO'))
+  const origenRepro = s.reprograma_de ? servPorId[String(s.reprograma_de)] : null
+
+  return (
+    <div>
+      {/* Encabezado */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-extrabold leading-tight text-ink">
+            {s.placa || 'Servicio'}<span className="text-ink-faint"> · </span><span className="text-ink-soft">{(s.origen || '—')} → {(s.destino || '—')}</span>
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            Servicio del {fechaCorta(s.fecha)}{s.empresa_cliente ? ` · ${s.empresa_cliente}` : ''}{s.auto ? ' · contrato FUEC' : ''}
+          </p>
+          {s.ruta && <p className="text-xs text-ink-faint">{s.ruta}</p>}
+          {s.auto && <span className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-brand-600" style={{ background: 'rgba(var(--brand-400), .18)' }}>⚙️ Ruta automática (FUEC)</span>}
+        </div>
+        <EstadoPill s={s} />
+      </div>
+
+      {origenRepro && <p className="mt-2 text-xs italic text-ink-faint">↩︎ Reprograma la ruta del {fechaCorta(origenRepro.fecha)} (no realizada)</p>}
+
+      {/* Estadísticas */}
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Tile label="Kilómetros" value={cancelado ? '—' : fmt(km)} unit={!cancelado && km != null ? 'km' : ''} acento={!cancelado && km != null && s.km_recorrido == null && s.km_gps != null ? 'por GPS' : ''} />
+        <Tile label="Duración" value={cancelado ? '—' : (dur || '—')} />
+        <Tile label="Vel. prom" value={cancelado ? '—' : (velProm != null ? velProm : '—')} unit={!cancelado && velProm != null ? 'km/h' : ''} />
+        <Tile label="Paradas" value={cancelado ? '—' : (paradas != null ? paradas : '—')} />
+      </div>
+
+      {/* Mapa del recorrido GPS */}
+      {tieneGps && (
+        <div className="mt-3">
+          <div className="mb-1 flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">🗺️ Recorrido por GPS</span>
+            {km != null && <span className="text-xs font-bold tabular-nums text-ink-soft">{km.toLocaleString('es-CO')} km</span>}
+          </div>
+          <Suspense fallback={<div className="grid h-[240px] place-items-center rounded-xl text-sm text-ink-faint" style={{ background: 'var(--app-surface-2)' }}>Cargando mapa…</div>}>
+            <MapaRecorrido puntos={s.recorrido_gps} alto={240} />
+          </Suspense>
+        </div>
+      )}
+
+      {/* Línea de tiempo inicio → fin */}
+      <div className="mt-3 rounded-xl border p-3" style={{ borderColor: 'var(--app-line)', background: 'var(--app-surface-2)' }}>
+        <div className="flex gap-3">
+          <div className="flex flex-col items-center pt-1">
+            <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
+            <span className="my-0.5 w-px flex-1" style={{ background: 'var(--app-line)' }} />
+            <span className="h-2.5 w-2.5 rounded-full bg-coral-500" />
+          </div>
+          <div className="flex-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <div><p className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">Inicio</p><p className="text-sm font-semibold text-ink">{s.origen || '—'}</p></div>
+              <span className="text-sm font-bold tabular-nums" style={{ color: '#0f766e' }}>{hhmm(s.hora_inicio) || hhmm(s.hora_inicial) || '—'}</span>
+            </div>
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <div><p className="text-[10px] font-bold uppercase tracking-wider text-ink-faint">Fin</p><p className="text-sm font-semibold text-ink">{s.destino || '—'}</p></div>
+              <span className="text-sm font-bold tabular-nums text-mint-600">{hhmm(s.hora_final) || '—'}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Pie: vehículo + conductor */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
+        <span>🚐 <b className="text-ink">{s.placa || '—'}</b>{s.clase ? ` · ${s.clase}` : ''}</span>
+        <span>👤 <b className="text-ink">{s.conductor_nombre || '—'}</b></span>
+      </div>
+
+      {cancelado && s.motivo_cancelacion && <p className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-coral-500" style={{ background: 'rgba(248,113,113,.12)' }}>✕ {s.motivo_cancelacion}</p>}
+      {!cancelado && s.novedad && s.novedad !== REPROG_DESCARTADA && <p className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-amber-700" style={{ background: 'rgba(245,158,11,.14)' }}>⚠ Novedad: {s.novedad}</p>}
+    </div>
+  )
+}
+
+// ---------- Acciones del detalle (editar / reprogramar / eliminar). SIN iniciar/finalizar (app). ----------
+function AccionesDetalle({ s, puedeEditar, esAdmin, yaReprog = false, descartada = false, onEditar, onReprogramar, onEliminar }) {
   const cancelado = s.estado === 'cancelado'
   const realizado = !cancelado && !!s.hora_final
-  const enCurso = !cancelado && !realizado && !!s.hora_inicio
-  const pendiente = !cancelado && !realizado && !enCurso
-  const [paso, setPaso] = useState('ver')   // ver | iniciar | finalizar | nopudo
-  const [kmInicial, setKmInicial] = useState('')
-  const [kmFinal, setKmFinal] = useState('')
-  const [novedad, setNovedad] = useState('')
-  const [motivo, setMotivo] = useState('')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const soloDig = (v) => (v || '').replace(/[^\d]/g, '')
-  const kmRec = s.km_recorrido != null && s.km_recorrido !== '' ? s.km_recorrido : kmRecorrido(s.km_inicial, s.km_final)
-  const recVivo = kmRecorrido(s.km_inicial, kmFinal)
-  const fmtKm = (x) => (x === '' || x == null ? '—' : Number(x).toLocaleString('es-CO'))
-
-  const EstadoPill = () => cancelado
-    ? <span className="pill bg-coral-400/15 text-coral-500">✕ No realizado</span>
-    : realizado ? <span className="pill bg-mint-500/15 text-mint-600">✓ Realizado</span>
-      : enCurso ? <span className="pill bg-teal-400/20 text-teal-700">▶ En curso</span>
-        : <span className="pill bg-amber-400/20 text-amber-700">⏳ Pendiente</span>
-
-  async function run(fn) { setBusy(true); await fn(); setBusy(false) }
-  function confirmarFinalizar() {
-    setErr('')
-    if (s.km_inicial && kmFinal && Number(kmFinal) < Number(s.km_inicial)) { setErr('El odómetro final no puede ser menor que el inicial.'); return }
-    run(() => onFinalizar(s, { km_final: kmFinal || '', novedad: novedad.trim() }))
-  }
-  function confirmarNoPudo() {
-    setErr('')
-    if (!motivo.trim()) { setErr('Escribe el motivo por el que no se pudo realizar.'); return }
-    run(() => onNoPudo(s, motivo.trim()))
-  }
-
-  const Fila = ({ label, children }) => (
-    <div className="flex items-baseline justify-between gap-3 border-b border-cloud-line/60 py-1.5 last:border-0">
-      <span className="text-xs text-ink-faint">{label}</span>
-      <span className="text-right text-sm font-semibold tabular-nums text-ink">{children}</span>
+  const puedeReprog = puedeEditar && cancelado && !yaReprog && !descartada
+  const puedeEditarDatos = puedeEditar && !cancelado   // editar datos salvo cancelado
+  return (
+    <div className="mt-4 border-t pt-3" style={{ borderColor: 'var(--app-line)' }}>
+      {realizado && <p className="mb-2 rounded-lg px-3 py-2 text-xs font-semibold text-ink-faint" style={{ background: 'var(--app-surface-2)' }}>
+        🔒 El inicio y la finalización se registran desde la app del conductor o propietario. Aquí puedes corregir los datos.
+      </p>}
+      {cancelado && yaReprog && <p className="mb-2 text-xs font-bold text-amber-700">↻ Ya fue reprogramada.</p>}
+      {cancelado && !yaReprog && descartada && <p className="mb-2 text-xs font-bold text-ink-faint">↩︎ Dejada cancelada (no se reprograma).</p>}
+      <div className="flex flex-wrap gap-2">
+        {puedeReprog && <button onClick={onReprogramar} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">🔁 Reprogramar</button>}
+        {puedeEditarDatos && <button onClick={onEditar} className="flex-1 rounded-xl border py-2 text-sm font-bold text-brand-600 hover:bg-brand-50" style={{ borderColor: 'var(--app-line)' }}>✎ Editar datos</button>}
+        {esAdmin && <button onClick={onEliminar} className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10" title="Eliminar (solo superadministrador)">🗑️</button>}
+      </div>
     </div>
   )
+}
 
+// ---------- Modal del detalle (solo celular: el escritorio usa el panel lateral) ----------
+function ModalDetalleServicio({ s, puedeEditar, esAdmin, servPorId, yaReprog, descartada, onClose, onEditar, onReprogramar, onEliminar }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
-      <div className="card max-h-[90vh] w-full overflow-y-auto rounded-t-3xl p-5 sm:max-w-md sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        {/* Encabezado */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-ink-soft">{fechaCorta(s.fecha)}{s.descripcion ? ` · ${s.descripcion}` : ''}</p>
-            <h2 className="font-display text-xl font-extrabold text-ink">{s.ruta || s.empresa_cliente || s.placa || 'Servicio'}</h2>
-            {(s.origen || s.destino) && <p className="text-sm text-ink-soft">{s.origen || '—'} → {s.destino || '—'}</p>}
-            <p className="text-xs text-ink-faint">{[s.placa, s.conductor_nombre, s.empresa_cliente].filter(Boolean).join(' · ') || '—'}</p>
-            {s.auto && <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-600">⚙️ Ruta automática (FUEC)</span>}
-          </div>
-          <EstadoPill />
-        </div>
-
-        {/* Resumen de tiempos y km */}
-        <div className="mt-3 rounded-xl bg-cloud/60 px-3 py-2">
-          <Fila label="Hora asignada">{hhmm(s.hora_inicial) || '—'}</Fila>
-          <Fila label="Inicio real">{s.hora_inicio ? <span className="text-teal-700">{hhmm(s.hora_inicio)}</span> : '—'}</Fila>
-          <Fila label="Hora final">{s.hora_final ? <span className="text-mint-600">{hhmm(s.hora_final)}</span> : '—'}</Fila>
-          <Fila label="Tiempo de recorrido">{cancelado ? '—' : (s.tiempo || tiempoRecorrido(s.hora_inicial, s.hora_final) || '—')}</Fila>
-          <Fila label="Odómetro inicial → final">{fmtKm(s.km_inicial)} → {fmtKm(s.km_final)}</Fila>
-          <Fila label="Km recorridos">{cancelado ? '—' : (kmRec !== '' && kmRec != null ? <span className="text-mint-600">{Number(kmRec).toLocaleString('es-CO')} km</span> : '—')}</Fila>
-        </div>
-
-        {/* Mapa del recorrido GPS (si el conductor lo grabó desde su app) */}
-        {Array.isArray(s.recorrido_gps) && s.recorrido_gps.length > 1 && (
-          <div className="mt-3">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">🗺️ Recorrido por GPS</span>
-              {s.km_gps != null && s.km_gps !== '' && <span className="text-xs font-bold tabular-nums text-ink-soft">{Number(s.km_gps).toLocaleString('es-CO')} km (estimado)</span>}
-            </div>
-            <Suspense fallback={<div className="grid h-[240px] place-items-center rounded-xl bg-cloud text-sm text-ink-faint">Cargando mapa…</div>}>
-              <MapaRecorrido puntos={s.recorrido_gps} alto={240} />
-            </Suspense>
-          </div>
-        )}
-
-        {cancelado && s.motivo_cancelacion && <p className="mt-2 rounded-lg bg-coral-400/10 px-3 py-2 text-sm font-semibold text-coral-500">✕ {s.motivo_cancelacion}</p>}
-        {!cancelado && s.novedad && s.novedad !== REPROG_DESCARTADA && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">⚠ Novedad: {s.novedad}</p>}
-
-        {/* ---- Paso: iniciar ---- */}
-        {paso === 'iniciar' && (
-          <div className="mt-3 rounded-xl border border-teal-300 bg-teal-50/60 p-3">
-            <p className="text-xs font-semibold text-teal-800">🕒 La hora de inicio se registra automáticamente al iniciar.</p>
-            <label className="label mt-3">Kilometraje del odómetro al iniciar <span className="text-ink-faint">(opcional)</span></label>
-            <input inputMode="numeric" className="input mt-1 tabular-nums" value={kmInicial} onChange={(e) => setKmInicial(soloDig(e.target.value))} placeholder="Ej. 125400" />
-            <p className="mt-1 text-[11px] text-ink-faint">Lo que marca el tablero del vehículo. Al finalizar se anota el final y se calculan los km.</p>
-            <div className="mt-3 flex gap-2">
-              <button onClick={() => { setPaso('ver'); setErr('') }} className="btn-ghost flex-1">Atrás</button>
-              <button onClick={() => run(() => onIniciar(s, kmInicial || ''))} disabled={busy} className="btn-primary flex-1">{busy ? 'Guardando…' : '▶ Iniciar ahora'}</button>
-            </div>
-          </div>
-        )}
-
-        {/* ---- Paso: finalizar ---- */}
-        {paso === 'finalizar' && (
-          <div className="mt-3 rounded-xl border border-mint-500/40 bg-mint-500/10 p-3">
-            <p className="text-xs font-semibold text-mint-600">🕒 La hora de finalización se registra automáticamente al terminar.</p>
-            <label className="label mt-3">Kilometraje del odómetro al terminar <span className="text-ink-faint">(opcional)</span></label>
-            <input inputMode="numeric" className="input mt-1 tabular-nums" value={kmFinal} onChange={(e) => setKmFinal(soloDig(e.target.value))} placeholder="Ej. 125480" />
-            {s.km_inicial
-              ? <p className="mt-1 text-[11px] text-ink-faint">Odómetro al iniciar: <b className="text-ink-soft">{Number(s.km_inicial).toLocaleString('es-CO')}</b>{recVivo !== '' ? <> · Recorrido: <b className="text-mint-600">{Number(recVivo).toLocaleString('es-CO')} km</b></> : ''}</p>
-              : <p className="mt-1 text-[11px] text-ink-faint">No hay odómetro inicial, así que no se calcularán los km recorridos.</p>}
-            <label className="label mt-3">Novedad del recorrido <span className="text-ink-faint">(opcional)</span></label>
-            <textarea className="input mt-1 h-20" value={novedad} onChange={(e) => setNovedad(e.target.value)} placeholder="Ej. retraso por trancón, vía cerrada…" />
-            {err && <p className="mt-2 rounded-lg bg-coral-400/15 px-3 py-2 text-xs font-semibold text-coral-500">{err}</p>}
-            <div className="mt-3 flex gap-2">
-              <button onClick={() => { setPaso('ver'); setErr('') }} className="btn-ghost flex-1">Atrás</button>
-              <button onClick={confirmarFinalizar} disabled={busy} className="btn-primary flex-1">{busy ? 'Guardando…' : '✓ Finalizar ahora'}</button>
-            </div>
-          </div>
-        )}
-
-        {/* ---- Paso: no se pudo ---- */}
-        {paso === 'nopudo' && (
-          <div className="mt-3 rounded-xl border border-coral-400/50 bg-coral-400/10 p-3">
-            <label className="label">Motivo (por qué no se pudo realizar) <span className="text-coral-500">*</span></label>
-            <textarea className="input mt-1 h-20" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. daño mecánico, accidente, no se presentó el personal…" />
-            {err && <p className="mt-2 rounded-lg bg-coral-400/15 px-3 py-2 text-xs font-semibold text-coral-500">{err}</p>}
-            <div className="mt-3 flex gap-2">
-              <button onClick={() => { setPaso('ver'); setErr('') }} className="btn-ghost flex-1">Atrás</button>
-              <button onClick={confirmarNoPudo} disabled={busy} className="flex-1 rounded-xl bg-coral-500 py-2 text-sm font-bold text-white hover:opacity-90">{busy ? 'Guardando…' : '✕ Confirmar'}</button>
-            </div>
-          </div>
-        )}
-
-        {/* ---- Acciones principales (vista normal) ---- */}
-        {paso === 'ver' && (
-          <div className="mt-4 flex flex-col gap-2">
-            {puedeEditar && pendiente && (
-              <div className="flex gap-2">
-                <button onClick={() => setPaso('iniciar')} className="flex-1 rounded-xl bg-teal-600 py-2.5 text-sm font-extrabold text-white hover:bg-teal-700">▶ Iniciar</button>
-                <button onClick={() => setPaso('nopudo')} className="flex-1 rounded-xl border border-coral-400 py-2.5 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ No se pudo</button>
-              </div>
-            )}
-            {puedeEditar && enCurso && (
-              <div className="flex gap-2">
-                <button onClick={() => setPaso('finalizar')} className="flex-1 rounded-xl bg-mint-600 py-2.5 text-sm font-extrabold text-white hover:opacity-90">✓ Finalizar</button>
-                <button onClick={() => setPaso('nopudo')} className="flex-1 rounded-xl border border-coral-400 py-2.5 text-sm font-bold text-coral-500 hover:bg-coral-400/10">✕ No se pudo</button>
-              </div>
-            )}
-            {realizado && <p className="rounded-lg bg-cloud px-3 py-2 text-xs font-semibold text-ink-faint">🔒 Servicio realizado. El conductor también puede registrarlo desde su app.</p>}
-            {/* Enlaces secundarios */}
-            <div className="mt-1 flex flex-wrap gap-2">
-              {puedeEditar && !realizado && !cancelado && <button onClick={onEditar} className="flex-1 rounded-xl border border-cloud-line py-2 text-sm font-bold text-brand-600 hover:bg-brand-50">✎ Editar datos</button>}
-              {puedeEditar && cancelado && <button onClick={onReprogramar} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">🔁 Reprogramar</button>}
-              {esAdmin && <button onClick={onEliminar} className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10" title="Eliminar (solo superadministrador)">🗑️</button>}
-            </div>
-            <button onClick={onClose} className="mt-1 w-full rounded-xl py-2 text-sm font-bold text-ink-soft hover:bg-cloud">Cerrar</button>
-          </div>
-        )}
+      <div className="card max-h-[92vh] w-full overflow-y-auto rounded-t-3xl p-5 sm:max-w-lg sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <DetalleContenido s={s} servPorId={servPorId} />
+        <AccionesDetalle s={s} puedeEditar={puedeEditar} esAdmin={esAdmin} yaReprog={yaReprog} descartada={descartada}
+          onEditar={onEditar} onReprogramar={onReprogramar} onEliminar={onEliminar} />
+        <button onClick={onClose} className="mt-2 w-full rounded-xl py-2 text-sm font-bold text-ink-soft" style={{ background: 'var(--app-surface-2)' }}>Cerrar</button>
       </div>
     </div>
   )

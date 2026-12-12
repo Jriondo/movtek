@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, distanciaGps, distanciaMetros, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, distanciaGps, distanciaMetros, generarRetorno, esAreaMetropolitana, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -843,7 +843,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const nVenc = alertas.filter((a) => a._est === 'vencido').length
   const nProx = alertas.filter((a) => a._est === 'proximo').length
 
-  async function guardarAccion({ hora_final, motivo, novedad, km_inicial, km_final }) {
+  async function guardarAccion({ hora_final, motivo, novedad, km_inicial, km_final, regreso }) {
     const s = accion.servicio
     if (accion.tipo === 'iniciar') {
       const ahora = new Date().toTimeString().slice(0, 5)
@@ -866,6 +866,8 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
         recorrido_gps: track.length ? track : null, km_gps: kmGps === '' ? null : kmGps,
       }).catch(() => {})
       limpiarTrack(s.id); trackRef.current = { id: null, pts: [] }
+      // Si el conductor indicó que hubo viaje de regreso, se genera la ruta de vuelta.
+      if (regreso) await generarRetorno(s).catch(() => {})
     } else {
       await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' }).catch(() => {})
       limpiarTrack(s.id)
@@ -1009,12 +1011,14 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
   const [novedad, setNovedad] = useState('')
   const [kmInicial, setKmInicial] = useState('')
   const [kmFinal, setKmFinal] = useState('')
+  const [regreso, setRegreso] = useState(null)   // null | true | false
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const s = accion.servicio
   const soloDig = (v) => (v || '').replace(/[^\d]/g, '')
   // Recorrido en vivo al terminar (odómetro final − odómetro inicial del servicio).
   const recorrido = esTerminar ? kmRecorrido(s.km_inicial, kmFinal) : ''
+  const metro = esAreaMetropolitana(s.destino) || esAreaMetropolitana(s.origen)
 
   async function confirmar() {
     setErr('')
@@ -1022,6 +1026,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
       if (huboNovedad === null) { setErr('Indica si hubo alguna novedad.'); return }
       if (huboNovedad && !novedad.trim()) { setErr('Describe la novedad que tuviste.'); return }
       if (s.km_inicial && kmFinal && Number(kmFinal) < Number(s.km_inicial)) { setErr('El odómetro final no puede ser menor que el inicial.'); return }
+      if (regreso === null) { setErr('Indica si hubo viaje de regreso.'); return }
     } else if (!esIniciar) {
       if (!motivo.trim()) { setErr('El motivo es obligatorio para marcar "No pude".'); return }
     }
@@ -1032,6 +1037,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
       hora_final: horaFin, motivo, novedad: huboNovedad ? novedad.trim() : '',
       km_inicial: esIniciar ? (kmInicial || '') : undefined,
       km_final: esTerminar ? (kmFinal || '') : undefined,
+      regreso: esTerminar ? !!regreso : undefined,
     })
     setBusy(false)
   }
@@ -1078,6 +1084,20 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
                 <textarea className="input mt-1 h-24" value={novedad} onChange={(e) => setNovedad(e.target.value)} placeholder="Ej. retraso por trancón, pasajero enfermo, vía cerrada…" />
               </div>
             )}
+            <div className="mt-4">
+              <label className="label">¿Hubo viaje de regreso?</label>
+              <div className="mt-1 flex gap-2">
+                <button type="button" onClick={() => setRegreso(false)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${regreso === false ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>No</button>
+                <button type="button" onClick={() => setRegreso(true)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${regreso === true ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>Sí</button>
+              </div>
+              {regreso === true && (
+                <p className="mt-1 text-[11px] text-ink-faint">
+                  {metro
+                    ? <>Se creará la ruta de regreso con el <b>mismo inicio y destino</b> (destino área metropolitana).</>
+                    : <>Se creará la ruta de regreso <b>invirtiendo</b> origen y destino, lista para iniciar.</>}
+                </p>
+              )}
+            </div>
           </>
         ) : (
           <div className="mt-4">
