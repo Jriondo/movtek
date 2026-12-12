@@ -1952,9 +1952,14 @@ export function esAreaMetropolitana(txt) {
 // Genera las rutas del plan de rodamiento a partir de un FUEC, según el patrón de
 // días del contrato maestro (clientes_maestros) y respetando los vehículos excluidos.
 // No duplica días ya generados para ese FUEC. Devuelve un resumen.
-export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehiculo = null } = {}) {
+export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehiculo = null, desde = '', hasta = '' } = {}) {
   const res = { creadas: 0, noLaborables: 0, festivos: 0, duplicadas: 0, excluido: false, sinPatron: false }
   if (!fuec || !fuec.vigencia_inicio || !fuec.vigencia_fin) return res
+  // Ventana opcional: limita la generación a [desde, hasta] dentro de la vigencia del FUEC
+  // (se usa en la generación automática diaria para no recorrer toda la vigencia cada día).
+  const loIni = (desde && desde > fuec.vigencia_inicio) ? desde : fuec.vigencia_inicio
+  const loFin = (hasta && hasta < fuec.vigencia_fin) ? hasta : fuec.vigencia_fin
+  if (loIni > loFin) return res
   // Vehículo excluido → no genera.
   let veh = vehiculo
   if (!veh && fuec.vehiculo_id) veh = await getVehiculo(fuec.vehiculo_id).catch(() => null)
@@ -1974,12 +1979,12 @@ export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehicul
   const cond = (fuec.conductores || [])[0] || {}
 
   // Días ya generados para este FUEC (para no duplicar).
-  const existentes = await listRodamiento({ empresaId: fuec.empresa_id, desde: fuec.vigencia_inicio, hasta: fuec.vigencia_fin }).catch(() => [])
+  const existentes = await listRodamiento({ empresaId: fuec.empresa_id, desde: loIni, hasta: loFin }).catch(() => [])
   const yaFuec = new Set(existentes.filter((r) => String(r.fuec_id) === String(fuec.id)).map((r) => r.fecha))
 
   const nuevos = []
-  let d = new Date(fuec.vigencia_inicio + 'T12:00:00')
-  const fin = new Date(fuec.vigencia_fin + 'T12:00:00')
+  let d = new Date(loIni + 'T12:00:00')
+  const fin = new Date(loFin + 'T12:00:00')
   let guard = 0
   while (d <= fin && guard < 800) {
     guard++
@@ -2001,6 +2006,33 @@ export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehicul
   }
   for (const r of nuevos) { await saveRodamiento(r).catch(() => {}); res.creadas++ }
   return res
+}
+
+// Generación AUTOMÁTICA diaria: recorre los FUEC vigentes de la empresa y crea las rutas
+// que falten para una ventana móvil [hoy, hoy+dias]. Es idempotente (no duplica) y solo
+// actúa sobre contratos maestros con "rodamiento_auto" activado y vehículos no excluidos.
+// Pensada para correr una vez al día (al abrir la plataforma) o desde un botón manual.
+export async function generarRodamientoAutomatico({ empresaId = null, dias = 14 } = {}) {
+  const tot = { fuecs: 0, creadas: 0, duplicadas: 0, excluidos: 0, sinPatron: 0 }
+  const hoy = fechaLocalISO()
+  const hasta = fechaLocalISO(_addD(new Date(hoy + 'T12:00:00'), Math.max(0, dias)))
+  const fuecs = await listFuec({ empresaId }).catch(() => [])
+  const cacheCli = {}, cacheVeh = {}
+  for (const f of fuecs) {
+    if (!f.vigencia_inicio || !f.vigencia_fin) continue
+    if (f.vigencia_fin < hoy || f.vigencia_inicio > hasta) continue   // fuera de la ventana [hoy, hasta]
+    let cli = f.cliente_id ? cacheCli[f.cliente_id] : null
+    if (f.cliente_id && cacheCli[f.cliente_id] === undefined) { cli = await getCliente(f.cliente_id).catch(() => null); cacheCli[f.cliente_id] = cli }
+    let veh = f.vehiculo_id ? cacheVeh[f.vehiculo_id] : null
+    if (f.vehiculo_id && cacheVeh[f.vehiculo_id] === undefined) { veh = await getVehiculo(f.vehiculo_id).catch(() => null); cacheVeh[f.vehiculo_id] = veh }
+    const r = await generarRodamientoDesdeFuec(f, { cliente: cli || null, vehiculo: veh || null, desde: hoy, hasta }).catch(() => null)
+    if (!r) continue
+    tot.fuecs++
+    tot.creadas += r.creadas; tot.duplicadas += r.duplicadas
+    if (r.excluido) tot.excluidos++
+    if (r.sinPatron) tot.sinPatron++
+  }
+  return tot
 }
 
 // Genera la ruta de REGRESO de un servicio (mismo día). Normalmente invierte

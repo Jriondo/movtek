@@ -4,6 +4,7 @@ import {
   listRodamiento, saveRodamiento, deleteRodamiento,
   listRutasMaestras, saveRutaMaestra, deleteRutaMaestra,
   tiempoRecorrido, kmRecorrido, paradasGps, DESCRIPCIONES_ROD, notificarRutaNueva, propietarioTieneVehiculo,
+  generarRodamientoAutomatico,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
@@ -60,6 +61,7 @@ export default function PlanRodamiento() {
   const [rutas, setRutas] = useState([])
   const [servicios, setServicios] = useState([])
   const [cargando, setCargando] = useState(true)
+  const [genBusy, setGenBusy] = useState(false)
   const [modalServ, setModalServ] = useState(null)   // servicio a crear/editar
   const [modalRuta, setModalRuta] = useState(null)   // ruta maestra a crear/editar
   const [selId, setSelId] = useState(null)           // servicio seleccionado en el panel (escritorio)
@@ -90,6 +92,30 @@ export default function PlanRodamiento() {
   }
   useEffect(() => { cargarBase() }, [empresa?.id])
   useEffect(() => { cargarServicios() }, [empresa?.id, desde, hasta])
+
+  // --- Generación AUTOMÁTICA de rutas desde los FUEC (ventana móvil de ~2 semanas) ---
+  async function generarAuto(manual) {
+    if (!empresa?.id || genBusy) return
+    setGenBusy(true)
+    const r = await generarRodamientoAutomatico({ empresaId: empresa.id, dias: 14 }).catch(() => null)
+    setGenBusy(false)
+    if (manual) {
+      if (!r) alert('No se pudo generar las rutas automáticas. Inténtalo de nuevo.')
+      else alert(
+        `Rutas automáticas:\n• ${r.creadas} ruta(s) nueva(s)\n• ${r.duplicadas} ya estaban generadas` +
+        (r.excluidos ? `\n• ${r.excluidos} FUEC con vehículo excluido` : '') +
+        (r.sinPatron ? `\n• ${r.sinPatron} FUEC sin contrato automático o sin días configurados` : '')
+      )
+    }
+    if (r && r.creadas > 0) cargarServicios()
+  }
+  // Una vez al día, al abrir el plan (solo quien puede editar), rellena las rutas que falten.
+  useEffect(() => {
+    if (!empresa?.id || !puedeEditar) return
+    const key = `mk_rodgen_${empresa.id}_${fechaLocalISO()}`
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1') } catch {}
+    generarAuto(false)
+  }, [empresa?.id, puedeEditar])
 
   const filtrados = useMemo(() => {
     let base = servicios
@@ -203,6 +229,7 @@ export default function PlanRodamiento() {
             </button>
           )}
           {tab === 'crono' && <>
+            {puedeEditar && <button onClick={() => generarAuto(true)} disabled={genBusy} className="btn-ghost" title="Crear las rutas de los FUEC (contratos con rodamiento automático) para las próximas 2 semanas">{genBusy ? 'Generando…' : '⚙️ Generar automáticas'}</button>}
             <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
             {puedeEditar && <button onClick={() => setModalServ({})} className="btn-primary">+ Servicio</button>}
           </>}
