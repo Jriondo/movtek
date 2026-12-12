@@ -290,8 +290,9 @@ export default function PlanRodamiento() {
                         <td className="whitespace-nowrap px-2.5 py-2 font-bold">{s.placa || '—'}</td>
                         <td className="px-2.5 py-2">{s.conductor_nombre || '—'}</td>
                         <td className="px-2.5 py-2 max-w-[180px]">
-                          <div className="text-ink">{s.descripcion || '—'}</div>
+                          <div className="text-ink">{s.descripcion || (s.empresa_cliente || '—')}</div>
                           {(s.clase || s.empresa_cliente) && <div className="text-[11px] text-ink-faint">{[s.clase, s.empresa_cliente].filter(Boolean).join(' · ')}</div>}
+                          {s.auto && <div className="mt-0.5"><span className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-600">⚙️ Automática</span></div>}
                         </td>
                         <td className="px-2.5 py-2 max-w-[190px]">
                           {s.ruta && <div className="font-medium text-ink">{s.ruta}</div>}
@@ -490,6 +491,7 @@ function ModalDetalleServicio({ s, puedeEditar, esAdmin, onClose, onIniciar, onF
             <h2 className="font-display text-xl font-extrabold text-ink">{s.ruta || s.empresa_cliente || s.placa || 'Servicio'}</h2>
             {(s.origen || s.destino) && <p className="text-sm text-ink-soft">{s.origen || '—'} → {s.destino || '—'}</p>}
             <p className="text-xs text-ink-faint">{[s.placa, s.conductor_nombre, s.empresa_cliente].filter(Boolean).join(' · ') || '—'}</p>
+            {s.auto && <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-600">⚙️ Ruta automática (FUEC)</span>}
           </div>
           <EstadoPill />
         </div>

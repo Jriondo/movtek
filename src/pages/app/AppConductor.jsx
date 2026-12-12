@@ -918,7 +918,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                   <span className="text-xs font-bold capitalize" style={{ color: 'var(--app-text-soft)' }}>{fechaCorta(r.fecha)}{r.descripcion ? ` · ${r.descripcion}` : ''}</span>
                   {hora && <span className="rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums" style={{ background: 'rgba(var(--brand-500),.20)', color: 'rgb(var(--brand-200))' }}>Asignada {hora}</span>}
                 </div>
-                <p className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.ruta || 'Sin ruta'}</p>
+                <p className="font-display text-base font-extrabold" style={{ color: 'var(--app-text)' }}>{r.ruta || 'Sin ruta'}{r.auto && <span className="ml-2 align-middle rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: 'rgba(var(--brand-500),.20)', color: 'rgb(var(--brand-200))' }}>⚙️ AUTO</span>}</p>
                 {(r.origen || r.destino) && <p className="text-xs" style={{ color: 'var(--app-text-soft)' }}>{r.origen || '—'} → {r.destino || '—'}</p>}
                 <p className="text-[11px]" style={{ color: 'var(--app-text-soft)' }}>{[r.placa, r.empresa_cliente].filter(Boolean).join(' · ')}</p>
 

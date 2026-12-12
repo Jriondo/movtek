@@ -31,6 +31,8 @@ const VACIO = {
   fecha_venc_preventiva: '', fecha_venc_tecnomecanica: '', tarjeta_operacion: '', fecha_venc_toperacion: '',
   propietario_id: '', tenedor_id: '', transportadora_id: '', valor_cobro: '',
   estado: 'activo', desvinculacion: 'NO',
+  // Excluir este vehículo de la generación automática de rutas (sus rutas las sube el administrativo).
+  excluir_rodamiento_auto: false,
   // adicionales / convenio
   tiene_convenio: 'NO', depto_matricula: '', ciudad_matricula: '', fecha_matricula: '', inicio_convenio: '', caducidad_convenio: '',
   // conductores asignados a esta placa (para el FUEC)
@@ -260,6 +262,13 @@ export default function VehiculoForm() {
                 <Radio label="Sí" checked={form.desvinculacion === 'SI'} onChange={() => set('desvinculacion', 'SI')} />
                 <Radio label="No" checked={form.desvinculacion === 'NO'} onChange={() => set('desvinculacion', 'NO')} />
               </div>
+            </Field>
+            <Field label="Rutas automáticas del plan de rodamiento" className="sm:col-span-2">
+              <div className="flex flex-wrap gap-5 pt-1.5">
+                <Radio label="Sí genera automáticamente" checked={!form.excluir_rodamiento_auto} onChange={() => set('excluir_rodamiento_auto', false)} />
+                <Radio label="No (las subo yo a mano)" checked={!!form.excluir_rodamiento_auto} onChange={() => set('excluir_rodamiento_auto', true)} />
+              </div>
+              <p className="mt-1 text-xs text-ink-soft">Si eliges "No", este vehículo no crea rutas solo desde los FUEC; las cargas tú.</p>
             </Field>
           </div>
         )}

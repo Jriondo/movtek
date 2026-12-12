@@ -945,17 +945,20 @@ export async function saveVehiculo(data) {
   const payload = { ...data }
   let res
   if (isSupabaseConfigured) {
-    if (payload.id) {
-      const { id, created_at, ...rest } = payload
-      const { data: d, error } = await supabase.from('vehiculos').update(nulls(rest)).eq('id', id).select().single()
-      if (error) throw error
-      res = d
-    } else {
-      delete payload.id
-      const { data: d, error } = await supabase.from('vehiculos').insert(nulls(payload)).select().single()
-      if (error) throw error
-      res = d
+    // Si una columna "nueva" aún no existe en la base, la omite y reintenta (tolerante).
+    const faltaCol = (e) => /does not exist|schema cache|PGRST204|42703/i.test((e?.message || '') + ' ' + (e?.code || ''))
+    const OPC = ['excluir_rodamiento_auto']
+    const run = async (p) => {
+      if (p.id) { const { id, created_at, ...rest } = p; return supabase.from('vehiculos').update(nulls(rest)).eq('id', id).select().single() }
+      const { id, ...ins } = p; return supabase.from('vehiculos').insert(nulls(ins)).select().single()
     }
+    let { data: d, error } = await run(payload)
+    if (error && faltaCol(error) && OPC.some((c) => c in payload)) {
+      const sinCol = { ...payload }; OPC.forEach((c) => delete sinCol[c])
+      ;({ data: d, error } = await run(sinCol))
+    }
+    if (error) throw error
+    res = d
   } else {
     const rows = lsAllV()
     if (payload.id) {
@@ -1850,7 +1853,7 @@ export async function saveRodamiento(data) {
       const { id, ...ins } = p; return supabase.from('rodamiento').insert(nulls(ins)).select().single()
     }
     let { data: d, error } = await run(payload)
-    const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido', 'recorrido_gps', 'km_gps']
+    const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido', 'recorrido_gps', 'km_gps', 'fuec_id', 'auto', 'retorno_de']
     if (error && faltaCol(error) && OPC.some((c) => c in payload)) {
       const sinCol = { ...payload }; OPC.forEach((c) => delete sinCol[c])
       ;({ data: d, error } = await run(sinCol))
@@ -1865,6 +1868,107 @@ export async function saveRodamiento(data) {
 export async function deleteRodamiento(id) {
   if (isSupabaseConfigured) { const { error } = await supabase.from('rodamiento').delete().eq('id', id); if (error) throw error; return }
   lsSaveR(lsAllR().filter((r) => String(r.id) !== String(id)))
+}
+
+// ---- Festivos de Colombia (Ley 51 de 1983 "Emiliani") ----
+function _pascua(anio) {
+  const a = anio % 19, b = Math.floor(anio / 100), c = anio % 100, d = Math.floor(b / 4), e = b % 4
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3)
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1
+  return new Date(anio, mes - 1, dia)
+}
+const _isoD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const _addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
+// Traslada al lunes siguiente (si ya es lunes, se queda).
+const _aLunes = (d) => { const x = new Date(d); const g = x.getDay(); if (g !== 1) x.setDate(x.getDate() + ((8 - g) % 7)); return x }
+
+const _festCache = {}
+export function festivosColombia(anio) {
+  if (_festCache[anio]) return _festCache[anio]
+  const p2 = (x) => String(x).padStart(2, '0')
+  const fijos = [[1, 1], [5, 1], [7, 20], [8, 7], [12, 8], [12, 25]].map(([m, d]) => `${anio}-${p2(m)}-${p2(d)}`)
+  // Festivos que se trasladan al lunes siguiente (Emiliani).
+  const emiliani = [[1, 6], [3, 19], [6, 29], [8, 15], [10, 12], [11, 1], [11, 11]]
+    .map(([m, d]) => _isoD(_aLunes(new Date(anio, m - 1, d))))
+  const pas = _pascua(anio)
+  const basadosPascua = [
+    _isoD(_addD(pas, -3)),                 // Jueves Santo
+    _isoD(_addD(pas, -2)),                 // Viernes Santo
+    _isoD(_aLunes(_addD(pas, 39))),        // Ascensión
+    _isoD(_aLunes(_addD(pas, 60))),        // Corpus Christi
+    _isoD(_aLunes(_addD(pas, 68))),        // Sagrado Corazón
+  ]
+  const set = new Set([...fijos, ...emiliani, ...basadosPascua])
+  _festCache[anio] = set
+  return set
+}
+export function esFestivoColombia(iso) {
+  if (!iso) return false
+  const anio = Number(String(iso).slice(0, 4))
+  if (!anio) return false
+  return festivosColombia(anio).has(String(iso).slice(0, 10))
+}
+
+// ¿El texto menciona un "Área metropolitana"? (sin importar tildes ni mayúsculas)
+export function esAreaMetropolitana(txt) {
+  const n = (txt || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  return n.includes('area metropolitana')
+}
+
+// Genera las rutas del plan de rodamiento a partir de un FUEC, según el patrón de
+// días del contrato maestro (clientes_maestros) y respetando los vehículos excluidos.
+// No duplica días ya generados para ese FUEC. Devuelve un resumen.
+export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehiculo = null } = {}) {
+  const res = { creadas: 0, noLaborables: 0, festivos: 0, duplicadas: 0, excluido: false, sinPatron: false }
+  if (!fuec || !fuec.vigencia_inicio || !fuec.vigencia_fin) return res
+  // Vehículo excluido → no genera.
+  let veh = vehiculo
+  if (!veh && fuec.vehiculo_id) veh = await getVehiculo(fuec.vehiculo_id).catch(() => null)
+  if (veh && veh.excluir_rodamiento_auto) { res.excluido = true; return res }
+  // Contrato maestro → patrón de días.
+  let cli = cliente
+  if (!cli && fuec.cliente_id) cli = await getCliente(fuec.cliente_id).catch(() => null)
+  const dias = Array.isArray(cli?.dias_operacion) ? cli.dias_operacion.map(Number) : []
+  if (!cli || !cli.rodamiento_auto || !dias.length) { res.sinPatron = true; return res }
+  const trabajaFestivos = !!cli.trabaja_festivos
+
+  const itin = (fuec.itinerarios || [])[0] || {}
+  const origen = itin.ciudad_origen || ''
+  const destino = itin.ciudad_destino || ''
+  const empresaCliente = fuec.contratante_nombre || nombreMostrar(cli) || ''
+  const placa = fuec.placa || veh?.placa || ''
+  const cond = (fuec.conductores || [])[0] || {}
+
+  // Días ya generados para este FUEC (para no duplicar).
+  const existentes = await listRodamiento({ empresaId: fuec.empresa_id, desde: fuec.vigencia_inicio, hasta: fuec.vigencia_fin }).catch(() => [])
+  const yaFuec = new Set(existentes.filter((r) => String(r.fuec_id) === String(fuec.id)).map((r) => r.fecha))
+
+  const nuevos = []
+  let d = new Date(fuec.vigencia_inicio + 'T12:00:00')
+  const fin = new Date(fuec.vigencia_fin + 'T12:00:00')
+  let guard = 0
+  while (d <= fin && guard < 800) {
+    guard++
+    const iso = fechaLocalISO(d)
+    const dow = d.getDay() // 0 Dom .. 6 Sáb
+    if (!dias.includes(dow)) res.noLaborables++
+    else if (!trabajaFestivos && esFestivoColombia(iso)) res.festivos++
+    else if (yaFuec.has(iso)) res.duplicadas++
+    else {
+      nuevos.push({
+        empresa_id: fuec.empresa_id, fecha: iso, placa, vehiculo_id: fuec.vehiculo_id || veh?.id || null,
+        conductor_id: cond.id || null, conductor_nombre: cond.nombre || '',
+        ruta: (origen && destino) ? `${origen} - ${destino}` : (fuec.origen_destino || ''),
+        origen, destino, empresa_cliente: empresaCliente, descripcion: '',
+        tipo: 'fijo', estado: 'programado', fuec_id: fuec.id, auto: true,
+      })
+    }
+    d = _addD(d, 1)
+  }
+  for (const r of nuevos) { await saveRodamiento(r).catch(() => {}); res.creadas++ }
+  return res
 }
 
 // ---- Rutas maestras (plantillas de ruta con datos fijos) ----

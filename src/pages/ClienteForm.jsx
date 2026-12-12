@@ -15,6 +15,8 @@ const VACIO = {
   tipo_direccion: 'catastral', direccion: '',
   // Contrato con fechas: 'si' despliega fecha inicial y final (sirve de recordatorio en el FUEC).
   tiene_contrato: 'no', contrato_fecha_inicio: '', contrato_fecha_fin: '',
+  // Rutas automáticas del plan de rodamiento (generadas desde los FUEC de este cliente).
+  rodamiento_auto: false, dias_operacion: [1, 2, 3, 4, 5], trabaja_festivos: false,
   // Vehículos asociados: 'todos' (todo el parque) o 'seleccion' (solo los marcados).
   vehiculos_scope: 'todos', vehiculos_ids: [],
   // Campos auxiliares para construir la dirección (no se guardan):
@@ -56,7 +58,7 @@ export default function ClienteForm() {
   useEffect(() => {
     if (!id) return
     getCliente(id).then((c) => {
-      if (c) setForm({ ...VACIO, ...c, vehiculos_ids: Array.isArray(c.vehiculos_ids) ? c.vehiculos_ids : [], vehiculos_scope: c.vehiculos_scope || 'todos', tiene_contrato: c.tiene_contrato === 'si' ? 'si' : 'no' })
+      if (c) setForm({ ...VACIO, ...c, vehiculos_ids: Array.isArray(c.vehiculos_ids) ? c.vehiculos_ids : [], vehiculos_scope: c.vehiculos_scope || 'todos', tiene_contrato: c.tiene_contrato === 'si' ? 'si' : 'no', dias_operacion: Array.isArray(c.dias_operacion) ? c.dias_operacion : (VACIO.dias_operacion) })
     })
     contarFuecCliente(id).then(setFuecCount).catch(() => setFuecCount(0))
   }, [id])
@@ -202,6 +204,44 @@ export default function ClienteForm() {
               <p className="mt-1 text-xs text-ink-soft">Se completa automáticamente al elegir el tipo de contrato. Puedes editarlo libremente.</p>
             </div>
 
+            {/* ---------- RUTAS AUTOMÁTICAS (PLAN DE RODAMIENTO) ---------- */}
+            <div className="sm:col-span-2 border-t border-cloud-line pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="label !mb-0">🗓️ Generar rutas automáticas del plan de rodamiento</span>
+                  <p className="mt-0.5 text-xs text-ink-soft">Al guardar un FUEC de este cliente, se crean solas las rutas de cada día de su vigencia.</p>
+                </div>
+                <Switch on={!!form.rodamiento_auto} onToggle={() => set('rodamiento_auto', !form.rodamiento_auto)} />
+              </div>
+              {form.rodamiento_auto && (
+                <div className="mt-3 rounded-xl border border-cloud-line bg-cloud/50 p-3">
+                  <label className="label">Días de operación</label>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {[['L', 1], ['M', 2], ['M', 3], ['J', 4], ['V', 5], ['S', 6], ['D', 0]].map(([lbl, dia], i) => {
+                      const on = (form.dias_operacion || []).includes(dia)
+                      return (
+                        <button key={i} type="button"
+                          onClick={() => set('dias_operacion', on ? (form.dias_operacion || []).filter((x) => x !== dia) : [...(form.dias_operacion || []), dia])}
+                          className={`h-10 w-10 rounded-xl text-sm font-bold ${on ? 'bg-brand-500 text-white shadow-glow' : 'bg-white text-ink-soft border border-cloud-line'}`}>{lbl}</button>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => set('dias_operacion', [1, 2, 3, 4, 5])} className="rounded-lg border border-cloud-line px-3 py-1 text-xs font-bold text-brand-600 hover:bg-brand-50">Lunes a viernes</button>
+                    <button type="button" onClick={() => set('dias_operacion', [1, 2, 3, 4, 5, 6])} className="rounded-lg border border-cloud-line px-3 py-1 text-xs font-bold text-brand-600 hover:bg-brand-50">Lunes a sábado</button>
+                    <button type="button" onClick={() => set('dias_operacion', [0, 1, 2, 3, 4, 5, 6])} className="rounded-lg border border-cloud-line px-3 py-1 text-xs font-bold text-brand-600 hover:bg-brand-50">Todos los días</button>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-cloud-line pt-3">
+                    <div>
+                      <span className="text-sm font-semibold text-ink">¿Trabaja festivos?</span>
+                      <p className="text-xs text-ink-soft">Si está en No, los festivos de Colombia no generan ruta.</p>
+                    </div>
+                    <Switch on={!!form.trabaja_festivos} onToggle={() => set('trabaja_festivos', !form.trabaja_festivos)} />
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* ---------- CONTRATO CON VIGENCIA ---------- */}
             <div className="sm:col-span-2 border-t border-cloud-line pt-4">
               <div className="flex flex-wrap items-center gap-4">
@@ -343,5 +383,15 @@ function Radio({ label, checked, onChange }) {
       <input type="radio" className="h-4 w-4 accent-brand-500" checked={checked} onChange={onChange} />
       {label}
     </label>
+  )
+}
+
+// Interruptor on/off reutilizable.
+function Switch({ on, onToggle }) {
+  return (
+    <button type="button" onClick={onToggle} aria-pressed={on}
+      className={`relative h-7 w-12 flex-none rounded-full transition ${on ? 'bg-brand-500' : 'bg-cloud-line'}`}>
+      <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-6' : 'left-1'}`} />
+    </button>
   )
 }
