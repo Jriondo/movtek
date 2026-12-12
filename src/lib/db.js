@@ -1778,6 +1778,14 @@ const LS_KEY_ROD = 'movtek_rodamiento'
 function lsAllR() { try { return JSON.parse(localStorage.getItem(LS_KEY_ROD) || '[]') } catch { return [] } }
 function lsSaveR(rows) { try { localStorage.setItem(LS_KEY_ROD, JSON.stringify(rows)) } catch {} }
 
+// Kilómetros recorridos = odómetro final - odómetro inicial (vacío si no hay datos válidos o es negativo).
+export function kmRecorrido(ini, fin) {
+  const a = Number(ini), b = Number(fin)
+  if (!Number.isFinite(a) || !Number.isFinite(b) || String(ini).trim() === '' || String(fin).trim() === '') return ''
+  const d = b - a
+  return d >= 0 ? d : ''
+}
+
 // Calcula el tiempo HH:MM entre dos horas "HH:MM".
 export function tiempoRecorrido(ini, fin) {
   if (!ini || !fin) return ''
@@ -1818,15 +1826,16 @@ export async function saveRodamiento(data) {
   const { _repro_origen, ...limpio } = data
   const payload = { ...limpio, tiempo: limpio.tiempo || tiempoRecorrido(limpio.hora_inicial, limpio.hora_final) }
   if (isSupabaseConfigured) {
-    // Si la columna 'reprograma_de' aún no existe en la base, reintenta sin ella (tolerante).
-    const faltaCol = (e) => /reprograma_de|does not exist|schema cache|PGRST204|42703/i.test((e?.message || '') + ' ' + (e?.code || ''))
+    // Si alguna columna "nueva" (reprograma_de, km_*) aún no existe en la base, reintenta sin ellas (tolerante).
+    const faltaCol = (e) => /does not exist|schema cache|PGRST204|42703/i.test((e?.message || '') + ' ' + (e?.code || ''))
     const run = async (p) => {
       if (p.id) { const { id, created_at, ...rest } = p; return supabase.from('rodamiento').update(nulls(rest)).eq('id', id).select().single() }
       const { id, ...ins } = p; return supabase.from('rodamiento').insert(nulls(ins)).select().single()
     }
     let { data: d, error } = await run(payload)
-    if (error && faltaCol(error) && ('reprograma_de' in payload)) {
-      const { reprograma_de, ...sinCol } = payload
+    const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido']
+    if (error && faltaCol(error) && OPC.some((c) => c in payload)) {
+      const sinCol = { ...payload }; OPC.forEach((c) => delete sinCol[c])
       ;({ data: d, error } = await run(sinCol))
     }
     if (error) throw error; return d

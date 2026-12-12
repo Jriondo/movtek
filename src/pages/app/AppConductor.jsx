@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -809,20 +809,22 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const nVenc = alertas.filter((a) => a._est === 'vencido').length
   const nProx = alertas.filter((a) => a._est === 'proximo').length
 
-  // El conductor INICIA el servicio: guarda la hora real de inicio.
-  async function iniciarServicio(r) {
-    const ahora = new Date().toTimeString().slice(0, 5)
-    await saveRodamiento({ ...r, hora_inicio: ahora, estado: 'en_curso' }).catch(() => {})
-    cargarRodas()
-  }
-
-  async function guardarAccion({ hora_final, motivo, novedad }) {
+  async function guardarAccion({ hora_final, motivo, novedad, km_inicial, km_final }) {
     const s = accion.servicio
-    if (accion.tipo === 'terminar') {
+    if (accion.tipo === 'iniciar') {
+      const ahora = new Date().toTimeString().slice(0, 5)
+      await saveRodamiento({ ...s, hora_inicio: ahora, estado: 'en_curso', km_inicial: km_inicial ?? s.km_inicial ?? '' }).catch(() => {})
+    } else if (accion.tipo === 'terminar') {
       if (!hora_final) return
       // El tiempo se mide desde la hora REAL de inicio (si la hay); si no, desde la asignada.
       const desde = s.hora_inicio || s.hora_inicial
-      await saveRodamiento({ ...s, hora_final, estado: 'completado', novedad: novedad || '', tiempo: tiempoRecorrido(desde, hora_final) }).catch(() => {})
+      const kmIni = s.km_inicial
+      const kmFin = km_final
+      await saveRodamiento({
+        ...s, hora_final, estado: 'completado', novedad: novedad || '',
+        tiempo: tiempoRecorrido(desde, hora_final),
+        km_final: kmFin ?? '', km_recorrido: kmRecorrido(kmIni, kmFin),
+      }).catch(() => {})
     } else {
       await saveRodamiento({ ...s, estado: 'cancelado', motivo_cancelacion: motivo || '' }).catch(() => {})
     }
@@ -886,7 +888,14 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                   </p>
                 )}
 
-                {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#15803d' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}</p>}
+                {(r.km_inicial || r.km_final) && (
+                  <p className="mt-0.5 text-[11px] tabular-nums" style={{ color: 'var(--app-text-soft)' }}>
+                    🚍 Odómetro {r.km_inicial ? <b>{Number(r.km_inicial).toLocaleString('es-CO')}</b> : '—'}{r.km_final ? <> → <b>{Number(r.km_final).toLocaleString('es-CO')}</b></> : ''}
+                    {r.km_recorrido !== '' && r.km_recorrido != null && <> · <b style={{ color: '#15803d' }}>{Number(r.km_recorrido).toLocaleString('es-CO')} km</b></>}
+                  </p>
+                )}
+
+                {completado && <p className="mt-1 text-xs font-bold" style={{ color: '#15803d' }}>✓ Terminado{r.tiempo ? ` · ${r.tiempo}` : ''}{r.km_recorrido ? ` · ${Number(r.km_recorrido).toLocaleString('es-CO')} km` : ''}</p>}
                 {cancelado && <p className="mt-1 text-xs font-bold" style={{ color: '#dc2626' }}>✕ No realizado{r.motivo_cancelacion ? ` · ${r.motivo_cancelacion}` : ''}</p>}
 
                 {pendiente && !iniciado && (() => {
@@ -894,7 +903,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                   return (
                     <>
                       <div className="mt-2 flex gap-2">
-                        <button onClick={() => puedeIniciar && iniciarServicio(r)} disabled={!puedeIniciar}
+                        <button onClick={() => puedeIniciar && setAccion({ tipo: 'iniciar', servicio: r })} disabled={!puedeIniciar}
                           className="flex-1 rounded-lg py-2 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
                           style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: 'var(--on-brand-400)' }}>▶ Iniciar</button>
                         <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
@@ -924,39 +933,69 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
 
 // Modal del conductor: terminar servicio (hora fin) o cancelar con motivo.
 function ModalAccionServicio({ accion, onClose, onSave }) {
+  const esIniciar = accion.tipo === 'iniciar'
   const esTerminar = accion.tipo === 'terminar'
   const [motivo, setMotivo] = useState('')
   const [huboNovedad, setHuboNovedad] = useState(null)   // null | true | false
   const [novedad, setNovedad] = useState('')
+  const [kmInicial, setKmInicial] = useState('')
+  const [kmFinal, setKmFinal] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const s = accion.servicio
+  const soloDig = (v) => (v || '').replace(/[^\d]/g, '')
+  // Recorrido en vivo al terminar (odómetro final − odómetro inicial del servicio).
+  const recorrido = esTerminar ? kmRecorrido(s.km_inicial, kmFinal) : ''
 
   async function confirmar() {
     setErr('')
     if (esTerminar) {
       if (huboNovedad === null) { setErr('Indica si hubo alguna novedad.'); return }
       if (huboNovedad && !novedad.trim()) { setErr('Describe la novedad que tuviste.'); return }
-    } else {
+      if (s.km_inicial && kmFinal && Number(kmFinal) < Number(s.km_inicial)) { setErr('El odómetro final no puede ser menor que el inicial.'); return }
+    } else if (!esIniciar) {
       if (!motivo.trim()) { setErr('El motivo es obligatorio para marcar "No pude".'); return }
     }
     setBusy(true)
     // La hora final es AUTOMÁTICA: la del momento en que se da "Terminar".
     const horaFin = esTerminar ? new Date().toTimeString().slice(0, 5) : ''
-    await onSave({ hora_final: horaFin, motivo, novedad: huboNovedad ? novedad.trim() : '' })
+    await onSave({
+      hora_final: horaFin, motivo, novedad: huboNovedad ? novedad.trim() : '',
+      km_inicial: esIniciar ? (kmInicial || '') : undefined,
+      km_final: esTerminar ? (kmFinal || '') : undefined,
+    })
     setBusy(false)
   }
 
+  const titulo = esIniciar ? '▶ Iniciar servicio' : esTerminar ? '✓ Terminar servicio' : '✕ No pude terminar'
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 sm:place-items-center" onClick={onClose}>
       <div className="w-full rounded-t-3xl bg-white p-5 sm:max-w-sm sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-lg font-extrabold text-ink">{esTerminar ? '✓ Terminar servicio' : '✕ No pude terminar'}</h2>
+        <h2 className="font-display text-lg font-extrabold text-ink">{titulo}</h2>
         <p className="mt-0.5 text-sm text-ink-soft">{s.ruta}{s.hora_inicio ? ` · inició ${(s.hora_inicio || '').slice(0, 5)}` : (s.hora_inicial ? ` · asignada ${(s.hora_inicial || '').slice(0, 5)}` : '')}</p>
-        {esTerminar ? (
+        {esIniciar ? (
+          <>
+            <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>
+              🕒 La hora de inicio se registra automáticamente al iniciar.
+            </p>
+            <div className="mt-4">
+              <label className="label">Kilometraje del odómetro al iniciar <span className="text-ink-faint">(opcional)</span></label>
+              <input inputMode="numeric" className="input mt-1 tabular-nums" value={kmInicial} onChange={(e) => setKmInicial(soloDig(e.target.value))} placeholder="Ej. 125400" />
+              <p className="mt-1 text-[11px] text-ink-faint">Anota lo que marca el tablero del vehículo. Al terminar anotarás el kilometraje final y el sistema calcula los km recorridos.</p>
+            </div>
+          </>
+        ) : esTerminar ? (
           <>
             <p className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#d1fae5', color: '#065f46' }}>
               🕒 La hora de finalización se registra automáticamente al terminar.
             </p>
+            <div className="mt-4">
+              <label className="label">Kilometraje del odómetro al terminar <span className="text-ink-faint">(opcional)</span></label>
+              <input inputMode="numeric" className="input mt-1 tabular-nums" value={kmFinal} onChange={(e) => setKmFinal(soloDig(e.target.value))} placeholder="Ej. 125480" />
+              {s.km_inicial
+                ? <p className="mt-1 text-[11px] text-ink-faint">Odómetro al iniciar: <b className="text-ink-soft">{Number(s.km_inicial).toLocaleString('es-CO')}</b>{recorrido !== '' ? <> · Recorrido: <b style={{ color: '#15803d' }}>{Number(recorrido).toLocaleString('es-CO')} km</b></> : ''}</p>
+                : <p className="mt-1 text-[11px] text-ink-faint">No anotaste el odómetro al iniciar, así que no se calcularán los km recorridos.</p>}
+            </div>
             <div className="mt-4">
               <label className="label">¿Hubo alguna novedad en el recorrido?</label>
               <div className="mt-1 flex gap-2">
@@ -980,7 +1019,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
         {err && <p className="mt-2 rounded-lg bg-coral-400/15 px-3 py-2 text-xs font-semibold text-coral-600">{err}</p>}
         <div className="mt-4 flex gap-2">
           <button onClick={onClose} className="btn-ghost flex-1">Cancelar</button>
-          <button onClick={confirmar} disabled={busy} className="btn-primary flex-1">{busy ? 'Guardando…' : esTerminar ? 'Terminar' : 'Enviar'}</button>
+          <button onClick={confirmar} disabled={busy} className="btn-primary flex-1">{busy ? 'Guardando…' : esIniciar ? 'Iniciar' : esTerminar ? 'Terminar' : 'Enviar'}</button>
         </div>
       </div>
     </div>
