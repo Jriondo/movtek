@@ -4,7 +4,7 @@ import {
   listRodamiento, saveRodamiento, deleteRodamiento,
   listRutasMaestras, saveRutaMaestra, deleteRutaMaestra,
   tiempoRecorrido, kmRecorrido, paradasGps, DESCRIPCIONES_ROD, notificarRutaNueva, propietarioTieneVehiculo,
-  generarRodamientoAutomatico, enlaceRecorridoGoogle,
+  generarRodamientoAutomatico, enlaceRecorridoGoogle, listRutasEnVivo,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
@@ -12,6 +12,8 @@ import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 // Mapa del recorrido GPS: se carga solo cuando se abre un servicio con recorrido.
 const MapaRecorrido = lazy(() => import('../components/MapaRecorrido'))
+// Mapa "En vivo": se carga solo al abrir el seguimiento en tiempo real.
+const MapaEnVivo = lazy(() => import('../components/MapaEnVivo'))
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DIAS_COR = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
@@ -68,6 +70,8 @@ export default function PlanRodamiento() {
   const [modalRuta, setModalRuta] = useState(null)   // ruta maestra a crear/editar
   const [selId, setSelId] = useState(null)           // servicio seleccionado en el panel (escritorio)
   const [modalDet, setModalDet] = useState(null)     // servicio abierto en modal (celular)
+  const [vivoOpen, setVivoOpen] = useState(false)    // seguimiento EN VIVO abierto
+  const [vivos, setVivos] = useState([])             // rutas en curso con posición en vivo
 
   const desde = fIni, hasta = fFin
   function aplicarPeriodo(p) {
@@ -117,6 +121,27 @@ export default function PlanRodamiento() {
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1') } catch {}
     generarAuto(false)
   }, [empresa?.id, puedeEditar])
+
+  // Seguimiento EN VIVO: mientras la vista está abierta, consulta las rutas en curso
+  // y su última posición cada 15 segundos.
+  useEffect(() => {
+    if (!vivoOpen || !empresa?.id) return
+    let vivo = true
+    const cargar = async () => {
+      const filas = await listRutasEnVivo({ empresaId: empresa.id }).catch(() => [])
+      if (!vivo) return
+      const ahora = Date.now()
+      const lista = (filas || []).map((r) => {
+        const pos = r.pos_actual || {}
+        const t = pos.t ? new Date(pos.t).getTime() : 0
+        return { id: r.id, lat: pos.lat, lng: pos.lng, t, placa: r.placa || '', conductor: r.conductor_nombre || '', ruta: r.ruta || '', minutos: t ? Math.round((ahora - t) / 60000) : null }
+      }).filter((v) => Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)))
+      setVivos(lista)
+    }
+    cargar()
+    const it = setInterval(cargar, 15000)
+    return () => { vivo = false; clearInterval(it) }
+  }, [vivoOpen, empresa?.id])
 
   const filtrados = useMemo(() => {
     let base = servicios
@@ -228,6 +253,7 @@ export default function PlanRodamiento() {
             </button>
           )}
           {tab === 'crono' && <>
+            <button onClick={() => setVivoOpen(true)} className="btn-ghost" title="Ver en el mapa los vehículos que están en ruta ahora mismo">🔴 En vivo</button>
             {puedeEditar && <button onClick={() => generarAuto(true)} disabled={genBusy} className="btn-ghost" title="Sube las rutas de los FUEC vigentes (un servicio por día) para la próxima semana">{genBusy ? 'Generando…' : '⚙️ Generar automáticas'}</button>}
             <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
             {puedeEditar && <button onClick={() => setModalServ({})} className="btn-primary">+ Servicio</button>}
@@ -346,6 +372,48 @@ export default function PlanRodamiento() {
           onReprogramar={() => { const m = modalDet; setModalDet(null); reprogramarServicio(m) }}
           onEliminar={() => { const id = modalDet.id; setModalDet(null); borrarServicio(id) }} />
       )}
+      {vivoOpen && <ModalEnVivo vehiculos={vivos} onClose={() => setVivoOpen(false)} />}
+    </div>
+  )
+}
+
+// ---------- Seguimiento EN VIVO (mapa + lista de vehículos en ruta ahora) ----------
+function ModalEnVivo({ vehiculos = [], onClose }) {
+  const haceTxt = (min) => min == null ? 'sin señal' : (min <= 0 ? 'hace instantes' : min === 1 ? 'hace 1 min' : `hace ${min} min`)
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
+      <div className="card max-h-[92vh] w-full overflow-y-auto rounded-t-3xl p-4 sm:max-w-3xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-extrabold text-ink">🔴 En vivo</h2>
+            <p className="text-xs text-ink-soft">{vehiculos.length} vehículo(s) en ruta ahora · se actualiza cada 15 s</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm font-bold text-ink-soft hover:bg-cloud">✕</button>
+        </div>
+        {vehiculos.length === 0 ? (
+          <div className="grid h-[320px] place-items-center px-6 text-center text-sm text-ink-faint">
+            Ningún vehículo está transmitiendo su ubicación ahora.<br />Aparecerán aquí los que tengan un servicio <b>en curso</b> con la app abierta y el GPS activo.
+          </div>
+        ) : (
+          <>
+            <Suspense fallback={<div className="grid h-[380px] place-items-center text-sm text-ink-faint">Cargando mapa…</div>}>
+              <MapaEnVivo vehiculos={vehiculos} alto={380} />
+            </Suspense>
+            <div className="mt-3 flex flex-col gap-2">
+              {vehiculos.map((v) => (
+                <div key={v.id} className="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--app-surface-2)' }}>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-ink">🚐 {v.placa || 'Vehículo'} <span className="font-normal text-ink-soft">· {v.conductor || 'Sin conductor'}</span></p>
+                    <p className="truncate text-xs text-ink-soft">{v.ruta || ''}</p>
+                  </div>
+                  <span className={`flex-none rounded-full px-2.5 py-1 text-[11px] font-bold ${v.minutos != null && v.minutos <= 2 ? 'bg-mint-500/20 text-mint-600' : 'bg-amber-400/20 text-amber-700'}`}>{haceTxt(v.minutos)}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        <p className="mt-3 text-[11px] text-ink-faint">La ubicación llega solo mientras el conductor tiene la app abierta con el GPS encendido. Si bloquea el teléfono, se pausa.</p>
+      </div>
     </div>
   )
 }

@@ -1946,7 +1946,7 @@ export async function saveRodamiento(data) {
       const { id, ...ins } = p; return supabase.from('rodamiento').insert(nulls(ins)).select()
     }
     let { data: d, error } = await run(payload)
-    const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido', 'recorrido_gps', 'km_gps', 'fuec_id', 'auto', 'retorno_de']
+    const OPC = ['reprograma_de', 'km_inicial', 'km_final', 'km_recorrido', 'recorrido_gps', 'km_gps', 'fuec_id', 'auto', 'retorno_de', 'pos_actual']
     if (error && faltaCol(error) && OPC.some((c) => c in payload)) {
       const sinCol = { ...payload }; OPC.forEach((c) => delete sinCol[c])
       ;({ data: d, error } = await run(sinCol))
@@ -1973,6 +1973,31 @@ export async function saveRodamiento(data) {
 export async function deleteRodamiento(id) {
   if (isSupabaseConfigured) { const { error } = await supabase.from('rodamiento').delete().eq('id', id); if (error) throw error; return }
   lsSaveR(lsAllR().filter((r) => String(r.id) !== String(id)))
+}
+
+// SEGUIMIENTO EN VIVO -------------------------------------------------------
+// Guarda la última posición de una ruta en curso (ligero: solo pos_actual).
+// Se llama cada ~15 s desde la app del conductor. Nunca lanza error.
+export async function actualizarPosicionRuta(id, { lat, lng } = {}) {
+  if (!id || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return
+  const pos = { lat: +Number(lat).toFixed(6), lng: +Number(lng).toFixed(6), t: new Date().toISOString() }
+  if (isSupabaseConfigured) {
+    try { await supabase.from('rodamiento').update({ pos_actual: pos }).eq('id', id) } catch { /* noop */ }
+    return
+  }
+  try { const rows = lsAllR(); const i = rows.findIndex((r) => String(r.id) === String(id)); if (i >= 0) { rows[i].pos_actual = pos; lsSaveR(rows) } } catch { /* noop */ }
+}
+
+// Rutas EN CURSO ahora mismo (para el mapa "En vivo").
+export async function listRutasEnVivo({ empresaId = null } = {}) {
+  if (isSupabaseConfigured) {
+    let q = supabase.from('rodamiento').select('*').eq('estado', 'en_curso')
+    if (empresaId) q = q.eq('empresa_id', empresaId)
+    const { data, error } = await q
+    if (error) throw error
+    return data || []
+  }
+  return lsAllR().filter((r) => r.estado === 'en_curso' && (!empresaId || r.empresa_id === empresaId))
 }
 
 // ---- Festivos de Colombia (Ley 51 de 1983 "Emiliani") ----

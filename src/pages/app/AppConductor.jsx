@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
-import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, distanciaGps, distanciaMetros, generarRetorno, esAreaMetropolitana, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor } from '../../lib/db'
+import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, distanciaGps, distanciaMetros, generarRetorno, esAreaMetropolitana, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor, actualizarPosicionRuta } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
 const FuecForm = lazy(() => import('../FuecForm'))
@@ -764,6 +764,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
   const ahoraHHMM = new Date().toTimeString().slice(0, 5)
   const watchRef = useRef(null)
   const trackRef = useRef({ id: null, pts: [] })
+  const lastSentRef = useRef(0)   // última vez que se envió la posición en vivo
   const [kmVivo, setKmVivo] = useState('')   // km recorridos por GPS del servicio en curso (en vivo)
 
   const rangos = useMemo(() => {
@@ -802,11 +803,17 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
     if (!activo?.id || typeof navigator === 'undefined' || !navigator.geolocation) return
     const id = activo.id
     trackRef.current = { id, pts: leerTrack(id) }   // retoma lo ya grabado (si se reabrió la app)
+    lastSentRef.current = 0                          // fuerza enviar la posición en vivo de inmediato
     setKmVivo(distanciaGps(trackRef.current.pts))   // km ya acumulados (si se reabrió la app)
     const onPos = (pos) => {
       const c = pos && pos.coords
       if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) return
       const p = { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), t: Date.now() }
+      // Seguimiento EN VIVO: envía la posición al servidor como máximo cada 15 s.
+      if (p.t - (lastSentRef.current || 0) >= 15000) {
+        lastSentRef.current = p.t
+        actualizarPosicionRuta(id, p)
+      }
       const pts = trackRef.current.pts
       const last = pts[pts.length - 1]
       // Guarda un punto nuevo solo si se movió >20 m o pasaron >15 s (evita listas enormes).
