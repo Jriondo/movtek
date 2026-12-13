@@ -121,11 +121,19 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   }, [hijoActual, editando])
 
   const vehiculo = useMemo(() => vehiculos.find((v) => String(v.id) === String(form.vehiculo_id)), [vehiculos, form.vehiculo_id])
-  // Ciudades del catálogo ACTUALIZADO de Colombia + cualquier destino propio guardado en la base.
+  // Ciudades que salen en los menús de origen/destino.
+  // FUENTE ÚNICA = la "Matriz de destinos" (base de datos). Así, lo que la empresa
+  // borre o edite ahí se refleja aquí al instante y NO salen lugares repetidos.
+  // Solo si un departamento no tiene NINGÚN destino guardado se usa, como respaldo,
+  // el catálogo oficial de Colombia (para que el menú nunca quede vacío).
+  const normCiudad = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
   const ciudadesDe = (dep) => {
-    const base = (DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades) || []
-    const extra = destinos.filter((d) => d.departamento === dep).map((d) => d.nombre)
-    return Array.from(new Set([...base, ...extra]))
+    const propios = destinos.filter((d) => d.departamento === dep).map((d) => d.nombre)
+    const fuente = propios.length ? propios : ((DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades) || [])
+    // Quita repetidos (sin distinguir mayúsculas, tildes ni espacios) y ordena alfabéticamente.
+    const vistos = new Map()
+    for (const nombre of fuente) { const k = normCiudad(nombre); if (!vistos.has(k)) vistos.set(k, nombre) }
+    return [...vistos.values()].sort((a, b) => a.localeCompare(b, 'es'))
   }
 
   // El propietario solo puede usar sus propios vehículos (como propietario o tenedor).
