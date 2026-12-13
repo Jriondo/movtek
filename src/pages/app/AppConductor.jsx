@@ -1078,6 +1078,8 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
   const [busy, setBusy] = useState(false)
   const s = accion.servicio
   const metro = esAreaMetropolitana(s.destino) || esAreaMetropolitana(s.origen)
+  // Solo las rutas creadas por un FUEC preguntan por la ruta de regreso.
+  const esFuec = !!(s.fuec_id || s.auto)
 
   async function confirmar() {
     setErr('')
@@ -1085,8 +1087,8 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
     if (esTerminar) {
       if (huboNovedad === null) { setErr('Indica si hubo alguna novedad.'); return }
       if (huboNovedad && !novedad.trim()) { setErr('Describe la novedad que tuviste.'); return }
-      if (regreso === null) { setErr('Indica si hubo viaje de regreso.'); return }
-      if (regreso === true) {
+      if (esFuec && regreso === null) { setErr('Indica si esta ruta tiene ruta de regreso.'); return }
+      if (esFuec && regreso === true) {
         if (regMismoDia === null) { setErr('Indica si el regreso es el mismo día u otro día.'); return }
         if (regMismoDia === false) {
           if (!regFecha) { setErr('Elige la fecha del regreso.'); return }
@@ -1100,8 +1102,8 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
     setBusy(true)
     await onSave({
       motivo, novedad: huboNovedad ? novedad.trim() : '',
-      regreso: esTerminar ? !!regreso : undefined,
-      regresoFecha: (esTerminar && regreso) ? regresoFecha : undefined,
+      regreso: (esTerminar && esFuec) ? !!regreso : undefined,
+      regresoFecha: (esTerminar && esFuec && regreso) ? regresoFecha : undefined,
     })
     setBusy(false)
   }
@@ -1130,8 +1132,8 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
                 <textarea className="input mt-1 h-24" value={novedad} onChange={(e) => setNovedad(e.target.value)} placeholder="Ej. retraso por trancón, pasajero enfermo, vía cerrada…" />
               </div>
             )}
-            <div className="mt-4">
-              <label className="label">¿Hubo viaje de regreso?</label>
+            {esFuec && <div className="mt-4">
+              <label className="label">¿Esta ruta tiene ruta de regreso?</label>
               <div className="mt-1 flex gap-2">
                 <button type="button" onClick={() => setRegreso(false)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${regreso === false ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>No</button>
                 <button type="button" onClick={() => setRegreso(true)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${regreso === true ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>Sí</button>
@@ -1159,7 +1161,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
                   )}
                 </>
               )}
-            </div>
+            </div>}
           </>
         ) : (
           <div className="mt-4">
