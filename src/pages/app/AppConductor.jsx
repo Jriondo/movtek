@@ -833,12 +833,12 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
     if (r.estado === 'cancelado') return 'cancelado'
     return r.hora_final ? 'realizado' : 'pendiente'
   }
-  // ¿Ya empezó el servicio? (para no dejar "Terminé" antes de la hora de inicio)
+  // ¿Se puede iniciar? SOLO el mismo día de la ruta (ni antes ni después).
+  // Si tiene hora asignada, además debe haber llegado esa hora.
   const yaInicioServicio = (r) => {
+    if (r.fecha !== hoyISO) return false   // solo el mismo día
     const h = (r.hora_inicial || '').slice(0, 5)
     if (!h) return true
-    if (r.fecha < hoyISO) return true
-    if (r.fecha > hoyISO) return false
     return h <= ahoraHHMM
   }
 
@@ -986,7 +986,13 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
                           style={{ background: 'linear-gradient(135deg,rgb(var(--brand-400)),rgb(var(--brand-400)))', color: 'var(--on-brand-400)' }}>▶ Iniciar</button>
                         <button onClick={() => setAccion({ tipo: 'cancelar', servicio: r })} className="flex-1 rounded-lg py-2 text-xs font-extrabold text-white" style={{ background: '#7a2e2e' }}>✕ No pude</button>
                       </div>
-                      {!puedeIniciar && hora && <p className="mt-1 text-[10px] font-semibold" style={{ color: '#b45309' }}>⏳ Podrás iniciar a partir de las {hora}{r.fecha > hoyISO ? ` del ${fechaCorta(r.fecha)}` : ''}.</p>}
+                      {!puedeIniciar && (
+                        <p className="mt-1 text-[10px] font-semibold" style={{ color: '#b45309' }}>
+                          {r.fecha > hoyISO ? `⏳ Esta ruta es del ${fechaCorta(r.fecha)}. Solo podrás iniciarla ese día.`
+                            : r.fecha < hoyISO ? `⏳ Esta ruta era del ${fechaCorta(r.fecha)}; ya pasó el día.`
+                            : `⏳ Podrás iniciar a partir de las ${hora}.`}
+                        </p>
+                      )}
                     </>
                   )
                 })()}
