@@ -497,10 +497,12 @@ function DetalleContenido({ s, servPorId = {} }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-xl font-extrabold leading-tight text-ink">
-            {s.empresa_cliente || 'Servicio'}<span className="text-ink-faint"> · </span><span className="text-ink-soft">{(s.origen || '—')} → {(s.destino || '—')}</span>
+            {s.placa || 'Servicio'}
+            {(s.empresa_cliente || s.origen) && <span className="text-ink-faint"> · </span>}
+            <span className="text-ink-soft">{[s.empresa_cliente, s.origen].filter(Boolean).join(' · ')}</span>
           </h2>
           <p className="mt-0.5 text-xs text-ink-soft">
-            Servicio del {fechaCorta(s.fecha)}{s.placa ? ` · ${s.placa}` : ''}{s.auto ? ' · contrato FUEC' : ''}
+            Servicio del {fechaCorta(s.fecha)}{s.auto ? ' · contrato FUEC' : ''}
           </p>
           {s.ruta && <p className="text-xs text-ink-faint">{s.ruta}</p>}
           {s.auto && <span className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-brand-600" style={{ background: 'rgba(var(--brand-400), .18)' }}>⚙️ Ruta automática (FUEC)</span>}
