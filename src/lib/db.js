@@ -2147,15 +2147,29 @@ export async function generarRodamientoAutomatico({ empresaId = null, dias = 14 
 // origen/destino; pero si el destino es un Área Metropolitana, mantiene el mismo
 // inicio (ciudad) y destino (área metropolitana), igual que la ida.
 // No duplica: si ya existe un regreso de este servicio, no crea otro.
-export async function generarRetorno(servicio) {
+export async function generarRetorno(servicio, { fecha = null } = {}) {
   if (!servicio || !servicio.id) return null
-  const existentes = await listRodamiento({ empresaId: servicio.empresa_id, desde: servicio.fecha, hasta: servicio.fecha }).catch(() => [])
+  const fechaReg = fecha || servicio.fecha
+  const existentes = await listRodamiento({ empresaId: servicio.empresa_id, desde: fechaReg, hasta: fechaReg }).catch(() => [])
+  // No duplica: si ya existe un regreso de este servicio en esa fecha, no crea otro.
   if (existentes.some((r) => String(r.retorno_de) === String(servicio.id))) return null
+  // Si el regreso es en OTRO día y ese día ya tiene una ruta PROGRAMADA (no iniciada)
+  // del mismo FUEC/vehículo, se elimina para reemplazarla por la de regreso.
+  if (fechaReg !== servicio.fecha) {
+    const aReemplazar = existentes.filter((r) =>
+      String(r.id) !== String(servicio.id)
+      && !r.retorno_de
+      && (r.estado === 'programado' || !r.estado)
+      && !(r.hora_inicio && String(r.hora_inicio).trim())
+      && (servicio.fuec_id ? String(r.fuec_id) === String(servicio.fuec_id) : String(r.vehiculo_id) === String(servicio.vehiculo_id))
+    )
+    for (const r of aReemplazar) { await deleteRodamiento(r.id).catch(() => {}) }
+  }
   const metro = esAreaMetropolitana(servicio.destino) || esAreaMetropolitana(servicio.origen)
   const origen = metro ? (servicio.origen || '') : (servicio.destino || '')
   const destino = metro ? (servicio.destino || '') : (servicio.origen || '')
   const nuevo = {
-    empresa_id: servicio.empresa_id, fecha: servicio.fecha,
+    empresa_id: servicio.empresa_id, fecha: fechaReg,
     placa: servicio.placa || '', vehiculo_id: servicio.vehiculo_id || null,
     conductor_id: servicio.conductor_id || null, conductor_nombre: servicio.conductor_nombre || '',
     ruta: (origen && destino) ? `${origen} - ${destino} (regreso)` : `${servicio.ruta || 'Servicio'} (regreso)`,

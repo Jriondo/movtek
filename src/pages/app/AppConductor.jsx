@@ -858,7 +858,7 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
     }
   }
 
-  async function guardarAccion({ motivo, novedad, regreso }) {
+  async function guardarAccion({ motivo, novedad, regreso, regresoFecha }) {
     const s = accion.servicio
     try {
       if (accion.tipo === 'terminar') {
@@ -876,11 +876,13 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
           recorrido_gps: track.length ? track : null, km_gps: kmGps === '' ? null : kmGps,
         })
         limpiarTrack(s.id); trackRef.current = { id: null, pts: [] }; setKmVivo('')
-        // Si el conductor indicó que hubo viaje de regreso, se genera la ruta de vuelta.
+        // Si el conductor indicó que hubo viaje de regreso, se genera la ruta de vuelta
+        // en el mismo día o en la fecha que haya elegido (reemplazando la que hubiera ese día).
         if (regreso) {
           try {
-            const nr = await generarRetorno(s)
-            if (!nr) alert('El servicio se terminó. No se creó la ruta de regreso (ya existía una).')
+            const nr = await generarRetorno(s, { fecha: regresoFecha || s.fecha })
+            if (!nr) alert('El servicio se terminó. No se creó la ruta de regreso (ya existía una en esa fecha).')
+            else if (regresoFecha && regresoFecha !== s.fecha) alert('✓ Ruta de regreso creada para el ' + regresoFecha + '.')
           } catch (e) {
             alert('El servicio se terminó, pero NO se pudo crear la ruta de regreso.\n' + (e?.message || 'Revisa tu conexión.'))
           }
@@ -996,34 +998,69 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       )}
 
       {accion && <ModalAccionServicio accion={accion} onClose={() => setAccion(null)} onSave={guardarAccion} />}
-      {verMapa && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-black/60 sm:place-items-center" onClick={() => setVerMapa(null)}>
-          <div className="w-full rounded-t-3xl bg-white p-4 sm:max-w-lg sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="truncate font-display text-base font-extrabold text-ink">🗺️ {verMapa.ruta || 'Recorrido'}</h2>
-                <p className="text-xs text-ink-soft">{fechaCorta(verMapa.fecha)}{verMapa.km_gps != null && verMapa.km_gps !== '' ? ` · ${Number(verMapa.km_gps).toLocaleString('es-CO')} km por GPS` : ''}</p>
-              </div>
-              <button onClick={() => setVerMapa(null)} className="rounded-lg px-3 py-1.5 text-sm font-bold text-ink-soft hover:bg-cloud">✕</button>
-            </div>
-            <Suspense fallback={<div className="grid h-[280px] place-items-center text-sm text-ink-faint">Cargando mapa…</div>}>
-              <MapaRecorrido puntos={verMapa.recorrido_gps || []} alto={300} />
-            </Suspense>
-            <p className="mt-2 text-[11px] text-ink-faint">Línea trazada con los puntos GPS del celular durante el servicio. La distancia es una estimación.</p>
-          </div>
-        </div>
-      )}
+      {verMapa && <ModalDetalleRuta ruta={verMapa} onClose={() => setVerMapa(null)} />}
     </div>
   )
 }
 
 // Modal del conductor: terminar servicio (hora fin) o cancelar con motivo.
+// Detalle de una ruta en el teléfono: tarjeta con mapa del recorrido + recuadros
+// (km por GPS, duración, inició, terminó), igual que en la plataforma.
+function ModalDetalleRuta({ ruta, onClose }) {
+  const pts = ruta.recorrido_gps || []
+  const fechaCorta = (iso) => { try { return new Date(iso + 'T12:00:00').toLocaleDateString('es', { weekday: 'short', day: '2-digit', month: 'short' }) } catch { return iso || '' } }
+  const km = ruta.km_recorrido != null && ruta.km_recorrido !== '' ? ruta.km_recorrido : ruta.km_gps
+  const fmtKm = (km != null && km !== '') ? `${Number(km).toLocaleString('es-CO')} km` : '—'
+  const dur = ruta.tiempo || tiempoRecorrido(ruta.hora_inicio, ruta.hora_final) || '—'
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-end bg-black/60 sm:place-items-center" onClick={onClose}>
+      <div className="w-full rounded-t-3xl p-4 sm:max-w-lg sm:rounded-3xl" style={{ background: 'var(--app-surface)', color: 'var(--app-text)' }} onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-lg font-extrabold">🗺️ {ruta.ruta || 'Recorrido'}</h2>
+            <p className="text-xs capitalize" style={{ color: 'var(--app-text-soft)' }}>{fechaCorta(ruta.fecha)}{ruta.turno ? ` · turno ${ruta.turno}` : ''}</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm font-bold" style={{ color: 'var(--app-text-soft)' }}>✕</button>
+        </div>
+        <div className="relative overflow-hidden rounded-2xl">
+          {pts.length > 0 && (
+            <span className="absolute left-3 top-3 z-[500] rounded-full px-2.5 py-1 text-[11px] font-bold text-white" style={{ background: 'rgba(16,185,129,.95)' }}>● Recorrido grabado</span>
+          )}
+          <Suspense fallback={<div className="grid h-[240px] place-items-center text-sm" style={{ color: 'var(--app-text-soft)' }}>Cargando mapa…</div>}>
+            {pts.length > 0
+              ? <MapaRecorrido puntos={pts} alto={240} />
+              : <div className="grid h-[240px] place-items-center px-6 text-center text-sm" style={{ background: 'var(--app-surface-2)', color: 'var(--app-text-soft)' }}>Sin recorrido grabado. Se dibuja cuando se hace el servicio con el GPS del celular activo.</div>}
+          </Suspense>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <TileApp label="KM POR GPS" valor={fmtKm} />
+          <TileApp label="DURACIÓN" valor={dur} />
+          <TileApp label="INICIÓ" valor={ruta.hora_inicio || '—'} />
+          <TileApp label="TERMINÓ" valor={ruta.hora_final || '—'} />
+        </div>
+        <p className="mt-3 text-[11px]" style={{ color: 'var(--app-text-soft)' }}>Línea trazada con los puntos GPS del celular durante el servicio. La distancia es una estimación.</p>
+      </div>
+    </div>
+  )
+}
+
+function TileApp({ label, valor }) {
+  return (
+    <div className="rounded-xl p-3" style={{ background: 'var(--app-surface-2)' }}>
+      <p className="text-[10px] font-bold tracking-wide" style={{ color: 'var(--app-text-soft)' }}>{label}</p>
+      <p className="mt-0.5 font-display text-lg font-extrabold tabular-nums">{valor}</p>
+    </div>
+  )
+}
+
 function ModalAccionServicio({ accion, onClose, onSave }) {
   const esTerminar = accion.tipo === 'terminar'
   const [motivo, setMotivo] = useState('')
   const [huboNovedad, setHuboNovedad] = useState(null)   // null | true | false
   const [novedad, setNovedad] = useState('')
   const [regreso, setRegreso] = useState(null)   // null | true | false
+  const [regMismoDia, setRegMismoDia] = useState(null) // null | true | false
+  const [regFecha, setRegFecha] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const s = accion.servicio
@@ -1031,10 +1068,19 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
 
   async function confirmar() {
     setErr('')
+    let regresoFecha = s.fecha
     if (esTerminar) {
       if (huboNovedad === null) { setErr('Indica si hubo alguna novedad.'); return }
       if (huboNovedad && !novedad.trim()) { setErr('Describe la novedad que tuviste.'); return }
       if (regreso === null) { setErr('Indica si hubo viaje de regreso.'); return }
+      if (regreso === true) {
+        if (regMismoDia === null) { setErr('Indica si el regreso es el mismo día u otro día.'); return }
+        if (regMismoDia === false) {
+          if (!regFecha) { setErr('Elige la fecha del regreso.'); return }
+          if (regFecha < s.fecha) { setErr('La fecha del regreso no puede ser antes de la ida.'); return }
+          regresoFecha = regFecha
+        }
+      }
     } else {
       if (!motivo.trim()) { setErr('El motivo es obligatorio para marcar "No pude".'); return }
     }
@@ -1042,6 +1088,7 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
     await onSave({
       motivo, novedad: huboNovedad ? novedad.trim() : '',
       regreso: esTerminar ? !!regreso : undefined,
+      regresoFecha: (esTerminar && regreso) ? regresoFecha : undefined,
     })
     setBusy(false)
   }
@@ -1077,11 +1124,27 @@ function ModalAccionServicio({ accion, onClose, onSave }) {
                 <button type="button" onClick={() => setRegreso(true)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${regreso === true ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>Sí</button>
               </div>
               {regreso === true && (
-                <p className="mt-1 text-[11px] text-ink-faint">
-                  {metro
-                    ? <>Se creará la ruta de regreso con el <b>mismo inicio y destino</b> (destino área metropolitana).</>
-                    : <>Se creará la ruta de regreso <b>invirtiendo</b> origen y destino, lista para iniciar.</>}
-                </p>
+                <>
+                  <p className="mt-1 text-[11px] text-ink-faint">
+                    {metro
+                      ? <>Se creará la ruta de regreso con el <b>mismo inicio y destino</b> (destino área metropolitana).</>
+                      : <>Se creará la ruta de regreso <b>invirtiendo</b> origen y destino, lista para iniciar.</>}
+                  </p>
+                  <div className="mt-3">
+                    <label className="label">¿El regreso es el mismo día u otro día?</label>
+                    <div className="mt-1 flex gap-2">
+                      <button type="button" onClick={() => setRegMismoDia(true)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${regMismoDia === true ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>Mismo día</button>
+                      <button type="button" onClick={() => setRegMismoDia(false)} className={`flex-1 rounded-lg py-2 text-sm font-bold ${regMismoDia === false ? 'bg-brand-600 text-white' : 'bg-cloud text-ink-soft'}`}>Otro día</button>
+                    </div>
+                  </div>
+                  {regMismoDia === false && (
+                    <div className="mt-3">
+                      <label className="label">Fecha del regreso</label>
+                      <input type="date" className="input mt-1" min={s.fecha} value={regFecha} onChange={(e) => setRegFecha(e.target.value)} />
+                      <p className="mt-1 text-[11px] text-ink-faint">Si ese día ya hay una ruta programada de este FUEC, se reemplaza por la de regreso.</p>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </>
