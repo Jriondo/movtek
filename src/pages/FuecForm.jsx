@@ -355,6 +355,10 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
           alert(`✓ Se generaron ${r.creadas} ruta(s) automática(s) en el plan de rodamiento${salt ? ` (se saltaron ${salt})` : ''}.`)
         } else if (r.duplicadas > 0 && !r.sinPatron) {
           alert('Las rutas de este FUEC ya estaban generadas en el plan de rodamiento.')
+        } else if (r.excluido) {
+          alert('FUEC guardado. No se generaron rutas automáticas porque el vehículo está marcado como "excluir de rutas automáticas".')
+        } else if (r.sinPatron) {
+          alert('FUEC guardado. No se generaron rutas automáticas: el contrato del cliente no tiene activado el "Rodamiento automático" o no tiene los días de operación configurados. Actívalo en Clientes (contrato maestro).')
         }
       } catch { /* la generación es un extra: nunca bloquea el FUEC */ }
       if (onDone) { onDone(saved.id, { imprimir: irAImprimir }); return }
