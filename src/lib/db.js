@@ -2074,7 +2074,13 @@ export async function crearRutaInicioFuec(fuec, { vehiculo = null } = {}) {
     origen, destino, empresa_cliente: fuec.contratante_nombre || '', descripcion: '',
     tipo: 'fijo', estado: 'programado', fuec_id: fuec.id, auto: true,
   }
-  try { await saveRodamiento(fila); res.creadas = 1 }
+  try {
+    await saveRodamiento(fila); res.creadas = 1
+    // Avisa al conductor que tiene una ruta nueva (push + correo). No bloquea.
+    if (fila.conductor_id) {
+      notificarRutaNueva({ conductorId: fila.conductor_id, empresaId: fila.empresa_id, cantidad: 1, fecha: fila.fecha }).catch(() => {})
+    }
+  }
   catch (e) { res.errores = 1; res.ultimoError = e?.message || String(e) }
   return res
 }
