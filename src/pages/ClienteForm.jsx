@@ -88,8 +88,14 @@ export default function ClienteForm() {
   }
 
   async function grabar() {
-    const req = [['tipo_identificacion', 'Tipo de identificación'], ['documento', 'Documento']]
-    req.push(esJuridica ? ['compania', 'Compañía'] : ['nombres', 'Nombres'])
+    // El contrato "GRUPO ESPECÍFICO DE PERSONAS O PARTICULARES" es un comodín para
+    // particulares/ocasionales: no exige ningún dato (puede quedar vacío).
+    const esParticular = form.es_grupo_especifico
+      || (form.compania || '').toUpperCase().includes('GRUPO ESPECÍFICO DE PERSONAS O PARTICULARES')
+    const req = esParticular
+      ? []
+      : [['tipo_identificacion', 'Tipo de identificación'], ['documento', 'Documento'],
+         esJuridica ? ['compania', 'Compañía'] : ['nombres', 'Nombres']]
     const falt = faltantes(form, req)
     if (falt.length) { setTab(0); setMsg(mensajeFaltantes(falt)); return }
     if (editando && !window.confirm('¿Estás seguro de guardar los cambios?')) return
