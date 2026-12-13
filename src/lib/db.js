@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabase'
-import { catalogoDestinos, AREAS_METROPOLITANAS } from './colombia'
+import { catalogoDestinos, AREAS_METROPOLITANAS, claveCiudad, nombrePreferidoCiudad } from './colombia'
 import { normalizarPreguntas } from './preoperacional'
 import { subirFirma, subirLogo, esDataUrl } from './storage'
 import { descargarExcel } from './excel'
@@ -1123,15 +1123,21 @@ export async function limpiarAreasMetroEspecificas() {
 // mayúsculas, tildes ni espacios). Conserva uno por grupo (prefiere el activo) y
 // borra los demás. Devuelve cuántos borró.
 export async function eliminarDestinosDuplicados() {
-  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
-  const clave = (r) => `${r.departamento}||${norm(r.nombre)}`
+  const clave = (r) => `${r.departamento}||${claveCiudad(r.nombre)}`
   const idsABorrar = (lista) => {
     const grupos = new Map()
     for (const r of lista) { const k = clave(r); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r) }
     const borrar = []
     for (const g of grupos.values()) {
       if (g.length < 2) continue
-      g.sort((a, b) => (a.estado === 'inactivo' ? 1 : 0) - (b.estado === 'inactivo' ? 1 : 0)) // conserva un activo
+      g.sort((a, b) => {
+        const act = (a.estado === 'inactivo' ? 1 : 0) - (b.estado === 'inactivo' ? 1 : 0) // conserva un activo
+        if (act) return act
+        // a igualdad, conserva el que ya está escrito con el nombre preferido
+        const pa = nombrePreferidoCiudad(a.nombre) === a.nombre ? 0 : 1
+        const pb = nombrePreferidoCiudad(b.nombre) === b.nombre ? 0 : 1
+        return pa - pb
+      })
       for (const r of g.slice(1)) borrar.push(r.id)
     }
     return borrar

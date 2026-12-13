@@ -60,3 +60,51 @@ export function catalogoDestinos() {
 }
 
 export const DEPARTAMENTOS_NOMBRES = DEPARTAMENTOS.map((d) => d.nombre)
+
+// ---------------------------------------------------------------------------
+// VARIANTES DE ESCRITURA DEL MISMO MUNICIPIO (lista revisada a mano).
+// Cada grupo reúne distintas formas de escribir UN mismo lugar; se consideran
+// iguales para no repetirlo en los menús. La PRIMERA de cada grupo es la forma
+// PREFERIDA (la que se muestra). Solo se incluyen casos verificados: NO junta
+// municipios distintos que se escriben parecido (p. ej. "Tasco" ≠ "Taxco").
+export const CIUDADES_EQUIVALENTES = [
+  ['Mompós', 'Mompox', 'Santa Cruz de Mompox'],                 // Bolívar
+  ['Cartagena', 'Cartagena de Indias'],                          // Bolívar
+  ['Tumaco', 'San Andrés de Tumaco'],                            // Nariño
+  ['Donmatías', 'Don Matías'],                                   // Antioquia
+  ['Güicán', 'Güicán de la Sierra'],                             // Boyacá
+  ['Barranquilla', 'Barranquilla D.E.'],                         // Atlántico
+  ['Santa Marta', 'Santa Marta D.T.C.H.'],                       // Magdalena
+  ['Bogotá D.C.', 'Bogotá', 'Bogotá DC', 'Santafé de Bogotá'],  // Bogotá D.C.
+]
+
+const _normCiudad = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+// variante normalizada -> clave canónica (normalizada de la forma preferida)
+const _ALIAS_CIUDAD = (() => {
+  const m = new Map()
+  for (const grupo of CIUDADES_EQUIVALENTES) {
+    const canon = _normCiudad(grupo[0])
+    for (const v of grupo) m.set(_normCiudad(v), canon)
+  }
+  return m
+})()
+
+// clave canónica -> nombre preferido (bien escrito) del grupo
+const _PREF_CIUDAD = (() => {
+  const m = new Map()
+  for (const grupo of CIUDADES_EQUIVALENTES) m.set(_normCiudad(grupo[0]), grupo[0])
+  return m
+})()
+
+// Clave única de una ciudad: ignora mayúsculas/tildes/espacios Y junta las
+// variantes de escritura del mismo municipio (Mompós = Mompox = Santa Cruz de Mompox).
+export function claveCiudad(nombre) {
+  const n = _normCiudad(nombre)
+  return _ALIAS_CIUDAD.get(n) || n
+}
+
+// Nombre preferido para mostrar (si la ciudad tiene una forma oficial elegida).
+export function nombrePreferidoCiudad(nombre) {
+  return _PREF_CIUDAD.get(claveCiudad(nombre)) || nombre
+}

@@ -8,7 +8,7 @@ import {
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
-import { DEPARTAMENTOS_NOMBRES, DEPARTAMENTOS } from '../lib/colombia'
+import { DEPARTAMENTOS_NOMBRES, DEPARTAMENTOS, claveCiudad, nombrePreferidoCiudad } from '../lib/colombia'
 import { validarFuec, documentosVehiculo } from '../lib/fuecValidacion'
 import { generarNumeroFuec } from '../lib/fuecNumero'
 import FechaInput from '../components/FechaInput'
@@ -126,13 +126,13 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // borre o edite ahí se refleja aquí al instante y NO salen lugares repetidos.
   // Solo si un departamento no tiene NINGÚN destino guardado se usa, como respaldo,
   // el catálogo oficial de Colombia (para que el menú nunca quede vacío).
-  const normCiudad = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
   const ciudadesDe = (dep) => {
     const propios = destinos.filter((d) => d.departamento === dep).map((d) => d.nombre)
     const fuente = propios.length ? propios : ((DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades) || [])
-    // Quita repetidos (sin distinguir mayúsculas, tildes ni espacios) y ordena alfabéticamente.
+    // Quita repetidos (ignora mayúsculas/tildes/espacios y junta variantes del mismo
+    // municipio: Mompós/Mompox), muestra la forma preferida y ordena alfabéticamente.
     const vistos = new Map()
-    for (const nombre of fuente) { const k = normCiudad(nombre); if (!vistos.has(k)) vistos.set(k, nombre) }
+    for (const nombre of fuente) { const k = claveCiudad(nombre); if (!vistos.has(k)) vistos.set(k, nombrePreferidoCiudad(nombre)) }
     return [...vistos.values()].sort((a, b) => a.localeCompare(b, 'es'))
   }
 

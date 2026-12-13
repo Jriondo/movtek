@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { listDestinos, saveDestino, deleteDestino, contarDestinos, importarCatalogoDestinos, limpiarAreasMetroEspecificas, eliminarDestinosDuplicados } from '../lib/db'
-import { DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
+import { DEPARTAMENTOS_NOMBRES, claveCiudad } from '../lib/colombia'
 import { useAuth } from '../context/AuthContext'
 
 // Módulo — Matriz de destinos (ciudades de Colombia por departamento).
@@ -16,13 +16,13 @@ export default function MatrizDestinos() {
   const [limpiando, setLimpiando] = useState(false)
   const prep = useRef(false)
 
-  // Quita repetidos de una lista (mismo nombre sin distinguir tildes/mayúsculas/espacios);
-  // conserva el activo. Sirve para que la tabla NO muestre lugares iguales.
-  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
+  // Quita repetidos de una lista: ignora tildes/mayúsculas/espacios Y junta variantes del
+  // mismo municipio (Mompós = Mompox); conserva el activo. Sirve para que la tabla NO
+  // muestre lugares iguales.
   function sinRepetidos(lista) {
     const vistos = new Map()
     for (const r of lista) {
-      const k = norm(r.nombre)
+      const k = claveCiudad(r.nombre)
       const prevo = vistos.get(k)
       if (!prevo) vistos.set(k, r)
       else if (prevo.estado === 'inactivo' && r.estado !== 'inactivo') vistos.set(k, r) // prefiere el activo
@@ -79,8 +79,8 @@ export default function MatrizDestinos() {
   async function agregar() {
     const nombre = nuevo.nombre.trim()
     if (!nombre) return
-    // No permitir agregar un lugar que ya existe en este departamento.
-    if (rows.some((r) => norm(r.nombre) === norm(nombre))) {
+    // No permitir agregar un lugar que ya existe en este departamento (incluye variantes).
+    if (rows.some((r) => claveCiudad(r.nombre) === claveCiudad(nombre))) {
       setError(`"${nombre}" ya existe en ${departamento}.`)
       return
     }
@@ -117,9 +117,11 @@ export default function MatrizDestinos() {
               {limpiando ? 'Limpiando…' : '🧹 Quitar repetidos'}
             </button>
           )}
-          <button onClick={actualizarCatalogo} disabled={importando} className="btn-ghost" title="Agrega todos los municipios que falten (no duplica)">
-            {importando ? 'Actualizando…' : '⬆️ Actualizar catálogo Colombia'}
-          </button>
+          {esAdmin && (
+            <button onClick={actualizarCatalogo} disabled={importando} className="btn-ghost" title="Agrega todos los municipios que falten (no duplica). Solo superadministrador.">
+              {importando ? 'Actualizando…' : '⬆️ Actualizar catálogo Colombia'}
+            </button>
+          )}
         </div>
       </div>
 
