@@ -102,9 +102,8 @@ export default function PlanRodamiento() {
     if (manual) {
       if (!r) alert('No se pudo generar las rutas automáticas. Inténtalo de nuevo.')
       else alert(
-        `Rutas automáticas:\n• ${r.creadas} ruta(s) nueva(s)\n• ${r.duplicadas} ya estaban generadas` +
-        (r.excluidos ? `\n• ${r.excluidos} FUEC con vehículo excluido` : '') +
-        (r.sinPatron ? `\n• ${r.sinPatron} FUEC sin contrato automático o sin días configurados` : '')
+        `Rutas automáticas (próximas 2 semanas):\n• ${r.creadas} ruta(s) nueva(s)\n• ${r.duplicadas} ya estaban generadas` +
+        (r.excluidos ? `\n• ${r.excluidos} FUEC con vehículo excluido` : '')
       )
     }
     if (r && r.creadas > 0) cargarServicios()
@@ -227,7 +226,7 @@ export default function PlanRodamiento() {
             </button>
           )}
           {tab === 'crono' && <>
-            {puedeEditar && <button onClick={() => generarAuto(true)} disabled={genBusy} className="btn-ghost" title="Crear las rutas de los FUEC (contratos con rodamiento automático) para las próximas 2 semanas">{genBusy ? 'Generando…' : '⚙️ Generar automáticas'}</button>}
+            {puedeEditar && <button onClick={() => generarAuto(true)} disabled={genBusy} className="btn-ghost" title="Sube las rutas de los FUEC vigentes (un servicio por día) para las próximas 2 semanas">{genBusy ? 'Generando…' : '⚙️ Generar automáticas'}</button>}
             <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
             {puedeEditar && <button onClick={() => setModalServ({})} className="btn-primary">+ Servicio</button>}
           </>}

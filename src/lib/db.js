@@ -2070,8 +2070,11 @@ export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehicul
   let cli = cliente
   if (!cli && fuec.cliente_id) cli = await getCliente(fuec.cliente_id).catch(() => null)
   const dias = Array.isArray(cli?.dias_operacion) ? cli.dias_operacion.map(Number) : []
-  if (!cli || !cli.rodamiento_auto || !dias.length) { res.sinPatron = true; return res }
-  const trabajaFestivos = !!cli.trabaja_festivos
+  // Si el contrato define un patrón (rodamiento_auto + días), se respeta.
+  // Si NO, se asume TODOS los días: así todo FUEC de varios días sube su ruta cada día.
+  const tienePatron = !!(cli && cli.rodamiento_auto && dias.length)
+  const diasEfectivos = tienePatron ? dias : [0, 1, 2, 3, 4, 5, 6]
+  const trabajaFestivos = tienePatron ? !!cli.trabaja_festivos : true
 
   const itin = (fuec.itinerarios || [])[0] || {}
   const origen = itin.ciudad_origen || ''
@@ -2092,7 +2095,7 @@ export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehicul
     guard++
     const iso = fechaLocalISO(d)
     const dow = d.getDay() // 0 Dom .. 6 Sáb
-    if (!dias.includes(dow)) res.noLaborables++
+    if (!diasEfectivos.includes(dow)) res.noLaborables++
     else if (!trabajaFestivos && esFestivoColombia(iso)) res.festivos++
     else if (yaFuec.has(iso)) res.duplicadas++
     else {
