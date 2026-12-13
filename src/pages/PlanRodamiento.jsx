@@ -50,6 +50,8 @@ export default function PlanRodamiento() {
   const { esPropietario, propietarioId, esAdmin, esOperativo, rol } = useAuth()
   // Solo operativo y administradores pueden crear/editar; los demás solo ven.
   const puedeEditar = esAdmin || esOperativo || rol === 'admin_empresa'
+  // Eliminar rutas: superadministrador y administrador de la empresa.
+  const puedeEliminar = esAdmin || rol === 'admin_empresa'
   const [tab, setTab] = useState('crono')
   const [periodo, setPeriodo] = useState('mes')
   const [fIni, setFIni] = useState(() => rangoPreset('mes')[0])
@@ -312,7 +314,7 @@ export default function PlanRodamiento() {
                   {sel ? (
                     <div className="card p-5 md:sticky md:top-4">
                       <DetalleContenido s={sel} servPorId={servPorId} />
-                      <AccionesDetalle s={sel} puedeEditar={puedeEditar} esAdmin={esAdmin}
+                      <AccionesDetalle s={sel} puedeEditar={puedeEditar} puedeEliminar={puedeEliminar}
                         yaReprog={reprogramadas.has(String(sel.id))} descartada={esDescartada(sel)}
                         onEditar={() => setModalServ(sel)} onReprogramar={() => reprogramarServicio(sel)} onEliminar={() => borrarServicio(sel.id)} />
                     </div>
@@ -337,7 +339,7 @@ export default function PlanRodamiento() {
           onClose={() => setModalRuta(null)} onSaved={() => { setModalRuta(null); cargarBase() }} />
       )}
       {modalDet && (
-        <ModalDetalleServicio s={modalDet} puedeEditar={puedeEditar} esAdmin={esAdmin} servPorId={servPorId}
+        <ModalDetalleServicio s={modalDet} puedeEditar={puedeEditar} puedeEliminar={puedeEliminar} servPorId={servPorId}
           yaReprog={reprogramadas.has(String(modalDet.id))} descartada={esDescartada(modalDet)}
           onClose={() => setModalDet(null)}
           onEditar={() => { const m = modalDet; setModalDet(null); setModalServ(m) }}
@@ -495,7 +497,7 @@ function DetalleContenido({ s, servPorId = {} }) {
 }
 
 // ---------- Acciones del detalle (editar / reprogramar / eliminar). SIN iniciar/finalizar (app). ----------
-function AccionesDetalle({ s, puedeEditar, esAdmin, yaReprog = false, descartada = false, onEditar, onReprogramar, onEliminar }) {
+function AccionesDetalle({ s, puedeEditar, puedeEliminar, yaReprog = false, descartada = false, onEditar, onReprogramar, onEliminar }) {
   const cancelado = s.estado === 'cancelado'
   const realizado = !cancelado && !!s.hora_final
   const puedeReprog = puedeEditar && cancelado && !yaReprog && !descartada
@@ -510,19 +512,19 @@ function AccionesDetalle({ s, puedeEditar, esAdmin, yaReprog = false, descartada
       <div className="flex flex-wrap gap-2">
         {puedeReprog && <button onClick={onReprogramar} className="flex-1 rounded-xl bg-brand-500 py-2 text-sm font-bold text-white hover:bg-brand-600">🔁 Reprogramar</button>}
         {puedeEditarDatos && <button onClick={onEditar} className="flex-1 rounded-xl border py-2 text-sm font-bold text-brand-600 hover:bg-brand-50" style={{ borderColor: 'var(--app-line)' }}>✎ Editar datos</button>}
-        {esAdmin && <button onClick={onEliminar} className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10" title="Eliminar (solo superadministrador)">🗑️</button>}
+        {puedeEliminar && <button onClick={onEliminar} className="flex-none rounded-xl border border-coral-400 px-4 py-2 text-sm font-bold text-coral-500 hover:bg-coral-400/10" title="Eliminar ruta">🗑️ Eliminar</button>}
       </div>
     </div>
   )
 }
 
 // ---------- Modal del detalle (solo celular: el escritorio usa el panel lateral) ----------
-function ModalDetalleServicio({ s, puedeEditar, esAdmin, servPorId, yaReprog, descartada, onClose, onEditar, onReprogramar, onEliminar }) {
+function ModalDetalleServicio({ s, puedeEditar, puedeEliminar, servPorId, yaReprog, descartada, onClose, onEditar, onReprogramar, onEliminar }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 p-0 sm:place-items-center sm:p-4" onClick={onClose}>
       <div className="card max-h-[92vh] w-full overflow-y-auto rounded-t-3xl p-5 sm:max-w-lg sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <DetalleContenido s={s} servPorId={servPorId} />
-        <AccionesDetalle s={s} puedeEditar={puedeEditar} esAdmin={esAdmin} yaReprog={yaReprog} descartada={descartada}
+        <AccionesDetalle s={s} puedeEditar={puedeEditar} puedeEliminar={puedeEliminar} yaReprog={yaReprog} descartada={descartada}
           onEditar={onEditar} onReprogramar={onReprogramar} onEliminar={onEliminar} />
         <button onClick={onClose} className="mt-2 w-full rounded-xl py-2 text-sm font-bold text-ink-soft" style={{ background: 'var(--app-surface-2)' }}>Cerrar</button>
       </div>
