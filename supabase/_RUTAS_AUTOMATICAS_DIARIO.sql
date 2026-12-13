@@ -4,8 +4,10 @@
 --  Hace que el plan de rodamiento se llene SOLO, todos los días,
 --  aunque nadie abra la plataforma:
 --
---   1) Crea la ruta de cada FUEC vigente para los próximos 14 días
---      (un servicio por día). Si el contrato del cliente define
+--   1) Crea la ruta de cada FUEC vigente para la próxima SEMANA
+--      (7 días, un servicio por día). Así un FUEC de un mes se va
+--      subiendo semana por semana, no todo de una vez.
+--      Si el contrato del cliente define
 --      días de operación + "rodamiento automático", respeta ese
 --      patrón; si no, se asume TODOS los días. No duplica.
 --
@@ -101,7 +103,7 @@ $$;
 -- 3) Proceso diario: generar rutas y borrar las no iniciadas de días pasados.
 --    SECURITY DEFINER para que pueda escribir aunque corra por cron.
 -- ------------------------------------------------------------
-create or replace function generar_rodamiento_diario(p_dias int default 14)
+create or replace function generar_rodamiento_diario(p_dias int default 7)
 returns integer
 language plpgsql
 security definer
@@ -224,13 +226,13 @@ end $$;
 select cron.schedule(
   'movtek_rodamiento_diario',
   '10 5 * * *',
-  $$ select generar_rodamiento_diario(14); $$
+  $$ select generar_rodamiento_diario(7); $$
 );
 
 -- ------------------------------------------------------------
 -- 5) Córrelo UNA vez ahora mismo para dejar el plan al día.
 -- ------------------------------------------------------------
-select generar_rodamiento_diario(14) as rutas_creadas_ahora;
+select generar_rodamiento_diario(7) as rutas_creadas_ahora;
 
 -- ------------------------------------------------------------
 --  (Opcional) Ver el trabajo programado y su última corrida:

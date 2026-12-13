@@ -97,12 +97,12 @@ export default function PlanRodamiento() {
   async function generarAuto(manual) {
     if (!empresa?.id || genBusy) return
     setGenBusy(true)
-    const r = await generarRodamientoAutomatico({ empresaId: empresa.id, dias: 14 }).catch(() => null)
+    const r = await generarRodamientoAutomatico({ empresaId: empresa.id, dias: 7 }).catch(() => null)
     setGenBusy(false)
     if (manual) {
       if (!r) alert('No se pudo generar las rutas automáticas. Inténtalo de nuevo.')
       else alert(
-        `Rutas automáticas (próximas 2 semanas):\n• ${r.creadas} ruta(s) nueva(s)\n• ${r.duplicadas} ya estaban generadas` +
+        `Rutas automáticas (próxima semana):\n• ${r.creadas} ruta(s) nueva(s)\n• ${r.duplicadas} ya estaban generadas` +
         (r.excluidos ? `\n• ${r.excluidos} FUEC con vehículo excluido` : '')
       )
     }
@@ -226,7 +226,7 @@ export default function PlanRodamiento() {
             </button>
           )}
           {tab === 'crono' && <>
-            {puedeEditar && <button onClick={() => generarAuto(true)} disabled={genBusy} className="btn-ghost" title="Sube las rutas de los FUEC vigentes (un servicio por día) para las próximas 2 semanas">{genBusy ? 'Generando…' : '⚙️ Generar automáticas'}</button>}
+            {puedeEditar && <button onClick={() => generarAuto(true)} disabled={genBusy} className="btn-ghost" title="Sube las rutas de los FUEC vigentes (un servicio por día) para la próxima semana">{genBusy ? 'Generando…' : '⚙️ Generar automáticas'}</button>}
             <BotonExcel onClick={exportarExcel}>Excel</BotonExcel>
             {puedeEditar && <button onClick={() => setModalServ({})} className="btn-primary">+ Servicio</button>}
           </>}
