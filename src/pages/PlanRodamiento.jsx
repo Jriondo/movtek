@@ -4,7 +4,7 @@ import {
   listRodamiento, saveRodamiento, deleteRodamiento,
   listRutasMaestras, saveRutaMaestra, deleteRutaMaestra,
   tiempoRecorrido, kmRecorrido, paradasGps, DESCRIPCIONES_ROD, notificarRutaNueva, propietarioTieneVehiculo,
-  generarRodamientoAutomatico, enlaceRecorridoGoogle, listRutasEnVivo,
+  generarRodamientoAutomatico, enlaceRecorridoGoogle, listRutasEnVivo, posicionRuta,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
 import BotonExcel from '../components/BotonExcel'
@@ -480,6 +480,43 @@ function Tile({ label, value, unit, acento }) {
 }
 
 // ---------- Contenido del detalle (compartido por el panel y el modal). Dark-safe. ----------
+// Seguimiento EN VIVO dentro del detalle de una ruta en curso (se actualiza cada 15 s).
+function DetalleEnVivo({ s }) {
+  const [pos, setPos] = useState(null)
+  const [ts, setTs] = useState(0)
+  useEffect(() => {
+    let vivo = true
+    const cargar = async () => {
+      const p = await posicionRuta(s.id).catch(() => null)
+      if (!vivo) return
+      setPos(p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) ? p : null)
+      setTs(Date.now())
+    }
+    cargar()
+    const it = setInterval(cargar, 15000)
+    return () => { vivo = false; clearInterval(it) }
+  }, [s.id])
+  const min = pos?.t ? Math.round((ts - new Date(pos.t).getTime()) / 60000) : null
+  const haceTxt = min == null ? 'sin señal todavía' : (min <= 0 ? 'hace instantes' : min === 1 ? 'hace 1 min' : `hace ${min} min`)
+  return (
+    <div className="mt-3">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">🔴 En vivo</span>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${min != null && min <= 2 ? 'bg-mint-500/20 text-mint-600' : 'bg-amber-400/20 text-amber-700'}`}>{haceTxt}</span>
+      </div>
+      {pos ? (
+        <Suspense fallback={<div className="grid h-[240px] place-items-center rounded-xl text-sm text-ink-faint" style={{ background: 'var(--app-surface-2)' }}>Cargando mapa…</div>}>
+          <MapaEnVivo vehiculos={[{ id: s.id, lat: pos.lat, lng: pos.lng, placa: s.placa, conductor: s.conductor_nombre, ruta: s.ruta }]} alto={240} />
+        </Suspense>
+      ) : (
+        <div className="grid h-[160px] place-items-center rounded-xl px-6 text-center text-sm text-ink-faint" style={{ background: 'var(--app-surface-2)' }}>
+          Esperando la ubicación del conductor. Aparece cuando tiene la app abierta con el GPS activo.
+        </div>
+      )}
+    </div>
+  )
+}
+
 function DetalleContenido({ s, servPorId = {} }) {
   const cancelado = s.estado === 'cancelado'
   const km = kmServicio(s)
@@ -519,6 +556,9 @@ function DetalleContenido({ s, servPorId = {} }) {
         <Tile label="Vel. prom" value={cancelado ? '—' : (velProm != null ? velProm : '—')} unit={!cancelado && velProm != null ? 'km/h' : ''} />
         <Tile label="Paradas" value={cancelado ? '—' : (paradas != null ? paradas : '—')} />
       </div>
+
+      {/* EN VIVO: ruta en curso → posición del vehículo en tiempo real */}
+      {!cancelado && !!s.hora_inicio && !s.hora_final && <DetalleEnVivo s={s} />}
 
       {/* Mapa del recorrido GPS */}
       {tieneGps && (

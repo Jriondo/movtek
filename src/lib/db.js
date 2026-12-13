@@ -1988,6 +1988,17 @@ export async function actualizarPosicionRuta(id, { lat, lng } = {}) {
   try { const rows = lsAllR(); const i = rows.findIndex((r) => String(r.id) === String(id)); if (i >= 0) { rows[i].pos_actual = pos; lsSaveR(rows) } } catch { /* noop */ }
 }
 
+// Última posición de UNA ruta (para el "en vivo" dentro del detalle). { lat, lng, t } o null.
+export async function posicionRuta(id) {
+  if (!id) return null
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('rodamiento').select('pos_actual,estado').eq('id', id).maybeSingle()
+    return data?.pos_actual || null
+  }
+  const r = lsAllR().find((x) => String(x.id) === String(id))
+  return r?.pos_actual || null
+}
+
 // Rutas EN CURSO ahora mismo (para el mapa "En vivo").
 export async function listRutasEnVivo({ empresaId = null } = {}) {
   if (isSupabaseConfigured) {
