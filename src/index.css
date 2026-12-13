@@ -60,6 +60,27 @@ body {
   select.input, select.input option { text-transform: uppercase; }
 }
 
+/* ---- Campos de fecha/hora nativos: el icono del calendario SIEMPRE visible y fácil de tocar
+   (web, APK y celular). El tema oscuro ya lo adapta con color-scheme. ---- */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 1;
+  padding: 3px;
+  border-radius: 6px;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
+  background: rgba(127, 127, 127, .18);
+}
+/* Altura cómoda para tocar el control nativo en el celular. */
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  min-height: 2.5rem;
+}
+
 /* =====================================================================
    PIEL OSCURA (app / APK). Se activa con la clase .movtek-dark en <html>.
    Solo aplica EN PANTALLA: la impresión (FUEC, reportes) sigue en blanco.
