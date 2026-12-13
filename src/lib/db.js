@@ -1025,14 +1025,31 @@ export async function contarDestinos() {
   return lsAllD().length
 }
 
+// Trae TODAS las filas de una consulta, superando el tope de 1000 filas por
+// petición de Supabase (pagina con .range hasta que ya no vengan más).
+// `construir` debe devolver un query nuevo en cada llamada.
+async function traerTodo(construir) {
+  const PAG = 1000
+  let desde = 0
+  let todos = []
+  for (;;) {
+    const { data, error } = await construir().range(desde, desde + PAG - 1)
+    if (error) throw error
+    todos = todos.concat(data || [])
+    if (!data || data.length < PAG) break
+    desde += PAG
+  }
+  return todos
+}
+
 export async function listDestinos({ departamento = '', q = '' } = {}) {
   if (isSupabaseConfigured) {
-    let query = supabase.from('destinos').select('*').order('nombre')
-    if (departamento) query = query.eq('departamento', departamento)
-    if (q) query = query.ilike('nombre', `%${q}%`)
-    const { data, error } = await query
-    if (error) throw error
-    return data
+    return await traerTodo(() => {
+      let query = supabase.from('destinos').select('*').order('nombre')
+      if (departamento) query = query.eq('departamento', departamento)
+      if (q) query = query.ilike('nombre', `%${q}%`)
+      return query
+    })
   }
   seedDestinos()
   let rows = lsAllD().slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
@@ -1083,7 +1100,7 @@ export async function importarCatalogoDestinos() {
   const cat = catalogoDestinos()
   const clave = (d) => `${d.departamento}||${String(d.nombre || '').trim().toLowerCase()}`
   if (isSupabaseConfigured) {
-    const { data: existentes } = await supabase.from('destinos').select('departamento,nombre')
+    const existentes = await traerTodo(() => supabase.from('destinos').select('departamento,nombre'))
     const yaHay = new Set((existentes || []).map(clave))
     const faltan = cat.filter((c) => !yaHay.has(clave(c)))
     for (let i = 0; i < faltan.length; i += 200) {
@@ -1143,8 +1160,7 @@ export async function eliminarDestinosDuplicados() {
     return borrar
   }
   if (isSupabaseConfigured) {
-    const { data, error } = await supabase.from('destinos').select('id,departamento,nombre,estado')
-    if (error) throw error
+    const data = await traerTodo(() => supabase.from('destinos').select('id,departamento,nombre,estado'))
     const borrar = idsABorrar(data || [])
     for (let i = 0; i < borrar.length; i += 100) {
       const lote = borrar.slice(i, i + 100)
