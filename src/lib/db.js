@@ -2077,7 +2077,10 @@ export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehicul
     }
     d = _addD(d, 1)
   }
-  for (const r of nuevos) { await saveRodamiento(r).catch(() => {}); res.creadas++ }
+  for (const r of nuevos) {
+    try { await saveRodamiento(r); res.creadas++ }
+    catch (e) { res.errores = (res.errores || 0) + 1; res.ultimoError = e?.message || String(e) }
+  }
   return res
 }
 
