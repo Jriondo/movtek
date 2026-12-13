@@ -1119,6 +1119,40 @@ export async function limpiarAreasMetroEspecificas() {
   return borrados
 }
 
+// Elimina destinos DUPLICADos: mismo departamento y mismo nombre (sin distinguir
+// mayúsculas, tildes ni espacios). Conserva uno por grupo (prefiere el activo) y
+// borra los demás. Devuelve cuántos borró.
+export async function eliminarDestinosDuplicados() {
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
+  const clave = (r) => `${r.departamento}||${norm(r.nombre)}`
+  const idsABorrar = (lista) => {
+    const grupos = new Map()
+    for (const r of lista) { const k = clave(r); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r) }
+    const borrar = []
+    for (const g of grupos.values()) {
+      if (g.length < 2) continue
+      g.sort((a, b) => (a.estado === 'inactivo' ? 1 : 0) - (b.estado === 'inactivo' ? 1 : 0)) // conserva un activo
+      for (const r of g.slice(1)) borrar.push(r.id)
+    }
+    return borrar
+  }
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('destinos').select('id,departamento,nombre,estado')
+    if (error) throw error
+    const borrar = idsABorrar(data || [])
+    for (let i = 0; i < borrar.length; i += 100) {
+      const lote = borrar.slice(i, i + 100)
+      if (lote.length) { const { error: e2 } = await supabase.from('destinos').delete().in('id', lote); if (e2) throw e2 }
+    }
+    return borrar.length
+  }
+  const rows = lsAllD()
+  const borrar = new Set(idsABorrar(rows).map(String))
+  const keep = rows.filter((r) => !borrar.has(String(r.id)))
+  lsSaveD(keep)
+  return rows.length - keep.length
+}
+
 // ---------------- MÓDULO 4.6: FUEC ----------------
 const LS_KEY_F = 'movtek_fuec'
 function lsAllF() { try { return JSON.parse(localStorage.getItem(LS_KEY_F) || '[]') } catch { return [] } }

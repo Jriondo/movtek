@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listDestinos, saveDestino, deleteDestino, contarDestinos, importarCatalogoDestinos, limpiarAreasMetroEspecificas } from '../lib/db'
+import { listDestinos, saveDestino, deleteDestino, contarDestinos, importarCatalogoDestinos, limpiarAreasMetroEspecificas, eliminarDestinosDuplicados } from '../lib/db'
 import { DEPARTAMENTOS_NOMBRES } from '../lib/colombia'
 import { useAuth } from '../context/AuthContext'
 
@@ -13,7 +13,22 @@ export default function MatrizDestinos() {
   const [nuevo, setNuevo] = useState({ nombre: '' })
   const [error, setError] = useState('')
   const [importando, setImportando] = useState(false)
+  const [limpiando, setLimpiando] = useState(false)
   const prep = useRef(false)
+
+  // Quita repetidos de una lista (mismo nombre sin distinguir tildes/mayúsculas/espacios);
+  // conserva el activo. Sirve para que la tabla NO muestre lugares iguales.
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
+  function sinRepetidos(lista) {
+    const vistos = new Map()
+    for (const r of lista) {
+      const k = norm(r.nombre)
+      const prevo = vistos.get(k)
+      if (!prevo) vistos.set(k, r)
+      else if (prevo.estado === 'inactivo' && r.estado !== 'inactivo') vistos.set(k, r) // prefiere el activo
+    }
+    return [...vistos.values()]
+  }
 
   async function actualizarCatalogo() {
     setImportando(true); setError('')
@@ -21,7 +36,7 @@ export default function MatrizDestinos() {
       const nuevos = await importarCatalogoDestinos()
       const limpiados = await limpiarAreasMetroEspecificas()
       setTotal(await contarDestinos())
-      setRows(await listDestinos({ departamento }))
+      setRows(sinRepetidos(await listDestinos({ departamento })))
       alert(`✅ Listo. ${nuevos} municipio(s) agregados; ${limpiados} nombre(s) de área metropolitana reemplazados por "Área metropolitana".`)
     } catch (e) {
       setError('No se pudo actualizar el catálogo. ' + (e?.message || ''))
@@ -38,7 +53,7 @@ export default function MatrizDestinos() {
         if ((await contarDestinos()) === 0) await importarCatalogoDestinos()
       }
       setTotal(await contarDestinos())
-      setRows(await listDestinos({ departamento }))
+      setRows(sinRepetidos(await listDestinos({ departamento })))
     } catch (e) {
       prep.current = false
       setError('No se pudo cargar la base de datos. Revisa que la tabla "destinos" exista en Supabase (corre el schema.sql). Detalle: ' + (e?.message || e))
@@ -62,10 +77,31 @@ export default function MatrizDestinos() {
   }
 
   async function agregar() {
-    if (!nuevo.nombre.trim()) return
-    await saveDestino({ departamento, estado: 'activo', nombre: nuevo.nombre.trim() })
+    const nombre = nuevo.nombre.trim()
+    if (!nombre) return
+    // No permitir agregar un lugar que ya existe en este departamento.
+    if (rows.some((r) => norm(r.nombre) === norm(nombre))) {
+      setError(`"${nombre}" ya existe en ${departamento}.`)
+      return
+    }
+    setError('')
+    await saveDestino({ departamento, estado: 'activo', nombre })
     setNuevo({ nombre: '' })
     cargar()
+  }
+
+  // Borra los destinos duplicados (en toda Colombia) dejando uno por lugar.
+  async function quitarRepetidos() {
+    if (!window.confirm('¿Eliminar los destinos repetidos? Se conservará uno por cada lugar.')) return
+    setLimpiando(true); setError('')
+    try {
+      const borrados = await eliminarDestinosDuplicados()
+      setTotal(await contarDestinos())
+      setRows(sinRepetidos(await listDestinos({ departamento })))
+      alert(borrados > 0 ? `✅ Se eliminaron ${borrados} destino(s) repetido(s).` : 'No había destinos repetidos.')
+    } catch (e) {
+      setError('No se pudo limpiar los repetidos. ' + (e?.message || ''))
+    } finally { setLimpiando(false) }
   }
 
   return (
@@ -75,9 +111,16 @@ export default function MatrizDestinos() {
           <h1 className="font-display text-2xl font-extrabold text-ink">Matriz de destinos</h1>
           <p className="mt-1 text-sm text-ink-soft">Ciudades de Colombia por departamento. {total != null && <span className="font-semibold">{total} destinos en total.</span>}</p>
         </div>
-        <button onClick={actualizarCatalogo} disabled={importando} className="btn-ghost" title="Agrega todos los municipios que falten (no duplica)">
-          {importando ? 'Actualizando…' : '⬆️ Actualizar catálogo Colombia'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {esAdmin && (
+            <button onClick={quitarRepetidos} disabled={limpiando} className="btn-ghost" title="Elimina los destinos repetidos (deja uno por lugar)">
+              {limpiando ? 'Limpiando…' : '🧹 Quitar repetidos'}
+            </button>
+          )}
+          <button onClick={actualizarCatalogo} disabled={importando} className="btn-ghost" title="Agrega todos los municipios que falten (no duplica)">
+            {importando ? 'Actualizando…' : '⬆️ Actualizar catálogo Colombia'}
+          </button>
+        </div>
       </div>
 
       {/* Selección */}
@@ -120,6 +163,18 @@ export default function MatrizDestinos() {
                 </tr>
               </thead>
               <tbody>
+                {/* Fila para agregar (ARRIBA) */}
+                <tr className="bg-cloud/50">
+                  <td className="px-4 py-2.5">
+                    <input className="input !py-1.5" placeholder="Nueva ciudad" value={nuevo.nombre}
+                      onChange={(e) => setNuevo({ nombre: e.target.value })}
+                      onKeyDown={(e) => e.key === 'Enter' && agregar()} />
+                  </td>
+                  <td className="px-4 py-2.5 text-center text-xs text-ink-faint">Activo</td>
+                  <td className="px-4 py-2.5 text-right">
+                    <button onClick={agregar} className="btn-accent !px-3 !py-1.5 text-xs">+ Agregar</button>
+                  </td>
+                </tr>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b border-cloud-line last:border-0">
                     <td className="px-4 py-2.5 font-semibold text-ink">{r.nombre}</td>
@@ -134,18 +189,6 @@ export default function MatrizDestinos() {
                     </td>
                   </tr>
                 ))}
-                {/* Fila para agregar */}
-                <tr className="bg-cloud/50">
-                  <td className="px-4 py-2.5">
-                    <input className="input !py-1.5" placeholder="Nueva ciudad" value={nuevo.nombre}
-                      onChange={(e) => setNuevo({ nombre: e.target.value })}
-                      onKeyDown={(e) => e.key === 'Enter' && agregar()} />
-                  </td>
-                  <td className="px-4 py-2.5 text-center text-xs text-ink-faint">Activo</td>
-                  <td className="px-4 py-2.5 text-right">
-                    <button onClick={agregar} className="btn-accent !px-3 !py-1.5 text-xs">+ Agregar</button>
-                  </td>
-                </tr>
               </tbody>
             </table>
           </div>
