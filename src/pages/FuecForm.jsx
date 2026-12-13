@@ -4,7 +4,7 @@ import {
   listVehiculos, listConductores, nombreConductor, listClientes, nombreMostrar,
   listDestinos, saveFuec, getFuec, asegurarContratoGrupo, getLogosSistema,
   listTransportadoras, nombreTransportadora, contarFuecCliente, verificarHabilitacionFuec,
-  fuecBloqueadoPorMora, generarRodamientoDesdeFuec, contarDestinos, importarCatalogoDestinos,
+  fuecBloqueadoPorMora, crearRutaInicioFuec, contarDestinos, importarCatalogoDestinos,
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
@@ -364,22 +364,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       delete payload.num_extracto
       if (forzarNuevo) delete payload.id // pasado el plazo, se crea un FUEC nuevo
       const saved = await saveFuec(payload)
-      // Genera automáticamente las rutas del plan de rodamiento (si el contrato lo tiene activado
-      // y el vehículo no está excluido). No interrumpe el guardado si algo falla.
+      // Crea UNA ruta en el plan de rodamiento, en la fecha de inicio del FUEC.
+      // Las demás rutas se agregan manualmente con "+ Servicio". No bloquea el FUEC.
       try {
-        const r = await generarRodamientoDesdeFuec({ ...payload, id: saved.id, empresa_id: saved.empresa_id || payload.empresa_id })
+        const r = await crearRutaInicioFuec({ ...payload, id: saved.id, empresa_id: saved.empresa_id || payload.empresa_id })
         if (r.creadas > 0) {
-          const salt = [r.festivos ? `${r.festivos} festivo(s)` : '', r.duplicadas ? `${r.duplicadas} ya existente(s)` : '']
-            .filter(Boolean).join(' y ')
-          alert(`✓ Se generaron ${r.creadas} ruta(s) automática(s) en el plan de rodamiento${salt ? ` (se saltaron ${salt})` : ''}.`)
-        } else if (r.duplicadas > 0 && !r.sinPatron) {
-          alert('Las rutas de este FUEC ya estaban generadas en el plan de rodamiento.')
-        } else if (r.excluido) {
-          alert('FUEC guardado. No se generaron rutas automáticas porque el vehículo está marcado como "excluir de rutas automáticas".')
-        } else if (r.sinPatron) {
-          alert('FUEC guardado. No se generaron rutas automáticas: el contrato del cliente no tiene activado el "Rodamiento automático" o no tiene los días de operación configurados. Actívalo en Clientes (contrato maestro).')
+          alert('✓ Se creó la ruta del FUEC en el plan de rodamiento (en su fecha de inicio). Las demás rutas puedes agregarlas con "+ Servicio".')
         } else if (r.errores) {
-          alert(`FUEC guardado, pero no se pudieron crear ${r.errores} ruta(s) en el plan de rodamiento. Detalle: ${r.ultimoError || 'permiso insuficiente'}.`)
+          alert(`FUEC guardado, pero no se pudo crear la ruta en el plan de rodamiento. Detalle: ${r.ultimoError || 'permiso insuficiente'}.`)
         }
       } catch { /* la generación es un extra: nunca bloquea el FUEC */ }
       if (onDone) { onDone(saved.id, { imprimir: irAImprimir }); return }

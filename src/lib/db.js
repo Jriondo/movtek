@@ -2025,6 +2025,35 @@ export function esAreaMetropolitana(txt) {
 // Genera las rutas del plan de rodamiento a partir de un FUEC, según el patrón de
 // días del contrato maestro (clientes_maestros) y respetando los vehículos excluidos.
 // No duplica días ya generados para ese FUEC. Devuelve un resumen.
+// Crea UNA sola ruta para el FUEC en su FECHA DE INICIO (vigencia_inicio).
+// No requiere configurar "rodamiento automático" ni días en el contrato: sirve para
+// que todo FUEC muestre su ruta en el plan; las demás se agregan con "+ Servicio".
+// Idempotente: si ya hay una ruta de este FUEC en esa fecha, no la duplica.
+export async function crearRutaInicioFuec(fuec, { vehiculo = null } = {}) {
+  const res = { creadas: 0, duplicadas: 0, errores: 0, ultimoError: '' }
+  if (!fuec || !fuec.vigencia_inicio) return res
+  const iso = fuec.vigencia_inicio
+  let veh = vehiculo
+  if (!veh && fuec.vehiculo_id) veh = await getVehiculo(fuec.vehiculo_id).catch(() => null)
+  const existentes = await listRodamiento({ empresaId: fuec.empresa_id, desde: iso, hasta: iso }).catch(() => [])
+  if (existentes.some((r) => String(r.fuec_id) === String(fuec.id))) { res.duplicadas = 1; return res }
+  const itin = (fuec.itinerarios || [])[0] || {}
+  const origen = itin.ciudad_origen || ''
+  const destino = itin.ciudad_destino || ''
+  const cond = (fuec.conductores || [])[0] || {}
+  const fila = {
+    empresa_id: fuec.empresa_id, fecha: iso, placa: fuec.placa || veh?.placa || '',
+    vehiculo_id: fuec.vehiculo_id || veh?.id || null,
+    conductor_id: cond.id || null, conductor_nombre: cond.nombre || '',
+    ruta: (origen && destino) ? `${origen} - ${destino}` : (fuec.origen_destino || ''),
+    origen, destino, empresa_cliente: fuec.contratante_nombre || '', descripcion: '',
+    tipo: 'fijo', estado: 'programado', fuec_id: fuec.id, auto: true,
+  }
+  try { await saveRodamiento(fila); res.creadas = 1 }
+  catch (e) { res.errores = 1; res.ultimoError = e?.message || String(e) }
+  return res
+}
+
 export async function generarRodamientoDesdeFuec(fuec, { cliente = null, vehiculo = null, desde = '', hasta = '' } = {}) {
   const res = { creadas: 0, noLaborables: 0, festivos: 0, duplicadas: 0, excluido: false, sinPatron: false }
   if (!fuec || !fuec.vigencia_inicio || !fuec.vigencia_fin) return res
