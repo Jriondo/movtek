@@ -25,8 +25,24 @@ alter table clientes_maestros add column if not exists rodamiento_auto  boolean 
 alter table clientes_maestros add column if not exists dias_operacion   jsonb;
 alter table clientes_maestros add column if not exists trabaja_festivos boolean default false;
 alter table vehiculos        add column if not exists excluir_rodamiento_auto boolean default false;
-alter table rodamiento       add column if not exists fuec_id uuid;
-alter table rodamiento       add column if not exists auto    boolean default false;
+
+-- Columnas de 'rodamiento' que usa la generación (se crean si faltan).
+alter table rodamiento add column if not exists empresa_id       uuid;
+alter table rodamiento add column if not exists fecha            date;
+alter table rodamiento add column if not exists placa            text;
+alter table rodamiento add column if not exists vehiculo_id      uuid;
+alter table rodamiento add column if not exists conductor_id     uuid;
+alter table rodamiento add column if not exists conductor_nombre text;
+alter table rodamiento add column if not exists ruta             text;
+alter table rodamiento add column if not exists origen           text;
+alter table rodamiento add column if not exists destino          text;
+alter table rodamiento add column if not exists empresa_cliente  text;
+alter table rodamiento add column if not exists descripcion      text;
+alter table rodamiento add column if not exists tipo             text;
+alter table rodamiento add column if not exists estado           text default 'programado';
+alter table rodamiento add column if not exists hora_inicio      text;
+alter table rodamiento add column if not exists fuec_id          uuid;
+alter table rodamiento add column if not exists auto             boolean default false;
 
 -- ------------------------------------------------------------
 -- 1) Festivo al lunes siguiente (Ley Emiliani). Lunes se queda igual.
