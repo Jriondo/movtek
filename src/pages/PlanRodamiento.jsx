@@ -19,6 +19,24 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 const DIAS_COR = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES_COR = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const hhmm = (t) => (t ? String(t).slice(0, 5) : '')
+// Primera letra de cada palabra en mayúscula y el resto en minúscula.
+// Respeta siglas cortas como "SAS" o "S.A.S" y preposiciones/artículos comunes.
+const MINUSC = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'o', 'u', 'en', 'a'])
+function tituloTexto(v) {
+  if (v == null) return ''
+  const s = String(v).trim()
+  if (!s) return ''
+  return s
+    .toLowerCase()
+    .split(/\s+/)
+    .map((p, i) => {
+      // Siglas: 2-4 letras sin vocales (p. ej. SAS, LTDA) o con puntos -> mayúsculas.
+      if (/^[a-záéíóúñ]\.([a-záéíóúñ]\.?)+$/i.test(p)) return p.toUpperCase()
+      if (i > 0 && MINUSC.has(p)) return p
+      return p.charAt(0).toUpperCase() + p.slice(1)
+    })
+    .join(' ')
+}
 // "Mar, 01 Dic" a partir de una fecha ISO (YYYY-MM-DD), sin desfase de zona.
 function fechaCorta(iso) {
   if (!iso) return ''
@@ -220,9 +238,13 @@ export default function PlanRodamiento() {
     if (!filtrados.length) { alert('No hay servicios en este mes para exportar.'); return }
     const cols = [
       { label: 'Fecha de ejecución del servicio', get: (r) => r.fecha },
-      { label: 'PLACA', get: (r) => r.placa || '' },
-      { label: 'NOMBRE CONDUCTOR', get: (r) => r.conductor_nombre || '' },
-      { label: 'Descripción del recorrido', get: (r) => r.descripcion || '' },
+      { label: 'PLACA', get: (r) => (r.placa || '').toUpperCase() },
+      { label: 'NOMBRE CONDUCTOR', get: (r) => tituloTexto(r.conductor_nombre) },
+      { label: 'Empresa o persona', get: (r) => tituloTexto(r.empresa_cliente) },
+      { label: 'Ruta', get: (r) => tituloTexto(r.ruta) },
+      { label: 'Descripción del recorrido', get: (r) => tituloTexto(r.descripcion) },
+      { label: 'Origen', get: (r) => tituloTexto(r.origen) },
+      { label: 'Destino', get: (r) => tituloTexto(r.destino) },
       { label: 'Estado', get: (r) => estadoServicioLabel(r),
         color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : (r.hora_final ? 'FF16A34A' : (r.hora_inicio ? 'FF0E9488' : null)) },
       { label: 'Hora asignada', get: (r) => hhmm(r.hora_inicial) },
@@ -231,12 +253,7 @@ export default function PlanRodamiento() {
       { label: 'Tiempo de recorrido', get: (r) => (r.estado === 'cancelado' ? '' : (r.tiempo || tiempoRecorrido(r.hora_inicial, r.hora_final))) },
       { label: 'Km recorridos (GPS)', get: (r) => (r.estado === 'cancelado' ? '' : (r.km_recorrido != null && r.km_recorrido !== '' ? Number(r.km_recorrido) : (r.km_gps != null && r.km_gps !== '' ? Number(r.km_gps) : (kmRecorrido(r.km_inicial, r.km_final) || '')))) },
       { label: 'Ver recorrido (mapa)', get: () => 'Ver recorrido', link: (r) => enlaceRecorridoGoogle(r.recorrido_gps) },
-      { label: 'Ruta', get: (r) => r.ruta || '' },
-      { label: 'Origen', get: (r) => r.origen || '' },
-      { label: 'Destino', get: (r) => r.destino || '' },
-      { label: 'EMPRESA', get: (r) => r.empresa_cliente || '' },
-      { label: 'Clase', get: (r) => r.clase || '' },
-      { label: 'Motivo / Novedad', get: (r) => r.estado === 'cancelado' ? (r.motivo_cancelacion || 'Sin especificar') : (r.novedad || ''),
+      { label: 'Motivo / Novedad', get: (r) => r.estado === 'cancelado' ? (r.motivo_cancelacion || 'Sin especificar') : tituloTexto(r.novedad),
         color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : null },
     ]
     descargarExcel(`Plan_rodamiento_${desde}_a_${hasta}`, cols, filtrados, `PLAN DE RODAMIENTO · ${desde} a ${hasta}`, { empresa })
