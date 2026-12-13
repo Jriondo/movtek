@@ -4,11 +4,11 @@ import {
   listVehiculos, listConductores, nombreConductor, listClientes, nombreMostrar,
   listDestinos, saveFuec, getFuec, asegurarContratoGrupo, getLogosSistema,
   listTransportadoras, nombreTransportadora, contarFuecCliente, verificarHabilitacionFuec,
-  fuecBloqueadoPorMora, generarRodamientoDesdeFuec,
+  fuecBloqueadoPorMora, generarRodamientoDesdeFuec, contarDestinos, importarCatalogoDestinos,
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
-import { DEPARTAMENTOS_NOMBRES, DEPARTAMENTOS, claveCiudad, nombrePreferidoCiudad } from '../lib/colombia'
+import { DEPARTAMENTOS_NOMBRES, claveCiudad, nombrePreferidoCiudad } from '../lib/colombia'
 import { validarFuec, documentosVehiculo } from '../lib/fuecValidacion'
 import { generarNumeroFuec } from '../lib/fuecNumero'
 import FechaInput from '../components/FechaInput'
@@ -60,9 +60,19 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     }).catch(() => {})
   }
 
+  // Carga las ciudades SOLO desde la Matriz de destinos (base de datos). Si la Matriz
+  // estuviera vacía, la siembra una vez con el catálogo oficial para que nunca falten.
+  async function cargarDestinos() {
+    try {
+      if ((await contarDestinos()) === 0) { try { await importarCatalogoDestinos() } catch {} }
+      const d = await listDestinos({})
+      setDestinos(d.filter((x) => x.estado !== 'inactivo'))
+    } catch { /* noop */ }
+  }
+
   useEffect(() => {
     recargarFlota()
-    listDestinos({}).then((d) => setDestinos(d.filter((x) => x.estado !== 'inactivo'))).catch(() => {})
+    cargarDestinos()
     listTransportadoras({ empresaId: empresa?.id }).then(setTransportadoras).catch(() => {})
     // Asegura el contrato automático "grupo específico" y carga los clientes.
     ;(async () => {
@@ -82,7 +92,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       recargarFlota()
       listClientes({ empresaId: empresa?.id }).then(setClientes).catch(() => {})
       listTransportadoras({ empresaId: empresa?.id }).then(setTransportadoras).catch(() => {})
-      listDestinos({}).then((d) => setDestinos(d.filter((x) => x.estado !== 'inactivo'))).catch(() => {})
+      cargarDestinos()
     }
     window.addEventListener('focus', refrescar)
     document.addEventListener('visibilitychange', refrescar)
@@ -127,12 +137,13 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // Solo si un departamento no tiene NINGÚN destino guardado se usa, como respaldo,
   // el catálogo oficial de Colombia (para que el menú nunca quede vacío).
   const ciudadesDe = (dep) => {
+    // FUENTE ÚNICA = la Matriz de destinos (base de datos). Lo que la empresa edite ahí
+    // es exactamente lo que sale aquí. Quita repetidos (ignora mayúsculas/tildes/espacios
+    // y junta variantes del mismo municipio: Mompós/Mompox), muestra la forma preferida
+    // y ordena alfabéticamente.
     const propios = destinos.filter((d) => d.departamento === dep).map((d) => d.nombre)
-    const fuente = propios.length ? propios : ((DEPARTAMENTOS.find((d) => d.nombre === dep)?.ciudades) || [])
-    // Quita repetidos (ignora mayúsculas/tildes/espacios y junta variantes del mismo
-    // municipio: Mompós/Mompox), muestra la forma preferida y ordena alfabéticamente.
     const vistos = new Map()
-    for (const nombre of fuente) { const k = claveCiudad(nombre); if (!vistos.has(k)) vistos.set(k, nombrePreferidoCiudad(nombre)) }
+    for (const nombre of propios) { const k = claveCiudad(nombre); if (!vistos.has(k)) vistos.set(k, nombrePreferidoCiudad(nombre)) }
     return [...vistos.values()].sort((a, b) => a.localeCompare(b, 'es'))
   }
 
