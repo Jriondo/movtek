@@ -7,6 +7,7 @@ import {
   generarRodamientoAutomatico, enlaceRecorridoGoogle, listRutasEnVivo, posicionRuta,
 } from '../lib/db'
 import { descargarExcel } from '../lib/excel'
+import { GPS_INTERVALO_MS } from '../lib/ajustes'
 import BotonExcel from '../components/BotonExcel'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
@@ -157,7 +158,7 @@ export default function PlanRodamiento() {
       setVivos(lista)
     }
     cargar()
-    const it = setInterval(cargar, 15000)
+    const it = setInterval(cargar, GPS_INTERVALO_MS)
     return () => { vivo = false; clearInterval(it) }
   }, [vivoOpen, empresa?.id])
 
@@ -510,7 +511,7 @@ function DetalleEnVivo({ s }) {
       setTs(Date.now())
     }
     cargar()
-    const it = setInterval(cargar, 15000)
+    const it = setInterval(cargar, GPS_INTERVALO_MS)
     return () => { vivo = false; clearInterval(it) }
   }, [s.id])
   const min = pos?.t ? Math.round((ts - new Date(pos.t).getTime()) / 60000) : null

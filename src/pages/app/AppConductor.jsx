@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLUG_EMPRESA, linkAppEmpresa } from '../../lib/baseUrl'
+import { GPS_INTERVALO_MS } from '../../lib/ajustes'
 import { getEmpresaPorSlug, vehiculosDeConductor, conductorDeUsuario, preoperacionalHoy, listVehiculos, listFuec, listRodamiento, saveRodamiento, listMantPlan, listPreoperacionales, estadoMantenimiento, fechaLocalISO, getPropietario, propietarioTieneVehiculo, probarNotificacion, tiempoRecorrido, kmRecorrido, distanciaGps, distanciaMetros, generarRetorno, esAreaMetropolitana, listEmpresas, getMantVencNotas, saveMantVencNota, listConductores, nombreConductor, actualizarPosicionRuta } from '../../lib/db'
 
 // FUEC se carga solo cuando un propietario/admin entra a generarlo (no pesa para el conductor).
@@ -809,8 +810,8 @@ function MiProgramacion({ empresa, conductor, vehiculos, primary }) {
       const c = pos && pos.coords
       if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) return
       const p = { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), t: Date.now() }
-      // Seguimiento EN VIVO: envía la posición al servidor como máximo cada 15 s.
-      if (p.t - (lastSentRef.current || 0) >= 15000) {
+      // Seguimiento EN VIVO: envía la posición al servidor según el ajuste GPS_SEGUNDOS.
+      if (p.t - (lastSentRef.current || 0) >= GPS_INTERVALO_MS) {
         lastSentRef.current = p.t
         actualizarPosicionRuta(id, p)
       }
