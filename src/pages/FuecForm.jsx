@@ -227,8 +227,8 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   const limiteHijo = creaNuevo && hijoActual != null && hijoActual >= 9999
   const faltanDatos = camposFaltantesFuec(form, vehiculo)
   const numeroFuecPreview = useMemo(
-    () => generarNumeroFuec({ empresa, contratoMaestro: form.num_maestro, contratoHijo: form.num_extracto }),
-    [empresa, form.num_maestro, form.num_extracto]
+    () => generarNumeroFuec({ empresa, contratoMaestro: form.num_maestro, contratoHijo: form.num_extracto, anio: String(form.vigencia_inicio || '').slice(0, 4) || undefined }),
+    [empresa, form.num_maestro, form.num_extracto, form.vigencia_inicio]
   )
   const faltaNumeracionEmpresa = !empresa?.dir_territorial || !empresa?.resolucion || !empresa?.anio_habilitacion
 
@@ -281,6 +281,15 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     // Validación de campos obligatorios — no deja continuar hasta llenar todo.
     const falta = camposFaltantesFuec(form, vehiculo)
     if (falta.length) { setMsg(`Faltan por llenar: ${falta.join(', ')}.`); return }
+    // Un FUEC NO puede cruzar el cambio de año: el número del FUEC cambia cada año,
+    // así que el año de la fecha inicial y el de la fecha de vencimiento deben ser iguales.
+    // (Funciona para cualquier año: 2026→2027, 2027→2028, etc.)
+    const anioIni = String(form.vigencia_inicio || '').slice(0, 4)
+    const anioFin = String(form.vigencia_fin || '').slice(0, 4)
+    if (anioIni && anioFin && anioIni !== anioFin) {
+      setMsg(`⚠️ Por el cambio de año no se puede crear este FUEC: no puede pasar del 31 de diciembre de ${anioIni}. Crea un FUEC hasta el 31/12/${anioIni} y, para el año nuevo, haz otro nuevo desde el 01/01/${anioFin}.`)
+      return
+    }
     // Confirmar al modificar un FUEC existente (no al crear uno nuevo).
     if (editando && !forzarNuevo && !window.confirm('¿Estás seguro de guardar los cambios en este FUEC?')) return
     if (limiteHijo) { setMsg('Este contrato maestro alcanzó el límite de 9999 FUEC. No se pueden generar más con este contrato.'); return }
@@ -335,7 +344,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       const num_extracto = form.num_extracto || ''
       const numero_fuec = (editando && !forzarNuevo && form.numero_fuec)
         ? form.numero_fuec
-        : generarNumeroFuec({ empresa: emp, contratoMaestro: num_maestro, contratoHijo: num_extracto })
+        : generarNumeroFuec({ empresa: emp, contratoMaestro: num_maestro, contratoHijo: num_extracto, anio: anioIni || undefined })
       const payload = {
         ...form,
         empresa_id: empresa?.id,
