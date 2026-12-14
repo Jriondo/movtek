@@ -173,14 +173,23 @@ async function _generarExcel(nombreArchivo, columnas, filas, titulo = '', opts =
 
   const buf = await wb.xlsx.writeBuffer()
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const nombreFinal = nombreArchivo.endsWith('.xlsx') ? nombreArchivo : `${nombreArchivo}.xlsx`
+  descargarBlob(blob, nombreFinal)
+}
+
+// Dispara la descarga de un archivo en el navegador, de forma robusta y con confirmación
+// en pantalla (útil cuando el navegador descarga en silencio y parece que "no pasó nada").
+export function descargarBlob(blob, nombre) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = nombreArchivo.endsWith('.xlsx') ? nombreArchivo : `${nombreArchivo}.xlsx`
+  a.download = nombre
+  a.rel = 'noopener'
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 1500)
+  setTimeout(() => { try { URL.revokeObjectURL(url) } catch { /* noop */ } }, 1500)
+  try { alert(`✅ Se generó el archivo "${nombre}".\n\nSi no lo ves, revisa tu carpeta de DESCARGAS (o presiona Ctrl+J en el navegador).`) } catch { /* noop */ }
 }
 
 function borde() {

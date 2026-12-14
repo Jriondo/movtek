@@ -1458,6 +1458,7 @@ function descargarCsv(csv, nombre) {
     a.click()
     document.body.removeChild(a)
     setTimeout(() => { try { URL.revokeObjectURL(url) } catch { /* noop */ } }, 1500)
+    try { alert(`✅ Se generó el archivo "${nombre}".\n\nSi no lo ves, revisa tu carpeta de DESCARGAS (o presiona Ctrl+J en el navegador).`) } catch { /* noop */ }
   } catch (e) {
     console.error('Error al descargar CSV:', e)
     try { alert('No se pudo descargar el archivo. Intenta de nuevo. ' + (e?.message ? `(${e.message})` : '')) } catch { /* noop */ }
