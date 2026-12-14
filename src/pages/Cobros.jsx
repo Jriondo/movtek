@@ -155,20 +155,23 @@ export default function Cobros() {
     setCargando(true)
     // Generación automática del mes (solo admin): si aún no se han generado, los crea.
     if (puedeGestionar && empresa?.id) await autoGenerarCobrosSiToca(empresa).catch(() => {})
-    const [vs, props] = await Promise.all([
-      listVehiculos({ empresaId: empresa?.id }).catch(() => []),
-      listPropietarios({ empresaId: empresa?.id }).catch(() => []),
-    ])
-    setVehiculos(vs)
-    setPropietarios(props)
     // 'plazo' y 'vencido' no son estados de la base: se cargan todos y se filtran en pantalla.
     const estadoQuery = (estado === 'pendiente' || estado === 'pagado') ? estado : ''
     // Por mes: un periodo exacto. Por año: todos los del año elegido. Pagos: todos (se filtra por fecha de pago).
-    let cs = (vista === 'anio')
-      ? (await listCobros({ empresaId: empresa?.id, estado: estadoQuery }).catch(() => [])).filter((c) => (c.periodo || '').startsWith(`${anio}-`))
+    const cobrosP = (vista === 'anio')
+      ? listCobros({ empresaId: empresa?.id, estado: estadoQuery }).then((arr) => (arr || []).filter((c) => (c.periodo || '').startsWith(`${anio}-`))).catch(() => [])
       : (vista === 'pagos')
-        ? await listCobros({ empresaId: empresa?.id }).catch(() => [])
-        : await listCobros({ empresaId: empresa?.id, periodo, estado: estadoQuery }).catch(() => [])
+        ? listCobros({ empresaId: empresa?.id }).catch(() => [])
+        : listCobros({ empresaId: empresa?.id, periodo, estado: estadoQuery }).catch(() => [])
+    // Vehículos, propietarios y cobros EN PARALELO (los tres son independientes).
+    const [vs, props, csRaw] = await Promise.all([
+      listVehiculos({ empresaId: empresa?.id }).catch(() => []),
+      listPropietarios({ empresaId: empresa?.id }).catch(() => []),
+      cobrosP,
+    ])
+    setVehiculos(vs)
+    setPropietarios(props)
+    let cs = csRaw
     // El propietario/tenedor solo ve los cobros de SUS vehículos.
     if (esPropietario && propietarioId) {
       const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))

@@ -37,7 +37,9 @@ export default function Clientes() {
     setLoading(true)
     setBuscado(true)
     try {
-      await asegurarContratoGrupo(empresa?.id)
+      // El contrato "grupo específico" ya se asegura al entrar a la pantalla (useEffect),
+      // así que aquí NO lo esperamos: la búsqueda arranca de una (es idempotente).
+      asegurarContratoGrupo(empresa?.id).catch(() => {})
       setRows(await listClientes({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }))
       cargarPendientes()
     } finally {

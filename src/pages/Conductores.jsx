@@ -49,17 +49,21 @@ export default function Conductores() {
         const r = await autoInactivarPorFuec({ empresaId: empresa.id }).catch(() => null)
         if (r && (r.vehiculos.length || r.conductores.length)) setAvisoAuto(r)
       }
-      let lista = await listConductores({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado })
+      const condP = listConductores({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado })
+      let lista
       // El propietario SOLO ve los conductores asignados a sus vehículos.
       if (esPropietario) {
         if (!propietarioId) { lista = [] }
         else {
-          const vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
+          // Conductores y vehículos EN PARALELO (son independientes).
+          const [cond, vs] = await Promise.all([condP, listVehiculos({ empresaId: empresa?.id }).catch(() => [])])
           const mios = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
           const condIds = new Set()
           mios.forEach((v) => (v.conductores_asignados || []).forEach((a) => condIds.add(String(a.id))))
-          lista = lista.filter((c) => condIds.has(String(c.id)))
+          lista = cond.filter((c) => condIds.has(String(c.id)))
         }
+      } else {
+        lista = await condP
       }
       setRows(lista)
       cargarPendientes()
