@@ -22,6 +22,21 @@ async function cargarLogo(url) {
 }
 
 export async function descargarExcel(nombreArchivo, columnas, filas, titulo = '', opts = {}) {
+  // Si no hay datos, avisamos claramente (en vez de no hacer nada).
+  if (!Array.isArray(filas) || filas.length === 0) {
+    try { alert('No hay datos para descargar con el filtro actual.') } catch { /* noop */ }
+    return
+  }
+  try {
+    return await _generarExcel(nombreArchivo, columnas, filas, titulo, opts)
+  } catch (e) {
+    // Nunca fallar en silencio: si algo sale mal, se le informa al usuario.
+    console.error('Error al generar el Excel:', e)
+    try { alert('No se pudo generar el Excel. Intenta de nuevo. ' + (e?.message ? `(${e.message})` : '')) } catch { /* noop */ }
+  }
+}
+
+async function _generarExcel(nombreArchivo, columnas, filas, titulo = '', opts = {}) {
   const ExcelJS = (await import('exceljs')).default
   const empresa = opts.empresa || null
   const brand = (empresa?.color_primario || '#16a34a').replace('#', '').toUpperCase().padStart(6, '0').slice(-6)
