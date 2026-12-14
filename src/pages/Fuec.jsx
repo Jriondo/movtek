@@ -47,6 +47,25 @@ export default function Fuec() {
     } finally { setLoading(false) }
   }
 
+  // Descarga según el FILTRO actual (placa/móvil/contratos/periodo), SIN darle "Buscar".
+  async function descargar() {
+    try {
+      const estado = { ...f }
+      const rango_ = (estado.desde || estado.hasta) ? { desde: estado.desde, hasta: estado.hasta } : rango(estado.periodo)
+      let lista = await listFuec({ empresaId: empresa?.id, placa: estado.placa, movil: estado.movil, contrato_hijo: estado.contrato_hijo, contrato_maestro: estado.contrato_maestro, desde: rango_.desde, hasta: rango_.hasta })
+      if (esPropietario) {
+        if (!propietarioId) { lista = [] }
+        else {
+          const vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
+          const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))
+          lista = lista.filter((r) => mios.has(String(r.vehiculo_id)))
+        }
+      }
+      if (!lista.length) { alert('No hay FUEC para descargar con el filtro actual.'); return }
+      exportFuecCsv(lista)
+    } catch (e) { alert('No se pudo descargar. ' + (e?.message || '')) }
+  }
+
   async function duplicar(id) {
     setAviso('')
     const f = await getFuec(id)
@@ -100,7 +119,7 @@ export default function Fuec() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/fuec/nuevo')}>+ Nuevo</button>
-          <BotonExcel onClick={() => rows.length ? exportFuecCsv(rows) : alert('No hay FUEC en la lista para descargar. Haz una búsqueda primero.')}>Descargar</BotonExcel>
+          <BotonExcel onClick={descargar}>Descargar</BotonExcel>
           {(f.desde || f.hasta) && (
             <button type="button" className="btn-ghost" onClick={() => { const n = { ...f, desde: '', hasta: '' }; setF(n); cargar(n) }}>Limpiar fechas</button>
           )}

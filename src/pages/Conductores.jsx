@@ -72,6 +72,29 @@ export default function Conductores() {
     }
   }
 
+  // Descarga directamente según el FILTRO actual (documento/nombre/estado), SIN necesidad
+  // de darle "Buscar" primero. Trae esos datos de la base y los exporta.
+  async function descargar() {
+    try {
+      const condP = listConductores({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado })
+      let lista
+      if (esPropietario) {
+        if (!propietarioId) { lista = [] }
+        else {
+          const [cond, vs] = await Promise.all([condP, listVehiculos({ empresaId: empresa?.id }).catch(() => [])])
+          const mios = vs.filter((v) => propietarioTieneVehiculo(v, propietarioId))
+          const condIds = new Set()
+          mios.forEach((v) => (v.conductores_asignados || []).forEach((a) => condIds.add(String(a.id))))
+          lista = cond.filter((c) => condIds.has(String(c.id)))
+        }
+      } else {
+        lista = await condP
+      }
+      if (!lista.length) { alert('No hay conductores para descargar con el filtro actual.'); return }
+      exportConductoresCsv(lista, empresa)
+    } catch (e) { alert('No se pudo descargar. ' + (e?.message || '')) }
+  }
+
   // Al volver a esta pestaña, si ya hay una búsqueda hecha, se vuelve a consultar
   // para ver los datos frescos (p. ej. un conductor que actualizó su teléfono/dirección
   // al registrarse): así aparece solo, sin volver a buscar.
@@ -137,7 +160,7 @@ export default function Conductores() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Consultar</button>
           {!esPropietario && <button type="button" className="btn-accent" onClick={() => navigate('/conductores/nuevo')}>+ Nuevo</button>}
-          <BotonExcel onClick={() => rows.length ? exportConductoresCsv(rows, empresa) : alert('No hay conductores en la lista para descargar. Haz una búsqueda primero.')} />
+          <BotonExcel onClick={descargar} />
         </div>
       </form>
 

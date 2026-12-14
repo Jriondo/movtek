@@ -49,6 +49,17 @@ export default function Vehiculos() {
     cargar({ placa, movil, estado })
   }
 
+  // Descarga directamente según el FILTRO actual (placa/móvil/estado), SIN darle "Buscar".
+  // Ej.: con Estado = Activos, descarga solo los activos.
+  async function descargar() {
+    try {
+      let vs = await listVehiculos({ empresaId: empresa?.id, placa, movil, estado })
+      if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
+      if (!vs.length) { alert('No hay vehículos para descargar con el filtro actual.'); return }
+      exportVehiculosCsv(vs, empresa)
+    } catch (e) { alert('No se pudo descargar. ' + (e?.message || '')) }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -102,7 +113,7 @@ export default function Vehiculos() {
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           {!esPropietario && <button type="button" className="btn-accent" onClick={() => navigate('/vehiculos/nuevo')}>+ Nuevo</button>}
           {esAdmin && <button type="button" className="btn-ghost" onClick={() => setCatOpen(true)} title="Agregar líneas que falten por marca">⚙️ Líneas por marca</button>}
-          <BotonExcel onClick={() => rows.length ? exportVehiculosCsv(rows, empresa) : alert('No hay vehículos en la lista para descargar. Haz una búsqueda primero.')} />
+          <BotonExcel onClick={descargar} />
         </div>
       </form>
 

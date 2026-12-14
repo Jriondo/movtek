@@ -47,6 +47,16 @@ export default function Clientes() {
     }
   }
 
+  // Descarga según el FILTRO actual, SIN darle "Buscar" primero.
+  async function descargar() {
+    try {
+      const lista = await listClientes({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado })
+      if (!lista.length) { alert('No hay clientes para descargar con el filtro actual.'); return }
+      exportClientesCsv(lista, empresa)
+    } catch (e) { alert('No se pudo descargar. ' + (e?.message || ''))
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -77,7 +87,7 @@ export default function Clientes() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/clientes/nuevo')}>+ Nuevo</button>
-          <BotonExcel onClick={() => rows.length ? exportClientesCsv(rows, empresa) : alert('No hay clientes en la lista para descargar. Haz una búsqueda primero.')} />
+          <BotonExcel onClick={descargar} />
         </div>
       </form>
 
