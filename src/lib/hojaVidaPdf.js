@@ -126,6 +126,8 @@ export async function descargarHojaVidaPdf(empresa, vehiculo, docs) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `HojaVida_${(vehiculo?.placa || 'vehiculo').replace(/[^a-z0-9]/gi, '')}.pdf`
+  document.body.appendChild(a)   // debe estar en el documento para que el clic descargue
   a.click()
+  document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(a.href), 4000)
 }

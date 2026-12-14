@@ -1445,13 +1445,23 @@ export function exportFuecConductoresCsv(rows) {
 }
 
 function descargarCsv(csv, nombre) {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombre
-  a.click()
-  URL.revokeObjectURL(url)
+  try {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = nombre
+    // IMPORTANTE: el enlace debe estar DENTRO del documento para que el clic dispare la
+    // descarga en todos los navegadores, y la URL se libera DESPUÉS (con un pequeño retardo),
+    // no de inmediato, porque si no el navegador cancela la descarga antes de empezar.
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => { try { URL.revokeObjectURL(url) } catch { /* noop */ } }, 1500)
+  } catch (e) {
+    console.error('Error al descargar CSV:', e)
+    try { alert('No se pudo descargar el archivo. Intenta de nuevo. ' + (e?.message ? `(${e.message})` : '')) } catch { /* noop */ }
+  }
 }
 
 export function exportClientesCsv(rows, empresa = null) {
