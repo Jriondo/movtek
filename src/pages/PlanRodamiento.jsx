@@ -19,7 +19,13 @@ const MapaEnVivo = lazy(() => import('../components/MapaEnVivo'))
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DIAS_COR = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const MESES_COR = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-const hhmm = (t) => (t ? String(t).slice(0, 5) : '')
+// Muestra la hora siempre como HH:MM con cero adelante (07:43, no 7:43).
+const hhmm = (t) => {
+  if (!t) return ''
+  const m = String(t).match(/(\d{1,2}):(\d{2})/)
+  if (!m) return String(t).slice(0, 5)
+  return `${m[1].padStart(2, '0')}:${m[2]}`
+}
 // Primera letra de cada palabra en mayúscula y el resto en minúscula.
 // Respeta siglas cortas como "SAS" o "S.A.S" y preposiciones/artículos comunes.
 const MINUSC = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'o', 'u', 'en', 'a'])
@@ -248,10 +254,17 @@ export default function PlanRodamiento() {
       { label: 'Destino', get: (r) => tituloTexto(r.destino) },
       { label: 'Estado', get: (r) => estadoServicioLabel(r),
         color: (r) => r.estado === 'cancelado' ? 'FFDC2626' : (r.hora_final ? 'FF16A34A' : (r.hora_inicio ? 'FF0E9488' : null)) },
-      { label: 'Hora asignada', get: (r) => hhmm(r.hora_inicial) },
-      { label: 'Hora de inicio (real)', get: (r) => hhmm(r.hora_inicio) },
-      { label: 'Hora final', get: (r) => hhmm(r.hora_final) },
-      { label: 'Tiempo de recorrido', get: (r) => (r.estado === 'cancelado' ? '' : (r.tiempo || tiempoRecorrido(r.hora_inicial, r.hora_final))) },
+      { label: 'Hora asignada', hora: true, get: (r) => hhmm(r.hora_inicial) },
+      { label: 'Hora de inicio (real)', hora: true, get: (r) => hhmm(r.hora_inicio) },
+      { label: 'Hora final', hora: true, get: (r) => hhmm(r.hora_final) },
+      // Baja como FÓRMULA de Excel (hora final - hora inicio), se recalcula sola y se puede sumar.
+      { label: 'Tiempo de recorrido', numFmt: '[h]:mm',
+        get: (r) => (r.estado === 'cancelado' ? '' : (r.tiempo || tiempoRecorrido(r.hora_inicial, r.hora_final))),
+        formula: ({ fila, r, L }) => {
+          if (fila.estado === 'cancelado') return ''
+          const ini = L['Hora de inicio (real)'], fin = L['Hora final']
+          return `IF(OR(${ini}${r}="",${fin}${r}=""),"",MOD(${fin}${r}-${ini}${r},1))`
+        } },
       { label: 'Km recorridos (GPS)', get: (r) => (r.estado === 'cancelado' ? '' : (r.km_recorrido != null && r.km_recorrido !== '' ? Number(r.km_recorrido) : (r.km_gps != null && r.km_gps !== '' ? Number(r.km_gps) : (kmRecorrido(r.km_inicial, r.km_final) || '')))) },
       { label: 'Ver recorrido (mapa)', get: () => 'Ver recorrido', link: (r) => enlaceRecorridoGoogle(r.recorrido_gps) },
       { label: 'Motivo / Novedad', get: (r) => r.estado === 'cancelado' ? (r.motivo_cancelacion || 'Sin especificar') : tituloTexto(r.novedad),

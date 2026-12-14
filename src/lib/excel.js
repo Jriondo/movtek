@@ -85,15 +85,48 @@ export async function descargarExcel(nombreArchivo, columnas, filas, titulo = ''
   })
   headerRow.height = 22
 
+  // Mapa etiqueta -> letra de columna (para construir fórmulas que referencian otras columnas).
+  const letras = {}
+  columnas.forEach((c, i) => { letras[c.label] = ws.getColumn(i + 1).letter })
+
+  // Convierte "HH:MM" en la fracción de día que Excel usa para las horas (0.5 = 12:00).
+  const aHoraExcel = (txt) => {
+    const m = String(txt || '').match(/(\d{1,2}):(\d{2})/)
+    if (!m) return null
+    return (Number(m[1]) * 60 + Number(m[2])) / 1440
+  }
+
   // --- Datos ---
   filas.forEach((f, idx) => {
     const row = ws.getRow(5 + idx)
+    const nFila = 5 + idx
     columnas.forEach((c, i) => {
       const cell = row.getCell(i + 1)
       const v = typeof c.get === 'function' ? c.get(f) : f[c.key]
       // Enlace opcional por celda (p. ej. "Ver recorrido" -> Google Maps). Si no hay URL,
       // la celda queda vacía (no se pone un enlace roto).
       const link = typeof c.link === 'function' ? c.link(f) : null
+      // Fórmula opcional por celda (p. ej. Tiempo de recorrido = hora final - hora inicio).
+      const formula = typeof c.formula === 'function' ? c.formula({ fila: f, r: nFila, L: letras }) : null
+      if (c.formula) {
+        cell.value = formula ? { formula } : ''
+        if (c.numFmt) cell.numFmt = c.numFmt
+        cell.font = { name: 'Arial', size: 9, color: { argb: 'FF111827' } }
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+        cell.border = borde()
+        if (idx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } }
+        return
+      }
+      if (c.hora) {
+        const n = aHoraExcel(v)
+        cell.value = n == null ? '' : n
+        if (n != null) cell.numFmt = c.numFmt || 'hh:mm'
+        cell.font = { name: 'Arial', size: 9, color: { argb: 'FF111827' } }
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+        cell.border = borde()
+        if (idx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } }
+        return
+      }
       if (c.link) {
         cell.value = link ? { text: (v || 'Ver'), hyperlink: link } : ''
         cell.font = link
