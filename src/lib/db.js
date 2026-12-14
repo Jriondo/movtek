@@ -353,6 +353,74 @@ export async function deleteEmpresa(id) {
   lsSaveE(lsAllE().filter((r) => String(r.id) !== String(id)))
 }
 
+// ============================================================
+//  FACTURACIÓN DE MOVTEK (pagos de las empresas a la plataforma)
+//  Solo el superadministrador (rol 'admin') ve/edita esto; la
+//  seguridad de la base (RLS mv_es_admin) lo garantiza.
+// ============================================================
+const LS_KEY_PAGOS = 'movtek_pagos_plataforma'
+function lsPagos() { try { return JSON.parse(localStorage.getItem(LS_KEY_PAGOS) || '[]') } catch { return [] } }
+function lsSavePagos(rows) { try { localStorage.setItem(LS_KEY_PAGOS, JSON.stringify(rows)) } catch {} }
+
+// Guarda el valor mensual / fecha de inicio / activo de una empresa (sin tocar lo demás).
+export async function setPlataformaEmpresa(empresaId, { valor, desde, activa } = {}) {
+  const patch = {}
+  if (valor !== undefined) patch.plataforma_valor = (valor === '' || valor == null) ? null : Number(valor)
+  if (desde !== undefined) patch.plataforma_desde = desde || null
+  if (activa !== undefined) patch.plataforma_activa = !!activa
+  if (!Object.keys(patch).length) return
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('empresas').update(patch).eq('id', empresaId)
+    if (error) throw error
+    return
+  }
+  const rows = lsAllE()
+  const i = rows.findIndex((r) => String(r.id) === String(empresaId))
+  if (i >= 0) { rows[i] = { ...rows[i], ...patch }; lsSaveE(rows) }
+}
+
+// Trae todos los pagos de plataforma registrados (pagados / con nota).
+export async function listPagosPlataforma() {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('pagos_plataforma').select('*')
+    if (error) throw error
+    return data || []
+  }
+  return lsPagos()
+}
+
+// Marca (o actualiza) el pago de un mes de una empresa.
+export async function marcarPagoPlataforma({ empresaId, periodo, monto = null, fecha_pago = null, nota = '', estado = 'pagado' }) {
+  const fila = {
+    empresa_id: empresaId, periodo,
+    monto: (monto === '' || monto == null) ? null : Number(monto),
+    estado, fecha_pago: fecha_pago || null, nota: nota || null,
+  }
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('pagos_plataforma')
+      .upsert(fila, { onConflict: 'empresa_id,periodo' }).select().single()
+    if (error) throw error
+    return data
+  }
+  const rows = lsPagos()
+  const i = rows.findIndex((r) => String(r.empresa_id) === String(empresaId) && r.periodo === periodo)
+  if (i >= 0) rows[i] = { ...rows[i], ...fila }
+  else rows.push({ id: newId(), created_at: new Date().toISOString(), ...fila })
+  lsSavePagos(rows)
+  return fila
+}
+
+// Quita el registro de un mes (vuelve a quedar PENDIENTE).
+export async function quitarPagoPlataforma({ empresaId, periodo }) {
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('pagos_plataforma').delete()
+      .eq('empresa_id', empresaId).eq('periodo', periodo)
+    if (error) throw error
+    return
+  }
+  lsSavePagos(lsPagos().filter((r) => !(String(r.empresa_id) === String(empresaId) && r.periodo === periodo)))
+}
+
 // ---------------- CLIENTES MAESTROS ----------------
 function seedDemo() {
   if (lsAll().length) return

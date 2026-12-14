@@ -55,6 +55,7 @@ const Usuarios = lazyR(() => import('./pages/Usuarios'))
 const Permisos = lazyR(() => import('./pages/Permisos'))
 const Reportes = lazyR(() => import('./pages/Reportes'))
 const Empresas = lazyR(() => import('./pages/Empresas'))
+const FacturacionMovtek = lazyR(() => import('./pages/FacturacionMovtek'))
 const Historial = lazyR(() => import('./pages/Historial'))
 const NuevaPassword = lazyR(() => import('./pages/NuevaPassword'))
 const AccesoEmpresa = lazyR(() => import('./pages/AccesoEmpresa'))
@@ -203,6 +204,7 @@ export default function App() {
         <Route path="avisos" element={<Avisos />} />
         <Route path="cotizaciones" element={<Cotizaciones />} />
         <Route path="empresas" element={<Empresas />} />
+        <Route path="facturacion" element={<FacturacionMovtek />} />
         <Route path="historial" element={<Historial />} />
       </Route>
       <Route path="*" element={<Navigate to={user ? '/inicio' : '/'} replace />} />
