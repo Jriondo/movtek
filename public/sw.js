@@ -1,7 +1,7 @@
 // Service worker: instala la app (PWA/TWA) y acelera la carga con caché inteligente.
 // OJO: al subir este número, TODOS los dispositivos renuevan la caché (se borra la vieja).
 // Súbelo cuando una versión en caché quede desincronizada y la app se quede "Cargando".
-const CACHE = 'movtek-app-v12'
+const CACHE = 'movtek-app-v13'
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -24,19 +24,20 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url)
   const esNavegacion = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')
 
-  // HTML / navegación: CACHÉ primero (apertura INSTANTÁNEA) y se revalida por detrás.
-  // Si hay cascarón guardado, se muestra de inmediato y la red actualiza la caché para
-  // la próxima apertura (stale-while-revalidate). Solo la PRIMERA vez (sin caché) se
-  // espera la red. Así no se hace esperar al conductor en cada apertura.
+  // HTML / navegación: RED primero (y caché solo como respaldo sin señal).
+  // IMPORTANTE: el "cascarón" (index.html) apunta a los archivos de la app por su nombre.
+  // Si servimos un index.html viejo desde la caché, apuntaría a archivos que ya cambiaron
+  // de nombre en la última actualización y la app falla (p. ej. no descarga el Excel).
+  // Por eso, con internet, SIEMPRE traemos el index.html más nuevo; sin internet, usamos
+  // el guardado. Los /assets/ (abajo) sí siguen siendo caché-primero, así que la app
+  // sigue abriendo rápido.
   if (esNavegacion) {
-    const red = fetch(req)
-      .then((r) => { if (r && r.ok) caches.open(CACHE).then((c) => c.put('/', r.clone())).catch(() => {}); return r })
-      .catch(() => null)
-    e.waitUntil(red)   // mantiene vivo el SW hasta terminar de actualizar el cascarón
     e.respondWith((async () => {
-      const cached = await caches.match('/')
-      if (cached) return cached                 // instantáneo desde caché
-      return (await red) || (await caches.match(req)) || fetch(req)   // primera vez
+      try {
+        const r = await fetch(req)
+        if (r && r.ok) { caches.open(CACHE).then((c) => c.put('/', r.clone())).catch(() => {}); return r }
+      } catch { /* sin red: usamos lo guardado */ }
+      return (await caches.match('/')) || (await caches.match(req)) || fetch(req)
     })())
     return
   }
