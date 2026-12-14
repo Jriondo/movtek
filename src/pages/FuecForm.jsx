@@ -281,6 +281,11 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     // Validación de campos obligatorios — no deja continuar hasta llenar todo.
     const falta = camposFaltantesFuec(form, vehiculo)
     if (falta.length) { setMsg(`Faltan por llenar: ${falta.join(', ')}.`); return }
+    // Protección contra fechas invertidas: el vencimiento no puede ser anterior al inicio.
+    if (form.vigencia_inicio && form.vigencia_fin && form.vigencia_fin < form.vigencia_inicio) {
+      setMsg('⚠️ La fecha de vencimiento debe ser igual o posterior a la fecha inicial. Revisa las fechas.')
+      return
+    }
     // Un FUEC NO puede cruzar el cambio de año: el número del FUEC cambia cada año,
     // así que el año de la fecha inicial y el de la fecha de vencimiento deben ser iguales.
     // (Funciona para cualquier año: 2026→2027, 2027→2028, etc.)
