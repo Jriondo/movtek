@@ -91,5 +91,16 @@ jobs:
             echo "Sin APK nuevos."
           else
             git commit -m "APKs: generar/actualizar APK de empresas [skip ci]"
-            git push
+            # Subida robusta: si otro cambio entró a la vez (choque de horario), nos
+            # actualizamos (rebase) y reintentamos. Los APK viven en public/apk, distinto
+            # del código, así que el rebase es limpio. Hasta 5 intentos.
+            for intento in 1 2 3 4 5; do
+              if git push; then
+                echo "APKs publicados (intento $intento)."
+                break
+              fi
+              echo "La rama cambió mientras generábamos; actualizando y reintentando ($intento)…"
+              git pull --rebase origin main || true
+              sleep 3
+            done
           fi
