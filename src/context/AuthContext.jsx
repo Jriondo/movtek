@@ -313,19 +313,14 @@ export function AuthProvider({ children }) {
     try { localStorage.removeItem(VERCOMO_KEY) } catch {}
     setVerComoState('')
     setUser(null); setRolReal('admin'); setPropietarioId(null); setEmpresaIdUsuario(null); setEmpresasUsuario([]); setConductorId(null); setSinAcceso(false); setEmpresaAjena(false); setNombreUsuario(''); setUsernameUsuario('')
-    if (isSupabaseConfigured) {
-      // IMPORTANTE: detenemos el auto-refresco de token ANTES de cerrar. Si un refresco
-      // está en curso, Supabase podría volver a GUARDAR la sesión unos milisegundos
-      // después de que la borramos y, al reingresar, "entrar sola" con la credencial
-      // anterior sin pedir el ingreso. Al pararlo, eso ya no ocurre.
-      try { supabase.auth.stopAutoRefresh() } catch {}
-      // scope 'local': borra la sesión de ESTE dispositivo de inmediato, SIN esperar a
-      // internet. Así el botón "Salir" siempre cierra, aunque la red esté lenta o caída.
-      try { await supabase.auth.signOut({ scope: 'local' }) } catch {}
-    }
-    // Garantía extra: elimina cualquier token de sesión que haya quedado guardado,
-    // tanto en la app (localStorage) como en la web (sessionStorage). Sin esto, al
-    // recargar podría "volver a entrar sola".
+    // IMPORTANTE: detenemos el auto-refresco de token ANTES de borrar nada. Si un refresco
+    // está en curso, Supabase podría volver a GUARDAR la sesión unos milisegundos
+    // después de que la borramos y, al reingresar, "entrar sola" con la credencial
+    // anterior sin pedir el ingreso. Al pararlo, eso ya no ocurre.
+    if (isSupabaseConfigured) { try { supabase.auth.stopAutoRefresh() } catch {} }
+    // PRIMERO borramos la sesión guardada en ESTE dispositivo (localStorage + sessionStorage).
+    // Esto es instantáneo y no depende de internet, así que el cierre es inmediato y NO queda
+    // rastro que reviva la sesión al reingresar.
     try {
       const purgar = (st) => {
         // Borra CUALQUIER rastro de sesión de Supabase (token, token troceado .0/.1,
@@ -336,6 +331,10 @@ export function AuthProvider({ children }) {
       purgar(window.localStorage)
       purgar(window.sessionStorage)
     } catch {}
+    // Cierre en Supabase SIN esperar (fire-and-forget): el botón "Salir" cierra al instante
+    // aunque la red —o el "lock" interno del navegador— esté lento o pegado. Como la sesión
+    // local ya la borramos arriba, no importa cuánto tarde esto; no bloquea la salida.
+    if (isSupabaseConfigured) { try { supabase.auth.signOut({ scope: 'local' }) } catch {} }
     // ¿Estamos en la APP del conductor (instalada o en /app)? Entonces "Salir" debe
     // regresar al INGRESO de la app (donde luego pone origen/destino), NO a la portada
     // pública. En la plataforma web sí vuelve a la portada de la empresa.
