@@ -100,7 +100,7 @@ export default function Fuec() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/fuec/nuevo')}>+ Nuevo</button>
-          <BotonExcel onClick={() => exportFuecCsv(rows)} disabled={!rows.length}>Descargar</BotonExcel>
+          <BotonExcel onClick={() => rows.length ? exportFuecCsv(rows) : alert('No hay FUEC en la lista para descargar. Haz una búsqueda primero.')}>Descargar</BotonExcel>
           {(f.desde || f.hasta) && (
             <button type="button" className="btn-ghost" onClick={() => { const n = { ...f, desde: '', hasta: '' }; setF(n); cargar(n) }}>Limpiar fechas</button>
           )}

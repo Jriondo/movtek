@@ -102,7 +102,7 @@ export default function Vehiculos() {
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           {!esPropietario && <button type="button" className="btn-accent" onClick={() => navigate('/vehiculos/nuevo')}>+ Nuevo</button>}
           {esAdmin && <button type="button" className="btn-ghost" onClick={() => setCatOpen(true)} title="Agregar líneas que falten por marca">⚙️ Líneas por marca</button>}
-          <BotonExcel onClick={() => exportVehiculosCsv(rows, empresa)} disabled={!rows.length} />
+          <BotonExcel onClick={() => rows.length ? exportVehiculosCsv(rows, empresa) : alert('No hay vehículos en la lista para descargar. Haz una búsqueda primero.')} />
         </div>
       </form>
 

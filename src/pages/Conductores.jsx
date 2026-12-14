@@ -137,7 +137,7 @@ export default function Conductores() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Consultar</button>
           {!esPropietario && <button type="button" className="btn-accent" onClick={() => navigate('/conductores/nuevo')}>+ Nuevo</button>}
-          <BotonExcel onClick={() => exportConductoresCsv(rows, empresa)} disabled={!rows.length} />
+          <BotonExcel onClick={() => rows.length ? exportConductoresCsv(rows, empresa) : alert('No hay conductores en la lista para descargar. Haz una búsqueda primero.')} />
         </div>
       </form>
 

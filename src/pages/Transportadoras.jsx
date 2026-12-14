@@ -71,7 +71,7 @@ export default function Transportadoras() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Buscar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/transportadoras/nuevo')}>+ Nuevo</button>
-          <BotonExcel onClick={() => exportTransportadorasCsv(rows, empresa)} disabled={!rows.length} />
+          <BotonExcel onClick={() => rows.length ? exportTransportadorasCsv(rows, empresa) : alert('No hay transportadoras en la lista para descargar. Haz una búsqueda primero.')} />
         </div>
       </form>
 
