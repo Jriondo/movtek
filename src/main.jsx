@@ -21,6 +21,21 @@ sincronizarSesionEntrePestanas()
 // con nombre viejo dejan de existir y una carga diferida (ej. generar PDF/Excel)
 // puede fallar con "Failed to fetch dynamically imported module". Recargamos
 // UNA sola vez para tomar la versión nueva (con tope para no entrar en bucle).
+async function recuperarDeVersionVieja() {
+  // Borra el service worker y TODA la caché guardada para forzar traer la versión
+  // nueva desde internet. Sin esto, al recargar el SW viejo volvería a entregar los
+  // archivos viejos y la app seguiría pegada (y fallos como "no descarga el Excel").
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(regs.map((r) => r.unregister().catch(() => {})))
+    }
+  } catch { /* noop */ }
+  try {
+    if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k).catch(() => {}))) }
+  } catch { /* noop */ }
+  try { window.location.reload() } catch { /* noop */ }
+}
 window.addEventListener('vite:preloadError', (e) => {
   try { e.preventDefault?.() } catch {}
   const ahora = Date.now()
@@ -28,7 +43,7 @@ window.addEventListener('vite:preloadError', (e) => {
   try { ult = Number(sessionStorage.getItem('mv_recarga_chunk') || 0) } catch {}
   if (ahora - ult > 10000) {
     try { sessionStorage.setItem('mv_recarga_chunk', String(ahora)) } catch {}
-    window.location.reload()
+    recuperarDeVersionVieja()
   }
 })
 
