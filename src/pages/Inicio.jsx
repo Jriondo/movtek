@@ -38,8 +38,10 @@ export default function Inicio() {
   useEffect(() => {
     if (!(esPropietario && propietarioId) || !empresa?.id) { setVencidos([]); return }
     (async () => {
-      const cs = await listCobros({ empresaId: empresa.id, estado: 'pendiente' }).catch(() => [])
-      const vs = await listVehiculos({ empresaId: empresa.id }).catch(() => [])
+      const [cs, vs] = await Promise.all([
+        listCobros({ empresaId: empresa.id, estado: 'pendiente' }).catch(() => []),
+        listVehiculos({ empresaId: empresa.id }).catch(() => []),
+      ])
       const mios = new Set(vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)).map((v) => String(v.id)))
       setVencidos(cs.filter((c) => cobroVencido(c) && mios.has(String(c.vehiculo_id))))
     })().catch(() => setVencidos([]))

@@ -4,7 +4,7 @@ import {
   listVehiculos, listConductores, nombreConductor, listClientes, nombreMostrar,
   listDestinos, saveFuec, getFuec, asegurarContratoGrupo, getLogosSistema,
   listTransportadoras, nombreTransportadora, contarFuecCliente, verificarHabilitacionFuec,
-  fuecBloqueadoPorMora, crearRutaInicioFuec, contarDestinos, importarCatalogoDestinos,
+  fuecBloqueadoPorMora, crearRutaInicioFuec, importarCatalogoDestinos,
 } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
@@ -64,9 +64,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // estuviera vacía, la siembra una vez con el catálogo oficial para que nunca falten.
   async function cargarDestinos() {
     try {
-      if ((await contarDestinos()) === 0) { try { await importarCatalogoDestinos() } catch {} }
-      const d = await listDestinos({})
-      setDestinos(d.filter((x) => x.estado !== 'inactivo'))
+      // Traemos las ciudades directo (1 consulta). Solo si estuviera vacía la sembramos
+      // y volvemos a traer. Así, en el uso normal, ya no gastamos la consulta de "contar".
+      let d = await listDestinos({})
+      if (!d || d.length === 0) {
+        try { await importarCatalogoDestinos() } catch {}
+        d = await listDestinos({})
+      }
+      setDestinos((d || []).filter((x) => x.estado !== 'inactivo'))
     } catch { /* noop */ }
   }
 

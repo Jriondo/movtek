@@ -105,16 +105,20 @@ export default function PlanRodamiento() {
   }
 
   async function cargarBase() {
-    let vs = await listVehiculos({ empresaId: empresa?.id }).catch(() => [])
+    // Las 3 consultas son independientes -> se piden EN PARALELO (no una tras otra),
+    // así el cargue tarda lo que la más lenta, no la suma de las tres.
+    const [vsRaw, cs, rutasM] = await Promise.all([
+      listVehiculos({ empresaId: empresa?.id }).catch(() => []),
+      listConductores({ empresaId: empresa?.id }).catch(() => []),
+      listRutasMaestras({ empresaId: empresa?.id }).catch(() => []),
+    ])
+    let vs = vsRaw
     if (esPropietario) vs = propietarioId ? vs.filter((v) => propietarioTieneVehiculo(v, propietarioId)) : []
     setVehiculos(vs)
-    {
-      const cs = await listConductores({ empresaId: empresa?.id }).catch(() => [])
-      const vistos = new Set(); const out = []
-      for (const c of cs) { const k = String(c.documento || '').trim() || `id:${c.id}`; if (!vistos.has(k)) { vistos.add(k); out.push(c) } }
-      setConductores(out)
-    }
-    setRutas(await listRutasMaestras({ empresaId: empresa?.id }).catch(() => []))
+    const vistos = new Set(); const out = []
+    for (const c of cs) { const k = String(c.documento || '').trim() || `id:${c.id}`; if (!vistos.has(k)) { vistos.add(k); out.push(c) } }
+    setConductores(out)
+    setRutas(rutasM)
   }
   async function cargarServicios() {
     setCargando(true)
