@@ -5,6 +5,8 @@ import {
   listEmpresas, listPagosPlataforma, marcarPagoPlataforma,
   quitarPagoPlataforma, setPlataformaEmpresa, deleteEmpresa,
 } from '../lib/db'
+import { descargarExcel } from '../lib/excel'
+import BotonExcel from '../components/BotonExcel'
 
 // --- Ayudas de dinero y fechas ---
 const money = (n) => (n === null || n === undefined || n === '') ? '—' : '$' + (Number(n) || 0).toLocaleString('es-CO')
@@ -132,6 +134,31 @@ export default function FacturacionMovtek() {
 
   const visibles = soloPend ? datos.filter((d) => d.pendientes.length > 0) : datos
 
+  // Descarga a Excel el estado de cuentas (quién pagó y quién debe) según lo que se ve.
+  async function descargarExcelFact() {
+    const filas = []
+    visibles.forEach((d) => d.cobros.forEach((c) => filas.push({
+      empresa: d.empresa.nombre, nit: d.empresa.nit || '',
+      mes: etiquetaPeriodo(c.periodo), vence: fechaBonitaDate(c.vence),
+      valor: c.monto != null ? Number(c.monto) : '',
+      estado: c.pagado ? 'Pagado' : 'Pendiente',
+      fecha_pago: c.pagado ? fechaBonita(c.fecha_pago) : '',
+      nota: c.nota || '',
+    })))
+    if (!filas.length) { alert('No hay cobros para descargar con el filtro actual.'); return }
+    const columnas = [
+      { label: 'Empresa', key: 'empresa' },
+      { label: 'NIT', key: 'nit' },
+      { label: 'Mes', key: 'mes' },
+      { label: 'Se debe el', key: 'vence' },
+      { label: 'Valor', key: 'valor' },
+      { label: 'Estado', key: 'estado', color: (f) => (f.estado === 'Pagado' ? 'FF15803D' : 'FFB45309') },
+      { label: 'Fecha de pago', key: 'fecha_pago' },
+      { label: 'Nota', key: 'nota' },
+    ]
+    await descargarExcel('facturacion-movtek', columnas, filas, 'Facturación Movtek · Estado de cuentas')
+  }
+
   async function guardarValor(empresaId) {
     setGuardandoVal(empresaId); setMsg('')
     try {
@@ -234,6 +261,7 @@ export default function FacturacionMovtek() {
           Ver solo las que me deben
         </label>
         <button className="btn-ghost text-sm" onClick={cargar}>🔄 Actualizar</button>
+        <BotonExcel onClick={descargarExcelFact}>Descargar a Excel</BotonExcel>
       </div>
 
       {msg && <p className="rounded-xl bg-brand-50 px-4 py-2.5 text-sm font-medium text-brand-600">{msg}</p>}

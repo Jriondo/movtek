@@ -87,6 +87,15 @@ export default function Propietarios() {
     } finally { setAccBusy('') }
   }
 
+  // Descarga a Excel respetando el filtro actual, sin necesidad de darle "Consultar".
+  async function descargar() {
+    try {
+      const lista = await listPropietarios({ empresaId: empresa?.id, documento, nombre, estado: estado === 'todos' ? '' : estado }).catch(() => [])
+      if (!lista.length) { alert('No hay propietarios para descargar con el filtro actual.'); return }
+      exportPropietariosCsv(lista, empresa)
+    } catch (e) { alert('No se pudo generar el Excel. ' + (e?.message || '')) }
+  }
+
   async function eliminar(p) {
     if (!window.confirm(`¿Eliminar al propietario ${nombrePropietario(p)}? Esta acción no se puede deshacer.`)) return
     registrarCambio({ accion: 'eliminar', entidad: 'Propietario', descripcion: nombrePropietario(p), empresa_id: p.empresa_id })
@@ -123,7 +132,7 @@ export default function Propietarios() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className="btn-primary">🔍 Consultar</button>
           <button type="button" className="btn-accent" onClick={() => navigate('/propietarios/nuevo')}>+ Nuevo</button>
-          <BotonExcel onClick={() => exportPropietariosCsv(rows, empresa)} disabled={!rows.length} />
+          <BotonExcel onClick={descargar} />
         </div>
       </form>
 
