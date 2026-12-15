@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useEmpresa } from '../context/EmpresaContext'
 import {
   listEmpresas, listPagosPlataforma, marcarPagoPlataforma,
-  quitarPagoPlataforma, setPlataformaEmpresa,
+  quitarPagoPlataforma, setPlataformaEmpresa, deleteEmpresa,
 } from '../lib/db'
 
 // --- Ayudas de dinero y fechas ---
@@ -12,13 +13,14 @@ const miles = (v) => { const n = soloDigitos(v); return n ? Number(n).toLocaleSt
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
 function hoyISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+function mesActual() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 function etiquetaPeriodo(p) { const [y, m] = String(p).split('-'); return `${MESES[Number(m) - 1] || '?'} ${y}` }
 function fechaBonita(iso) {
   if (!iso) return ''
   const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (!m) return iso
-  return `${m[3]}/${m[2]}/${m[1]}`
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso
 }
+function fechaBonitaDate(d) { return d ? fechaBonita(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) : '' }
 function parseFecha(s) {
   if (!s) return null
   const m = String(s).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -32,37 +34,41 @@ function addMeses(fecha, n) {
   return base
 }
 function periodoDe(fecha) { return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}` }
-
+// Fecha de vencimiento de un mes dado (usa el día en que se creó la empresa).
+function venceDePeriodo(periodo, inicio) {
+  const [y, m] = String(periodo).split('-').map(Number)
+  const dia = inicio ? inicio.getDate() : 1
+  const dm = new Date(y, m, 0).getDate()
+  return new Date(y, m - 1, Math.min(dia, dm))
+}
 // Genera los meses que ya se deben cobrar (desde "inicio + 1 mes" hasta hoy).
 function cobrosHasta(inicio, hoy) {
   const out = []
   if (!inicio) return out
   let f = addMeses(inicio, 1)
   let guard = 0
-  while (f <= hoy && guard < 1200) {
-    out.push({ periodo: periodoDe(f), vence: f })
-    f = addMeses(f, 1)
-    guard++
-  }
+  while (f <= hoy && guard < 1200) { out.push({ periodo: periodoDe(f), vence: f }); f = addMeses(f, 1); guard++ }
   return out
 }
 
 export default function FacturacionMovtek() {
   const { esAdmin } = useAuth()
+  const { recargarEmpresas } = useEmpresa()
   const [empresas, setEmpresas] = useState([])
   const [pagos, setPagos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [q, setQ] = useState('')
   const [soloPend, setSoloPend] = useState(false)
   const [msg, setMsg] = useState('')
+  const [ayuda, setAyuda] = useState(false)
 
   // Edición del valor mensual por empresa (borradores locales).
   const [valorDraft, setValorDraft] = useState({})
   const [desdeDraft, setDesdeDraft] = useState({})
   const [guardandoVal, setGuardandoVal] = useState('')
 
-  // Formulario para marcar un pago.
-  const [cobrando, setCobrando] = useState(null) // { empresaId, periodo, fecha, nota, monto }
+  // Formulario de cobro (marcar pagado o agregar uno nuevo).
+  const [modal, setModal] = useState(null) // { empresaId, empresaNombre, periodo, monto, pagado, fecha, nota, nuevo }
   const [busyPago, setBusyPago] = useState(false)
 
   async function cargar() {
@@ -80,13 +86,7 @@ export default function FacturacionMovtek() {
   useEffect(() => { if (esAdmin) cargar() }, [esAdmin])
 
   const hoy = useMemo(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59) }, [])
-
-  // Mapa de pagos por empresa+periodo.
-  const pagoMap = useMemo(() => {
-    const m = new Map()
-    pagos.forEach((p) => m.set(`${p.empresa_id}|${p.periodo}`, p))
-    return m
-  }, [pagos])
+  const pagoMap = useMemo(() => { const m = new Map(); pagos.forEach((p) => m.set(`${p.empresa_id}|${p.periodo}`, p)); return m }, [pagos])
 
   // Deriva, por empresa, su lista de cobros (pagados / pendientes) + totales.
   const datos = useMemo(() => {
@@ -98,37 +98,35 @@ export default function FacturacionMovtek() {
         const inicio = parseFecha(e.plataforma_desde) || parseFecha(e.created_at)
         const valor = e.plataforma_valor
         const esperados = activa ? cobrosHasta(inicio, hoy) : []
-        const cobros = esperados.map(({ periodo, vence }) => {
+        // Une los meses automáticos con los que estén guardados (agregados a mano).
+        const mapP = new Map()
+        esperados.forEach(({ periodo, vence }) => mapP.set(periodo, { periodo, vence }))
+        pagos.filter((p) => String(p.empresa_id) === String(e.id)).forEach((p) => {
+          if (!mapP.has(p.periodo)) mapP.set(p.periodo, { periodo: p.periodo, vence: venceDePeriodo(p.periodo, inicio) })
+        })
+        const cobros = [...mapP.values()].map(({ periodo, vence }) => {
           const pg = pagoMap.get(`${e.id}|${periodo}`)
-          const pagado = pg?.estado === 'pagado'
           return {
             periodo, vence,
-            pagado,
+            pagado: pg?.estado === 'pagado',
+            guardado: !!pg,
             monto: pg?.monto != null ? pg.monto : valor,
             fecha_pago: pg?.fecha_pago || '',
             nota: pg?.nota || '',
           }
-        }).reverse() // más reciente primero
-        const proximo = activa && inicio ? (() => {
-          const ult = esperados.length ? esperados[esperados.length - 1].vence : null
-          const next = ult ? addMeses(ult, 1) : addMeses(inicio, 1)
-          return next
-        })() : null
+        }).sort((a, b) => (a.periodo < b.periodo ? 1 : -1))
+        const ult = esperados.length ? esperados[esperados.length - 1].vence : (inicio || null)
+        const proximo = activa && inicio ? addMeses(ult || inicio, 1) : null
         const pendientes = cobros.filter((c) => !c.pagado)
         const pendienteMonto = pendientes.reduce((s, c) => s + (Number(c.monto) || 0), 0)
         const pagadoMonto = cobros.filter((c) => c.pagado).reduce((s, c) => s + (Number(c.monto) || 0), 0)
         return { empresa: e, activa, inicio, valor, cobros, pendientes, pendienteMonto, pagadoMonto, proximo, sinInicio: !inicio }
       })
-  }, [empresas, pagoMap, q, hoy])
+  }, [empresas, pagos, pagoMap, q, hoy])
 
   const totales = useMemo(() => {
     let pend = 0, pendMonto = 0, pagMonto = 0, sinValor = 0
-    datos.forEach((d) => {
-      pend += d.pendientes.length
-      pendMonto += d.pendienteMonto
-      pagMonto += d.pagadoMonto
-      if (d.activa && (d.valor == null)) sinValor++
-    })
+    datos.forEach((d) => { pend += d.pendientes.length; pendMonto += d.pendienteMonto; pagMonto += d.pagadoMonto; if (d.activa && d.valor == null) sinValor++ })
     return { empresas: datos.length, pend, pendMonto, pagMonto, sinValor }
   }, [datos])
 
@@ -146,31 +144,47 @@ export default function FacturacionMovtek() {
     finally { setGuardandoVal('') }
   }
 
-  function abrirCobro(empresaId, cobro) {
-    setCobrando({ empresaId, periodo: cobro.periodo, fecha: hoyISO(), nota: '', monto: cobro.monto != null ? miles(cobro.monto) : '' })
+  // Abrir el formulario para marcar un mes como pagado.
+  function abrirPagar(d, cobro) {
+    setModal({ empresaId: d.empresa.id, empresaNombre: d.empresa.nombre, periodo: cobro.periodo, monto: cobro.monto != null ? miles(cobro.monto) : '', pagado: true, fecha: hoyISO(), nota: cobro.nota || '', nuevo: false })
+  }
+  // Abrir el formulario para AGREGAR un cobro a mano.
+  function abrirAgregar(d) {
+    setModal({ empresaId: d.empresa.id, empresaNombre: d.empresa.nombre, periodo: mesActual(), monto: d.valor != null ? miles(d.valor) : '', pagado: false, fecha: hoyISO(), nota: '', nuevo: true })
   }
 
-  async function confirmarCobro() {
-    if (!cobrando) return
+  async function confirmarModal() {
+    if (!modal || !modal.periodo) { setMsg('Elige el mes del cobro.'); return }
     setBusyPago(true); setMsg('')
     try {
       await marcarPagoPlataforma({
-        empresaId: cobrando.empresaId, periodo: cobrando.periodo,
-        monto: soloDigitos(cobrando.monto) || null, fecha_pago: cobrando.fecha || null,
-        nota: cobrando.nota || '', estado: 'pagado',
+        empresaId: modal.empresaId, periodo: modal.periodo,
+        monto: soloDigitos(modal.monto) || null,
+        estado: modal.pagado ? 'pagado' : 'pendiente',
+        fecha_pago: modal.pagado ? (modal.fecha || null) : null,
+        nota: modal.nota || '',
       })
-      await cargar()
-      setCobrando(null)
-      setMsg('✅ Pago registrado.')
-    } catch (err) { setMsg('No se pudo registrar el pago. ' + (err?.message || '')) }
+      await cargar(); setModal(null)
+      setMsg(modal.pagado ? '✅ Pago registrado.' : '✅ Cobro agregado.')
+    } catch (err) { setMsg('No se pudo guardar. ' + (err?.message || '')) }
     finally { setBusyPago(false) }
   }
 
-  async function deshacer(empresaId, periodo) {
-    if (!window.confirm('¿Marcar este mes como PENDIENTE de nuevo? Se borrará el registro del pago.')) return
+  async function borrarCobro(empresaId, cobro) {
+    const txt = cobro.pagado ? `¿Borrar el PAGO de ${etiquetaPeriodo(cobro.periodo)}? El mes volverá a quedar pendiente.`
+      : `¿Borrar el cobro de ${etiquetaPeriodo(cobro.periodo)}?`
+    if (!window.confirm(txt)) return
     setMsg('')
-    try { await quitarPagoPlataforma({ empresaId, periodo }); await cargar(); setMsg('Se marcó como pendiente.') }
-    catch (err) { setMsg('No se pudo deshacer. ' + (err?.message || '')) }
+    try { await quitarPagoPlataforma({ empresaId, periodo: cobro.periodo }); await cargar(); setMsg('Registro borrado.') }
+    catch (err) { setMsg('No se pudo borrar. ' + (err?.message || '')) }
+  }
+
+  async function eliminarEmpresa(e) {
+    if (!window.confirm(`⚠️ ¿ELIMINAR la empresa "${e.nombre}"?\n\nSe borra la empresa y TODOS sus datos (vehículos, conductores, FUEC, cobros…). Esta acción NO se puede deshacer.`)) return
+    if (!window.confirm(`Confirma otra vez: se eliminará "${e.nombre}" de forma permanente.`)) return
+    setMsg('')
+    try { await deleteEmpresa(e.id); await cargar(); recargarEmpresas?.(); setMsg(`Empresa "${e.nombre}" eliminada.`) }
+    catch (err) { setMsg('No se pudo eliminar. ' + (err?.message || '')) }
   }
 
   if (!esAdmin) {
@@ -181,20 +195,34 @@ export default function FacturacionMovtek() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-display text-2xl font-extrabold text-ink">Facturación Movtek</h1>
-        <p className="mt-1 text-sm text-ink-soft">Control de lo que te paga cada empresa por usar la plataforma. El cobro empieza <b>un mes después</b> de crear la empresa y se repite cada mes. Solo tú ves esta información.</p>
+        <p className="mt-1 text-sm text-ink-soft">Aquí controlas <b>lo que cada empresa te paga a ti</b> por usar la plataforma. Solo tú ves esta pantalla.</p>
+        <button className="mt-2 text-xs font-bold text-brand-600 hover:underline" onClick={() => setAyuda((v) => !v)}>
+          {ayuda ? '▼ Ocultar: ¿cómo funciona?' : '▸ ¿Cómo funciona este módulo?'}
+        </button>
+        {ayuda && (
+          <div className="mt-2 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-ink">
+            <ol className="list-decimal space-y-1.5 pl-5">
+              <li><b>Pon el valor mensual</b> de cada empresa (cuánto te paga al mes) y dale <b>Guardar valor</b>.</li>
+              <li>El sistema crea <b>un cobro cada mes</b>, empezando <b>un mes después</b> de que creaste la empresa.</li>
+              <li>Cuando una empresa te pague, dale <b>Marcar pagado</b> y pon la fecha y una nota.</li>
+              <li>Puedes <b>agregar un cobro a mano</b> (ej. un mes especial) o <b>borrar</b> cobros y pagos.</li>
+              <li>Arriba ves el resumen: cuántos meses te deben y cuánto suman.</li>
+            </ol>
+          </div>
+        )}
       </div>
 
       {/* Resumen */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tarjeta titulo="Empresas" valor={totales.empresas} sub="con facturación activa" />
-        <Tarjeta titulo="Meses pendientes" valor={totales.pend} sub="sin pagar aún" tono={totales.pend ? 'alerta' : 'ok'} />
-        <Tarjeta titulo="Por cobrar" valor={money(totales.pendMonto)} sub="suma de lo pendiente" tono={totales.pendMonto ? 'alerta' : 'ok'} />
-        <Tarjeta titulo="Cobrado (histórico)" valor={money(totales.pagMonto)} sub="pagos registrados" tono="ok" />
+        <Tarjeta titulo="Empresas" valor={totales.empresas} sub="con facturación" />
+        <Tarjeta titulo="Meses sin pagar" valor={totales.pend} sub="pendientes en total" tono={totales.pend ? 'alerta' : 'ok'} />
+        <Tarjeta titulo="Te deben" valor={money(totales.pendMonto)} sub="suma de lo pendiente" tono={totales.pendMonto ? 'alerta' : 'ok'} />
+        <Tarjeta titulo="Ya cobrado" valor={money(totales.pagMonto)} sub="pagos registrados" tono="ok" />
       </div>
 
       {totales.sinValor > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          ⚠️ Hay <b>{totales.sinValor}</b> empresa(s) sin valor mensual definido. Escríbeles el valor para poder calcular los cobros.
+          ⚠️ Hay <b>{totales.sinValor}</b> empresa(s) sin valor mensual. Escríbeles el valor y dale <b>Guardar valor</b> para poder calcular los cobros.
         </div>
       )}
 
@@ -203,7 +231,7 @@ export default function FacturacionMovtek() {
         <input className="input max-w-xs" placeholder="Buscar empresa o NIT…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-soft">
           <input type="checkbox" checked={soloPend} onChange={(e) => setSoloPend(e.target.checked)} className="h-4 w-4 accent-brand-600" />
-          Solo con pendientes
+          Ver solo las que me deben
         </label>
         <button className="btn-ghost text-sm" onClick={cargar}>🔄 Actualizar</button>
       </div>
@@ -217,26 +245,30 @@ export default function FacturacionMovtek() {
       <div className="flex flex-col gap-4">
         {visibles.map((d) => (
           <div key={d.empresa.id} className="card p-5">
+            {/* Cabecera */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-display text-lg font-extrabold text-ink">{d.empresa.nombre}</h2>
                 <p className="text-xs text-ink-soft">
                   {d.empresa.nit ? `NIT ${d.empresa.nit} · ` : ''}
                   Creada: {fechaBonita(d.empresa.created_at) || '—'}
-                  {d.proximo && <> · Próximo cobro: <b>{fechaBonita(periodoDe(d.proximo) + '-' + String(d.proximo.getDate()).padStart(2, '0'))}</b></>}
+                  {d.proximo && <> · Próximo cobro: <b>{fechaBonitaDate(d.proximo)}</b></>}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {d.pendientes.length > 0
-                  ? <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{d.pendientes.length} pendiente{d.pendientes.length > 1 ? 's' : ''} · {money(d.pendienteMonto)}</span>
-                  : <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">Al día ✓</span>}
+                {d.valor == null
+                  ? <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Falta el valor</span>
+                  : d.pendientes.length
+                    ? <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{d.pendientes.length} sin pagar · {money(d.pendienteMonto)}</span>
+                    : <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">Al día ✓</span>}
+                <button className="rounded-lg px-2.5 py-1 text-xs font-bold text-coral-500 hover:bg-coral-50" title="Eliminar empresa" onClick={() => eliminarEmpresa(d.empresa)}>🗑️ Eliminar empresa</button>
               </div>
             </div>
 
             {/* Valor mensual */}
             <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-cloud px-3 py-3">
               <div>
-                <span className="label">Valor mensual (COP)</span>
+                <span className="label">💵 ¿Cuánto te paga al mes?</span>
                 <div className="flex items-center">
                   <span className="mr-1 text-ink-soft">$</span>
                   <input className="input w-36" inputMode="numeric" value={valorDraft[d.empresa.id] ?? ''} placeholder="0"
@@ -244,65 +276,57 @@ export default function FacturacionMovtek() {
                 </div>
               </div>
               <div>
-                <span className="label">Cobrar desde (opcional)</span>
+                <span className="label">📅 Cobrar desde (opcional)</span>
                 <input type="date" className="input w-44" value={desdeDraft[d.empresa.id] || ''}
                   onChange={(e) => setDesdeDraft((v) => ({ ...v, [d.empresa.id]: e.target.value }))} />
               </div>
               <button className="btn-primary !py-2 text-sm" onClick={() => guardarValor(d.empresa.id)} disabled={guardandoVal === d.empresa.id}>
                 {guardandoVal === d.empresa.id ? 'Guardando…' : '💾 Guardar valor'}
               </button>
-              {d.valor == null && <span className="text-xs text-amber-700">Escribe el valor para calcular los cobros.</span>}
+              <button className="btn-ghost !py-2 text-sm" onClick={() => abrirAgregar(d)}>➕ Agregar cobro</button>
             </div>
+            <p className="mt-1 text-xs text-ink-faint">“Cobrar desde” sirve si la empresa ya existía antes y quieres empezar a cobrarle desde otra fecha. Si lo dejas vacío, se usa la fecha en que la creaste.</p>
 
             {/* Lista de cobros */}
-            {d.sinInicio ? (
-              <p className="mt-3 text-sm text-ink-soft">No se pudo determinar la fecha de inicio de esta empresa. Usa “Cobrar desde” para fijarla.</p>
-            ) : !d.cobros.length ? (
-              <p className="mt-3 text-sm text-ink-soft">Aún no hay cobros: el primero será un mes después de la creación{d.proximo ? ` (${etiquetaPeriodo(periodoDe(d.proximo))})` : ''}.</p>
+            {!d.cobros.length ? (
+              <p className="mt-3 rounded-lg bg-cloud px-3 py-2 text-sm text-ink-soft">
+                Todavía no hay cobros. El primero será {d.proximo ? <b>un mes después ({fechaBonitaDate(d.proximo)})</b> : 'un mes después de crear la empresa'}. Si quieres cobrar ya, usa <b>➕ Agregar cobro</b>.
+              </p>
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[520px] text-sm">
+                <table className="w-full min-w-[560px] text-sm">
                   <thead>
                     <tr className="text-left text-xs uppercase tracking-wide text-ink-faint">
                       <th className="py-1.5 pr-3">Mes</th>
-                      <th className="py-1.5 pr-3">Vence</th>
+                      <th className="py-1.5 pr-3">Se debe el</th>
                       <th className="py-1.5 pr-3">Valor</th>
                       <th className="py-1.5 pr-3">Estado</th>
                       <th className="py-1.5 pr-3">Pago / nota</th>
-                      <th className="py-1.5"></th>
+                      <th className="py-1.5 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {d.cobros.map((c) => {
-                      const abierto = cobrando && cobrando.empresaId === d.empresa.id && cobrando.periodo === c.periodo
-                      return (
-                        <tr key={c.periodo} className="border-t border-cloud-line align-top">
-                          <td className="py-2 pr-3 font-semibold text-ink">{etiquetaPeriodo(c.periodo)}</td>
-                          <td className="py-2 pr-3 tabular-nums text-ink-soft">{fechaBonita(periodoDe(c.vence) + '-' + String(c.vence.getDate()).padStart(2, '0'))}</td>
-                          <td className="py-2 pr-3 tabular-nums">{money(c.monto)}</td>
-                          <td className="py-2 pr-3">
-                            {c.pagado
-                              ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">Pagado</span>
-                              : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Pendiente</span>}
-                          </td>
-                          <td className="py-2 pr-3 text-xs text-ink-soft">
-                            {c.pagado ? (
-                              <>
-                                {c.fecha_pago && <div>Pagó: {fechaBonita(c.fecha_pago)}</div>}
-                                {c.nota && <div className="text-ink">“{c.nota}”</div>}
-                              </>
-                            ) : '—'}
-                          </td>
-                          <td className="py-2 text-right">
-                            {c.pagado ? (
-                              <button className="btn-ghost !px-2.5 !py-1 text-xs text-coral-500" onClick={() => deshacer(d.empresa.id, c.periodo)}>Deshacer</button>
-                            ) : abierto ? null : (
-                              <button className="btn-primary !px-3 !py-1 text-xs" onClick={() => abrirCobro(d.empresa.id, c)}>Marcar pagado</button>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
+                    {d.cobros.map((c) => (
+                      <tr key={c.periodo} className="border-t border-cloud-line align-top">
+                        <td className="py-2 pr-3 font-semibold text-ink">{etiquetaPeriodo(c.periodo)}</td>
+                        <td className="py-2 pr-3 tabular-nums text-ink-soft">{fechaBonitaDate(c.vence)}</td>
+                        <td className="py-2 pr-3 tabular-nums">{money(c.monto)}</td>
+                        <td className="py-2 pr-3">
+                          {c.pagado
+                            ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">Pagado</span>
+                            : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Pendiente</span>}
+                        </td>
+                        <td className="py-2 pr-3 text-xs text-ink-soft">
+                          {c.pagado ? (<>{c.fecha_pago && <div>Pagó: {fechaBonita(c.fecha_pago)}</div>}{c.nota && <div className="text-ink">“{c.nota}”</div>}</>) : '—'}
+                        </td>
+                        <td className="py-2 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {!c.pagado && <button className="btn-primary !px-3 !py-1 text-xs" onClick={() => abrirPagar(d, c)}>Marcar pagado</button>}
+                            {c.guardado && <button className="rounded-lg px-2 py-1 text-xs font-bold text-coral-500 hover:bg-coral-50" title="Borrar este registro" onClick={() => borrarCobro(d.empresa.id, c)}>🗑️</button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -311,31 +335,47 @@ export default function FacturacionMovtek() {
         ))}
       </div>
 
-      {/* Mini-formulario para registrar un pago */}
-      {cobrando && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={() => !busyPago && setCobrando(null)}>
+      {/* Formulario de cobro (marcar pagado / agregar) */}
+      {modal && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={() => !busyPago && setModal(null)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-lg font-extrabold text-ink">Registrar pago</h3>
-            <p className="mt-0.5 text-sm text-ink-soft">{etiquetaPeriodo(cobrando.periodo)}</p>
+            <h3 className="font-display text-lg font-extrabold text-ink">{modal.nuevo ? 'Agregar cobro' : 'Registrar pago'}</h3>
+            <p className="mt-0.5 text-sm text-ink-soft">{modal.empresaNombre}</p>
             <div className="mt-4 flex flex-col gap-3">
               <div>
-                <span className="label">Valor pagado (COP)</span>
+                <span className="label">Mes del cobro</span>
+                {modal.nuevo
+                  ? <input type="month" className="input" value={modal.periodo} onChange={(e) => setModal((m) => ({ ...m, periodo: e.target.value }))} />
+                  : <p className="font-semibold text-ink">{etiquetaPeriodo(modal.periodo)}</p>}
+              </div>
+              <div>
+                <span className="label">Valor (COP)</span>
                 <div className="flex items-center"><span className="mr-1 text-ink-soft">$</span>
-                  <input className="input" inputMode="numeric" value={cobrando.monto} onChange={(e) => setCobrando((c) => ({ ...c, monto: miles(e.target.value) }))} />
+                  <input className="input" inputMode="numeric" value={modal.monto} onChange={(e) => setModal((m) => ({ ...m, monto: miles(e.target.value) }))} />
                 </div>
               </div>
-              <div>
-                <span className="label">Fecha del pago</span>
-                <input type="date" className="input" value={cobrando.fecha} onChange={(e) => setCobrando((c) => ({ ...c, fecha: e.target.value }))} />
-              </div>
-              <div>
-                <span className="label">Nota (opcional)</span>
-                <input className="input" placeholder="Ej: transferencia Bancolombia" value={cobrando.nota} onChange={(e) => setCobrando((c) => ({ ...c, nota: e.target.value }))} />
-              </div>
+              {modal.nuevo && (
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" checked={modal.pagado} onChange={(e) => setModal((m) => ({ ...m, pagado: e.target.checked }))} className="h-4 w-4 accent-brand-600" />
+                  Esta empresa ya pagó este mes
+                </label>
+              )}
+              {modal.pagado && (
+                <>
+                  <div>
+                    <span className="label">Fecha del pago</span>
+                    <input type="date" className="input" value={modal.fecha} onChange={(e) => setModal((m) => ({ ...m, fecha: e.target.value }))} />
+                  </div>
+                  <div>
+                    <span className="label">Nota (opcional)</span>
+                    <input className="input" placeholder="Ej: transferencia Bancolombia" value={modal.nota} onChange={(e) => setModal((m) => ({ ...m, nota: e.target.value }))} />
+                  </div>
+                </>
+              )}
             </div>
             <div className="mt-5 flex justify-end gap-2">
-              <button className="btn-ghost" onClick={() => setCobrando(null)} disabled={busyPago}>Cancelar</button>
-              <button className="btn-primary" onClick={confirmarCobro} disabled={busyPago}>{busyPago ? 'Guardando…' : '✅ Registrar pago'}</button>
+              <button className="btn-ghost" onClick={() => setModal(null)} disabled={busyPago}>Cancelar</button>
+              <button className="btn-primary" onClick={confirmarModal} disabled={busyPago}>{busyPago ? 'Guardando…' : (modal.nuevo ? '➕ Guardar cobro' : '✅ Registrar pago')}</button>
             </div>
           </div>
         </div>
