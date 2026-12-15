@@ -63,6 +63,7 @@ export default function FacturacionMovtek() {
   const [soloPend, setSoloPend] = useState(false)
   const [msg, setMsg] = useState('')
   const [ayuda, setAyuda] = useState(false)
+  const [seleccionada, setSeleccionada] = useState(null) // id de la empresa abierta (o null = cuadrícula)
 
   // Edición del valor mensual por empresa (borradores locales).
   const [valorDraft, setValorDraft] = useState({})
@@ -133,6 +134,8 @@ export default function FacturacionMovtek() {
   }, [datos])
 
   const visibles = soloPend ? datos.filter((d) => d.pendientes.length > 0) : datos
+  // Empresa abierta (se busca en 'datos' para que funcione aunque el filtro la oculte).
+  const sel = seleccionada ? datos.find((d) => String(d.empresa.id) === String(seleccionada)) : null
 
   // Descarga a Excel el estado de cuentas (quién pagó y quién debe) según lo que se ve.
   async function descargarExcelFact() {
@@ -210,7 +213,7 @@ export default function FacturacionMovtek() {
     if (!window.confirm(`⚠️ ¿ELIMINAR la empresa "${e.nombre}"?\n\nSe borra la empresa y TODOS sus datos (vehículos, conductores, FUEC, cobros…). Esta acción NO se puede deshacer.`)) return
     if (!window.confirm(`Confirma otra vez: se eliminará "${e.nombre}" de forma permanente.`)) return
     setMsg('')
-    try { await deleteEmpresa(e.id); await cargar(); recargarEmpresas?.(); setMsg(`Empresa "${e.nombre}" eliminada.`) }
+    try { await deleteEmpresa(e.id); setSeleccionada(null); await cargar(); recargarEmpresas?.(); setMsg(`Empresa "${e.nombre}" eliminada.`) }
     catch (err) { setMsg('No se pudo eliminar. ' + (err?.message || '')) }
   }
 
@@ -267,11 +270,46 @@ export default function FacturacionMovtek() {
       {msg && <p className="rounded-xl bg-brand-50 px-4 py-2.5 text-sm font-medium text-brand-600">{msg}</p>}
 
       {cargando && <p className="text-sm text-ink-soft">Cargando…</p>}
-      {!cargando && !visibles.length && <p className="text-sm text-ink-soft">No hay empresas que mostrar.</p>}
+      {!cargando && !sel && !visibles.length && <p className="text-sm text-ink-soft">No hay empresas que mostrar.</p>}
 
-      {/* Empresas */}
-      <div className="flex flex-col gap-4">
-        {visibles.map((d) => (
+      {/* Cuadrícula de empresas (cada una con su logo). Al entrar se ve su facturación. */}
+      {!cargando && !sel && visibles.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visibles.map((d) => {
+            const e = d.empresa
+            const color = e.color_primario || '#1d4ed8'
+            return (
+              <button key={e.id} onClick={() => setSeleccionada(e.id)} className="group flex flex-col overflow-hidden rounded-2xl border border-cloud-line bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <div className="h-1.5 w-full" style={{ backgroundColor: color }} />
+                <div className="flex flex-1 flex-col gap-3 p-4">
+                  <div className="flex items-start gap-3">
+                    {e.logo_url
+                      ? <img src={e.logo_url} alt="" className="h-12 w-12 flex-none rounded-lg border border-cloud-line bg-white object-contain p-0.5" />
+                      : <span className="grid h-12 w-12 flex-none place-items-center rounded-lg text-base font-extrabold text-white" style={{ backgroundColor: color }}>{(e.nombre || '?')[0]?.toUpperCase()}</span>}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-sm font-extrabold leading-snug text-ink">{e.nombre}</p>
+                      {e.nit && <p className="text-xs text-ink-soft">NIT {e.nit}</p>}
+                    </div>
+                  </div>
+                  <div className="mt-auto">
+                    {d.valor == null
+                      ? <span className="inline-block rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">Falta el valor</span>
+                      : d.pendientes.length
+                        ? <span className="inline-block rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">{d.pendientes.length} sin pagar · {money(d.pendienteMonto)}</span>
+                        : <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">Al día ✓</span>}
+                  </div>
+                  <span className="text-xs font-bold text-brand-600 group-hover:underline">Ver facturación →</span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Detalle de la empresa seleccionada */}
+      {sel && (() => { const d = sel; return (
+        <div className="flex flex-col gap-3">
+          <button className="btn-ghost w-max text-sm" onClick={() => setSeleccionada(null)}>← Volver a las empresas</button>
           <div key={d.empresa.id} className="card p-5">
             {/* Cabecera */}
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -360,8 +398,8 @@ export default function FacturacionMovtek() {
               </div>
             )}
           </div>
-        ))}
-      </div>
+        </div>
+      )})()}
 
       {/* Formulario de cobro (marcar pagado / agregar) */}
       {modal && (
