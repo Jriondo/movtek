@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  listVehiculos, listConductores, nombreConductor, listClientes, nombreMostrar,
+  listVehiculos, listConductores, nombreConductor, listClientes, nombreMostrar, saveCliente,
   listDestinos, saveFuec, getFuec, asegurarContratoGrupo, getLogosSistema,
   listTransportadoras, nombreTransportadora, contarFuecCliente, verificarHabilitacionFuec,
   fuecBloqueadoPorMora, crearRutaInicioFuec, importarCatalogoDestinos,
@@ -274,6 +274,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     }
     setSelCont('')
   }
+  // Edita un dato del contratante ya elegido (para completar lo que falte, obligatorio).
+  function setContratanteDato(campo, valor) {
+    setForm((fm) => {
+      if (!fm.contratantes.length) return fm
+      const c = { ...fm.contratantes[0], [campo]: valor }
+      return { ...fm, contratantes: [c, ...fm.contratantes.slice(1)] }
+    })
+  }
   function addItinerario() {
     if (form.itinerarios.length >= 1) return // solo un origen–destino
     if (!it.ciudad_origen || !it.ciudad_destino) return
@@ -376,6 +384,16 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       delete payload.num_extracto
       if (forzarNuevo) delete payload.id // pasado el plazo, se crea un FUEC nuevo
       const saved = await saveFuec(payload)
+      // Guarda en el cliente los datos que se completaron en el FUEC (NIT, dirección,
+      // teléfono y responsable), para no volver a escribirlos la próxima vez. No bloquea el FUEC.
+      if (primary.id && !primary.es_grupo) {
+        try {
+          await saveCliente({
+            id: primary.id, documento: c_doc, direccion: r_dir,
+            telefono_responsable: r_tel, nombre_responsable: r_nombre, doc_responsable: r_cedula,
+          })
+        } catch { /* si falla, el FUEC igual queda guardado */ }
+      }
       // Crea UNA ruta en el plan de rodamiento, en la fecha de inicio del FUEC.
       // Las demás rutas se agregan manualmente con "+ Servicio". No bloquea el FUEC.
       try {
@@ -474,7 +492,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       <ListaCard titulo="🏢 Contratante"
         sel={form.contratantes.length === 0
           ? <Picker value={selCont} onChange={setSelCont} onAdd={addContratante}
-              options={clientesDisponibles.map((c) => ({ id: c.id, label: `${nombreMostrar(c)}${c.contrato_maestro_nro ? ' · ' + c.contrato_maestro_nro : ''}` }))} placeholder="Selecciona contratante…" />
+              options={clientesDisponibles.map((c) => ({ id: c.id, label: `${nombreMostrar(c)}${c.documento ? ' · NIT ' + c.documento : ''}${c.contrato_maestro_nro ? ' · ' + c.contrato_maestro_nro : ''}` }))} placeholder="Busca por nombre o NIT…" />
           : null}
         items={form.contratantes} render={(c) => `${c.nombre}${c.no_maestro ? ' · Maestro ' + c.no_maestro : ''}`} onQuitar={(i) => quitar('contratantes', i)}>
         <div className="mt-3">
@@ -482,6 +500,31 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
           <textarea className="input h-20" value={form.objeto_contrato} onChange={(e) => set('objeto_contrato', e.target.value)} />
         </div>
       </ListaCard>
+
+      {/* Datos del contratante: se despliegan solos al elegirlo y son obligatorios. */}
+      {form.contratantes.length > 0 && !grupo && (() => {
+        const c = form.contratantes[0]
+        const cli = clientes.find((x) => String(x.id) === String(c.id))
+        const falta = (v) => !String(v || '').trim()
+        const ring = (v) => (falta(v) ? ' ring-2 ring-coral-400' : '')
+        const incompleto = falta(c.documento) || falta(c.nombre) || falta(c.resp_direccion) || falta(c.resp_telefono) || falta(c.resp_nombre) || falta(c.resp_cedula)
+        return (
+          <div className="card border-2 border-brand-300 p-5 sm:p-6">
+            <h2 className="mb-1 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wide text-brand-600"><span className="h-4 w-1.5 rounded-full bg-brand-500" />📋 Datos del contratante</h2>
+            <p className="mb-4 text-xs text-ink-soft">Se tomaron automáticamente del contratante elegido. Todos son <b>obligatorios</b> para el FUEC: completa lo que falte (también se guarda en el cliente).</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nombre / Razón social *" className="sm:col-span-2"><input className={`input${ring(c.nombre)}`} value={c.nombre || ''} onChange={(e) => setContratanteDato('nombre', e.target.value)} placeholder="Nombre o razón social" /></Field>
+              <Field label="Tipo de documento"><input className="input bg-cloud" value={cli?.tipo_documento || (cli?.tipo_persona === 'juridica' ? 'NIT' : 'Cédula de ciudadanía')} readOnly /></Field>
+              <Field label="NIT / Documento *"><input className={`input${ring(c.documento)}`} value={c.documento || ''} onChange={(e) => setContratanteDato('documento', e.target.value)} placeholder="N° de NIT o documento" /></Field>
+              <Field label="Dirección *"><input className={`input${ring(c.resp_direccion)}`} value={c.resp_direccion || ''} onChange={(e) => setContratanteDato('resp_direccion', e.target.value)} placeholder="Dirección del contratante" /></Field>
+              <Field label="Teléfono *"><input className={`input${ring(c.resp_telefono)}`} value={c.resp_telefono || ''} onChange={(e) => setContratanteDato('resp_telefono', e.target.value)} placeholder="Teléfono" /></Field>
+              <Field label="Responsable del contrato *"><input className={`input${ring(c.resp_nombre)}`} value={c.resp_nombre || ''} onChange={(e) => setContratanteDato('resp_nombre', e.target.value)} placeholder="Nombre del responsable" /></Field>
+              <Field label="Cédula del responsable *"><input className={`input${ring(c.resp_cedula)}`} value={c.resp_cedula || ''} onChange={(e) => setContratanteDato('resp_cedula', e.target.value)} placeholder="Cédula del responsable" /></Field>
+            </div>
+            {incompleto && <p className="mt-3 rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-semibold text-coral-500">⚠️ Faltan datos del contratante (en rojo). Son obligatorios para generar el FUEC.</p>}
+          </div>
+        )
+      })()}
 
       {avisoContrato && (
         <p className="rounded-xl bg-amber-400/15 px-4 py-2.5 text-sm font-semibold text-amber-600">{avisoContrato}</p>
@@ -630,6 +673,16 @@ function camposFaltantesFuec(form, vehiculo) {
   if (!vehiculo) falta.push('Vehículo (placa)')
   if (!form.conductores.length) falta.push('Al menos un conductor')
   if (!form.contratantes.length) falta.push('Al menos un contratante')
+  // Datos del contratante obligatorios (excepto "grupo específico", que tiene su propio formulario).
+  const cont = form.contratantes[0]
+  if (cont && !cont.es_grupo) {
+    if (!String(cont.nombre || '').trim()) falta.push('Nombre del contratante')
+    if (!String(cont.documento || '').trim()) falta.push('NIT/Documento del contratante')
+    if (!String(cont.resp_direccion || '').trim()) falta.push('Dirección del contratante')
+    if (!String(cont.resp_telefono || '').trim()) falta.push('Teléfono del contratante')
+    if (!String(cont.resp_nombre || '').trim()) falta.push('Responsable del contratante')
+    if (!String(cont.resp_cedula || '').trim()) falta.push('Cédula del responsable')
+  }
   if (!String(form.objeto_contrato || '').trim()) falta.push('Objeto del contrato')
   if (!String(form.origen_destino || '').trim() && !form.itinerarios.length) falta.push('Itinerario (origen – destino)')
   if (!form.vigencia_inicio) falta.push('Vigencia — fecha inicial')
