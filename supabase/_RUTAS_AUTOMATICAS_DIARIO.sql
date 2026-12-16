@@ -121,13 +121,9 @@ declare
   v_cond jsonb; v_cond_id uuid; v_cond_nombre text; v_empresa_cliente text; v_veh_id uuid;
   v_creadas int := 0;
 begin
-  -- (A) BORRAR rutas AUTOMÁTICAS de días pasados que nunca se iniciaron.
-  --     (estado "programado" y sin hora de inicio = ese día no se hizo).
-  delete from rodamiento
-  where coalesce(auto, false) = true
-    and fecha < v_hoy
-    and coalesce(estado, 'programado') = 'programado'
-    and coalesce(nullif(trim(hora_inicio), ''), null) is null;
+  -- (A) Las rutas de los FUEC NO se borran, aunque no se hayan realizado.
+  --     Antes aquí se eliminaban las automáticas pasadas que nunca se iniciaron;
+  --     se quitó ese borrado para CONSERVARLAS como historial del plan de rodamiento.
 
   -- (B) GENERAR rutas de los FUEC vigentes dentro de la ventana [hoy, hoy+p_dias].
   for r in
@@ -212,7 +208,7 @@ $$;
 -- ------------------------------------------------------------
 -- 4) Programar el proceso TODOS LOS DÍAS con pg_cron.
 --    Corre a las 05:10 UTC = 00:10 hora de Colombia (recién pasada la medianoche):
---    así borra las no iniciadas del día que terminó y sube las del nuevo día.
+--    así genera y sube las rutas del nuevo día. Las no realizadas se conservan.
 -- ------------------------------------------------------------
 create extension if not exists pg_cron;
 
