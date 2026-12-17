@@ -80,9 +80,9 @@ export default function PlanRodamiento() {
   // Eliminar rutas: superadministrador y administrador de la empresa.
   const puedeEliminar = esAdmin || rol === 'admin_empresa'
   const [tab, setTab] = useState('crono')
-  const [periodo, setPeriodo] = useState('mes')
-  const [fIni, setFIni] = useState(() => rangoPreset('mes')[0])
-  const [fFin, setFFin] = useState(() => rangoPreset('mes')[1])
+  const [periodo, setPeriodo] = useState('dia')
+  const [fIni, setFIni] = useState(() => rangoPreset('dia')[0])
+  const [fFin, setFFin] = useState(() => rangoPreset('dia')[1])
   const [estadoF, setEstadoF] = useState('todas') // todas | pendiente | realizada | cancelada
   const [q, setQ] = useState('')
   const [vehiculos, setVehiculos] = useState([])
