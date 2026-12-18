@@ -676,8 +676,8 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
             {busy ? 'Procesando…' : '➕ Guardar como FUEC nuevo'}
           </button>
         )}
-        <button type="button" className="btn-accent" onClick={() => guardar(true)} disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0}>
-          {busy ? 'Procesando…' : forzarNuevo ? '🖨️ Crear nuevo e imprimir PDF' : editando ? '🖨️ Modificar e imprimir PDF' : duplicar ? '🖨️ Duplicar e imprimir PDF' : '🖨️ Guardar e imprimir PDF'}
+        <button type="button" className="btn-accent" onClick={() => guardar(!duplicar)} disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0}>
+          {busy ? 'Procesando…' : forzarNuevo ? '🖨️ Crear nuevo e imprimir PDF' : editando ? '🖨️ Modificar e imprimir PDF' : duplicar ? '📋 Duplicar FUEC' : '🖨️ Guardar e imprimir PDF'}
         </button>
       </div>
     </div>
