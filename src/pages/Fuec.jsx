@@ -97,9 +97,6 @@ export default function Fuec() {
       <form onSubmit={(e) => { e.preventDefault(); cargar() }} className="card p-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div><label className="label">Placa</label><input className="input" value={f.placa} onChange={(e) => setF({ ...f, placa: e.target.value })} /></div>
-          <div><label className="label">Móvil</label><input className="input" value={f.movil} onChange={(e) => setF({ ...f, movil: e.target.value })} /></div>
-          <div><label className="label">Contrato hijo</label><input className="input" value={f.contrato_hijo} onChange={(e) => setF({ ...f, contrato_hijo: e.target.value })} /></div>
-          <div><label className="label">Contrato maestro</label><input className="input" value={f.contrato_maestro} onChange={(e) => setF({ ...f, contrato_maestro: e.target.value })} /></div>
           <div><label className="label">Periodo</label>
             <select className="input" value={f.periodo} disabled={!!(f.desde || f.hasta)}
               onChange={(e) => { setF({ ...f, periodo: e.target.value }); cargar({ periodo: e.target.value }) }}>
