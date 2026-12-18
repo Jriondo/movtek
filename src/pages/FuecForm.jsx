@@ -16,7 +16,7 @@ import { aMayus } from '../lib/mayus'
 
 const ESTRATEGIAS = ['N/A', 'CONSORCIO', 'CONVENIO', 'UNIÓN TEMPORAL']
 const TIPOS_DOC = ['Cédula de ciudadanía', 'NIT', 'Cédula de extranjería', 'Pasaporte', 'PPT (Permiso por Protección Temporal)', 'Tarjeta de identidad']
-const OCASIONAL_VACIO = { tipo_documento: '', documento: '', nombre: '', responsable: true, direccion: '', telefono: '', empresa_nombre: '', empresa_nit: '' }
+const OCASIONAL_VACIO = { tipo_documento: '', documento: '', nombre: '', responsable: true, direccion: '', telefono: '', empresa_nombre: '', empresa_nit: '', resp_nombre: '', resp_cedula: '' }
 
 // Se usa en la plataforma (rutas) y también DENTRO de la app del propietario
 // pasando idProp/onDone/onCancel (así no depende del router de la plataforma).
@@ -228,7 +228,8 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   const docs = useMemo(() => documentosVehiculo(vehiculo, form.conductores), [vehiculo, form.conductores])
   const hoy = new Date().toISOString().slice(0, 10)
   const grupo = form.contratantes.find((x) => x.es_grupo)
-  const mostrarEmpresa = ocasional.responsable === false
+  // Si el contratante del grupo específico tiene NIT (empresa), se piden los datos del responsable.
+  const grupoEsNit = ocasional.tipo_documento === 'NIT'
   const setOc = (k, v) => setOcasional((o) => ({ ...o, [k]: v }))
   // Un FUEC solo se puede modificar hasta medianoche del día en que se creó.
   const hoyLocal = new Date().toLocaleDateString('en-CA')
@@ -246,6 +247,9 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // pero "Editar y guardar" solo mientras el FUEC original siga dentro del plazo (se creó hoy).
   const modoEditarODuplicar = editando || duplicar
   const permiteEditarExistente = (editando || duplicar) && dentroDePlazo
+  // Si el grupo específico tiene NIT, no se puede guardar hasta llenar nombre + cédula del responsable.
+  const grupoRespFalta = Boolean(grupo) && grupoEsNit &&
+    (!String(ocasional.resp_nombre || '').trim() || !String(ocasional.resp_cedula || '').trim())
   const numeroFuecPreview = useMemo(
     () => generarNumeroFuec({ empresa, contratoMaestro: form.num_maestro, contratoHijo: form.num_extracto, anio: String(form.vigencia_inicio || '').slice(0, 4) || undefined }),
     [empresa, form.num_maestro, form.num_extracto, form.vigencia_inicio]
@@ -333,8 +337,15 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       }
     }
     const primary = form.contratantes[0]
-    if (primary.es_grupo && !ocasional.nombre && !ocasional.documento && !ocasional.empresa_nit) {
-      setMsg('Completa los datos del contratante (grupo específico).'); return
+    if (primary.es_grupo) {
+      const oc = ocasional
+      if (!String(oc.nombre || '').trim() || !String(oc.documento || '').trim()) {
+        setMsg('Completa el nombre y el documento del contratante (grupo específico).'); return
+      }
+      // Si el contratante tiene NIT (empresa), el responsable del contrato es obligatorio.
+      if (oc.tipo_documento === 'NIT' && (!String(oc.resp_nombre || '').trim() || !String(oc.resp_cedula || '').trim())) {
+        setMsg('Como el contratante tiene NIT, debes llenar el nombre y la cédula del responsable del contrato.'); return
+      }
     }
     setBusy(true); setMsg('')
     try {
@@ -343,13 +354,15 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       let r_nombre = primary.resp_nombre || '', r_cedula = primary.resp_cedula || '', r_tel = primary.resp_telefono || '', r_dir = primary.resp_direccion || ''
       if (primary.es_grupo) {
         const oc = ocasional
-        // Si NO es el responsable, el contratante es la empresa (nombre + NIT) y la persona es el responsable.
-        if (!oc.responsable && (oc.empresa_nombre || oc.empresa_nit)) {
-          c_nombre = oc.empresa_nombre || oc.nombre; c_doc = oc.empresa_nit || oc.documento
+        c_nombre = oc.nombre; c_doc = oc.documento
+        r_tel = oc.telefono; r_dir = oc.direccion
+        if (oc.tipo_documento === 'NIT') {
+          // Contratante empresa (NIT): el responsable del contrato es una persona aparte.
+          r_nombre = oc.resp_nombre || ''; r_cedula = oc.resp_cedula || ''
         } else {
-          c_nombre = oc.nombre; c_doc = oc.documento
+          // Contratante persona: es su propio responsable.
+          r_nombre = oc.nombre; r_cedula = oc.documento
         }
-        r_nombre = oc.nombre; r_cedula = oc.documento; r_tel = oc.telefono; r_dir = oc.direccion
       }
       // "Foto" de los datos de la empresa al momento de generar el FUEC (encabezado inmutable).
       // Incluye los logos del sistema (ISO, Ministerio, Vigilado) para que, si luego se cambian,
@@ -574,21 +587,18 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
             <Field label="Teléfono"><input className="input" value={ocasional.telefono} onChange={(e) => setOc('telefono', e.target.value)} placeholder="Teléfono" /></Field>
           </div>
 
-          {/* Selector de responsable: si se desmarca, se habilitan los datos de la empresa */}
-          <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
-            <input type="checkbox" className="h-4 w-4 accent-brand-500" checked={ocasional.responsable !== false} onChange={(e) => setOc('responsable', e.target.checked)} />
-            Esta persona es el responsable del contrato
-          </label>
-          <p className="mt-1 text-xs text-ink-soft">Desmárcalo si el contratante es una empresa; así podrás escribir el nombre y el NIT de la empresa.</p>
-
-          {/* Si NO es el responsable (es empresa): nombre de la empresa y NIT */}
-          {mostrarEmpresa && (
+          {/* Si el contratante tiene NIT (empresa), se piden AUTOMÁTICAMENTE los datos del responsable. */}
+          {grupoEsNit && (
             <div className="mt-4 rounded-xl bg-brand-50 p-4">
-              <p className="mb-3 text-xs font-bold uppercase tracking-wide text-brand-600">Datos de la empresa</p>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-brand-600">Datos del responsable del contrato</p>
+              <p className="mb-3 text-xs text-ink-soft">Como el contratante tiene <b>NIT</b> (empresa), indica la persona responsable. Son <b>obligatorios</b> para guardar.</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Nombre de la empresa"><input className="input" value={ocasional.empresa_nombre} onChange={(e) => setOc('empresa_nombre', e.target.value)} placeholder="Razón social" /></Field>
-                <Field label="NIT"><input className="input" value={ocasional.empresa_nit} onChange={(e) => setOc('empresa_nit', e.target.value)} placeholder="N° de NIT" /></Field>
+                <Field label="Nombre del responsable *"><input className={`input${!String(ocasional.resp_nombre || '').trim() ? ' ring-2 ring-coral-400' : ''}`} value={ocasional.resp_nombre} onChange={(e) => setOc('resp_nombre', e.target.value)} placeholder="Nombre completo del responsable" /></Field>
+                <Field label="Cédula del responsable *"><input className={`input${!String(ocasional.resp_cedula || '').trim() ? ' ring-2 ring-coral-400' : ''}`} value={ocasional.resp_cedula} onChange={(e) => setOc('resp_cedula', e.target.value)} placeholder="N° de cédula del responsable" /></Field>
               </div>
+              {(!String(ocasional.resp_nombre || '').trim() || !String(ocasional.resp_cedula || '').trim()) && (
+                <p className="mt-3 rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-semibold text-coral-500">⚠️ Faltan los datos del responsable (en rojo). Son obligatorios para generar el FUEC.</p>
+              )}
             </div>
           )}
         </div>
@@ -695,7 +705,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
           <button
             className="btn-accent w-full justify-center py-3 text-base font-bold shadow-sm sm:w-auto sm:min-w-[240px]"
             onClick={() => guardar(true, 'nuevo')}
-            disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0}
+            disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0 || grupoRespFalta}
           >
             {busy ? 'Procesando…' : '📄 Guardar nuevo FUEC'}
           </button>
@@ -704,7 +714,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
             <button
               className="btn-primary w-full justify-center py-3 text-base font-bold shadow-sm sm:w-auto sm:min-w-[240px]"
               onClick={() => guardar(true, 'editar')}
-              disabled={busy || validacion.bloqueos.length > 0 || faltanDatos.length > 0}
+              disabled={busy || validacion.bloqueos.length > 0 || faltanDatos.length > 0 || grupoRespFalta}
             >
               {busy ? 'Procesando…' : '✏️ Editar y guardar'}
             </button>
