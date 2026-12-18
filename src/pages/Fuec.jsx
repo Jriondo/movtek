@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { listFuec, exportFuecCsv, itinerarioTexto, ocasionalTexto, getFuec, verificarHabilitacionFuec, deleteFuec, registrarCambio, listVehiculos, propietarioTieneVehiculo } from '../lib/db'
+import { listFuec, exportFuecCsv, itinerarioTexto, ocasionalTexto, getFuec, verificarHabilitacionFuec, deleteFuec, registrarCambio, listVehiculos, propietarioTieneVehiculo, fechaLocalISO } from '../lib/db'
 import { useEmpresa } from '../context/EmpresaContext'
 import { useAuth } from '../context/AuthContext'
 import FechaInput from '../components/FechaInput'
@@ -200,7 +200,7 @@ export default function Fuec() {
                     <td className="px-3 py-3 text-ink max-w-[160px]">{r.contratante_nombre || ocasionalTexto(r) || '—'}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-soft tabular-nums">{r.vigencia_inicio}<br />{r.vigencia_fin}</td>
                     <td className="px-3 py-3 text-xs text-ink max-w-[150px]">{itinerarioTexto(r)}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-soft tabular-nums">{(r.created_at || '').slice(0, 10)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-soft tabular-nums">{r.created_at ? fechaLocalISO(new Date(r.created_at)) : ''}</td>
                     <td className="px-3 py-3">
                       <div className="mx-auto flex w-[116px] flex-col gap-1.5">
                         <button title="Imprimir" onClick={() => navigate(`/fuec/${r.id}/imprimir`)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-cloud-line px-2 py-1.5 text-xs font-semibold text-ink transition hover:bg-brand-50 hover:border-brand-300"><span>🖨️</span><span>Imprimir</span></button>
