@@ -320,8 +320,8 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     }
     // El número del FUEC toma el año de la vigencia inicial (ver más abajo).
     const anioIni = String(form.vigencia_inicio || '').slice(0, 4)
-    // Confirmación solo al EDITAR (modificar un FUEC existente). Al guardar uno nuevo o duplicar, no pregunta.
-    if (esEditar && !window.confirm('¿Estás seguro de EDITAR y guardar los cambios en este FUEC?')) return
+    // Confirmación solo al MODIFICAR un FUEC existente (flujo Editar). En nuevo y duplicado no pregunta.
+    if (editando && esEditar && !window.confirm('¿Estás seguro de EDITAR y guardar los cambios en este FUEC?')) return
     if (limiteHijo || (esNuevoDesdeExistente && hijoActual != null && hijoActual >= 9999)) { setMsg('Este contrato maestro alcanzó el límite de 9999 FUEC. No se pueden generar más con este contrato.'); return }
     if (validacion.bloqueos.length) { setMsg(validacion.bloqueos[0]); return }
     // Bloqueo por mora: si el vehículo tiene cobros vencidos y la empresa activó el bloqueo.
