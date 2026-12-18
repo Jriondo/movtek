@@ -47,6 +47,8 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   const [it, setIt] = useState({ depto_origen: '', ciudad_origen: '', depto_destino: '', ciudad_destino: '' })
   const [ocasional, setOcasional] = useState(OCASIONAL_VACIO)
   const [hijoActual, setHijoActual] = useState(null)
+  // FUEC original (al editar o duplicar): permite "Editar y guardar" sobre él.
+  const [original, setOriginal] = useState(null)
   const [avisosHab, setAvisosHab] = useState([])
 
   // Recarga vehículos y conductores (datos y vencimientos siempre frescos).
@@ -112,6 +114,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     getFuec(id).then((f) => {
       if (!f) return
       const base = { ...f }
+      setOriginal({ id: f.id, numero_fuec: f.numero_fuec, contrato_hijo: f.contrato_hijo, created_at: f.created_at })
       // Al duplicar: se carga la info pero se crea un FUEC NUEVO (se limpia identidad).
       if (duplicar) { delete base.id; delete base.created_at; delete base.numero_fuec; delete base.contrato_hijo }
       base.num_maestro = String(base.no_maestro || '').replace(/\D/g, '')
@@ -225,11 +228,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   const setOc = (k, v) => setOcasional((o) => ({ ...o, [k]: v }))
   // Un FUEC solo se puede modificar hasta medianoche del día de creación.
   const hoyLocal = new Date().toLocaleDateString('en-CA')
-  const puedeModificar = editando ? (form.created_at ? new Date(form.created_at).toLocaleDateString('en-CA') === hoyLocal : true) : true
-  const forzarNuevo = editando && !puedeModificar
-  // Límite de 9999 contratos hijo (FUEC) por contrato maestro.
-  const creaNuevo = !editando || forzarNuevo
-  const limiteHijo = creaNuevo && hijoActual != null && hijoActual >= 9999
+  // hayOriginal: se está editando o duplicando un FUEC existente.
+  const hayOriginal = Boolean(id) && Boolean(original?.id)
+  const puedeModificar = hayOriginal
+    ? (original.created_at ? new Date(original.created_at).toLocaleDateString('en-CA') === hoyLocal : true)
+    : false
+  const forzarNuevo = hayOriginal && !puedeModificar
+  // Límite de 9999 contratos hijo (FUEC) por contrato maestro (aplica al crear uno nuevo).
+  const limiteHijo = hijoActual != null && hijoActual >= 9999
   const faltanDatos = camposFaltantesFuec(form, vehiculo)
   const numeroFuecPreview = useMemo(
     () => generarNumeroFuec({ empresa, contratoMaestro: form.num_maestro, contratoHijo: form.num_extracto, anio: String(form.vigencia_inicio || '').slice(0, 4) || undefined }),
@@ -290,11 +296,15 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   }
   const quitar = (campo, i) => set(campo, form[campo].filter((_, idx) => idx !== i))
 
-  // comoNuevo: desde "Editar", guarda los datos actuales como un FUEC NUEVO (el original no cambia).
-  async function guardar(irAImprimir = false, comoNuevo = false) {
-    comoNuevo = Boolean(comoNuevo) && editando && !forzarNuevo
-    // modifica = se actualiza el FUEC existente; si no, se crea uno nuevo.
-    const modifica = editando && !forzarNuevo && !comoNuevo
+  // modo 'nuevo'  → crea un FUEC nuevo (en nuevo, duplicar o editar; el original no cambia).
+  // modo 'editar' → actualiza el FUEC original (solo al editar o duplicar, y dentro del plazo).
+  async function guardar(modo = 'nuevo') {
+    const modifica = modo === 'editar' && hayOriginal && puedeModificar
+    if (modo === 'editar' && !modifica) {
+      setMsg('⏰ El plazo para editar este FUEC venció (solo hasta la medianoche del día en que se creó). Usa "Guardar nuevo FUEC".')
+      return
+    }
+    const nuevo = !modifica
     // Validación de campos obligatorios — no deja continuar hasta llenar todo.
     const falta = camposFaltantesFuec(form, vehiculo)
     if (falta.length) { setMsg(`Faltan por llenar: ${falta.join(', ')}.`); return }
@@ -305,13 +315,17 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     }
     // El número del FUEC toma el año de la vigencia inicial (ver más abajo).
     const anioIni = String(form.vigencia_inicio || '').slice(0, 4)
-    // Confirmar al modificar un FUEC existente (no al crear uno nuevo).
-    if (modifica && !window.confirm('¿Estás seguro de guardar los cambios en este FUEC?')) return
-    if (comoNuevo && !window.confirm('¿Guardar estos datos como un FUEC NUEVO? El FUEC original no se modifica.')) return
-    if (limiteHijo || (comoNuevo && hijoActual != null && hijoActual >= 9999)) { setMsg('Este contrato maestro alcanzó el límite de 9999 FUEC. No se pueden generar más con este contrato.'); return }
+    if (nuevo && limiteHijo) { setMsg('Este contrato maestro alcanzó el límite de 9999 FUEC. No se pueden generar más con este contrato.'); return }
     if (validacion.bloqueos.length) { setMsg(validacion.bloqueos[0]); return }
+    // Al editar o duplicar, confirmar siempre antes de guardar.
+    if (hayOriginal) {
+      const pregunta = modifica
+        ? '¿Estás seguro de EDITAR y guardar los cambios en este FUEC?'
+        : '¿Estás seguro de guardar un FUEC NUEVO? El FUEC original no se modifica.'
+      if (!window.confirm(pregunta)) return
+    }
     // Bloqueo por mora: si el vehículo tiene cobros vencidos y la empresa activó el bloqueo.
-    if ((!editando || comoNuevo) && form.vehiculo_id) {
+    if (nuevo && form.vehiculo_id) {
       const mora = await fuecBloqueadoPorMora({ empresa, vehiculoId: form.vehiculo_id })
       if (mora.bloqueado) {
         setMsg(`🔒 El vehículo ${vehiculo?.placa || ''} tiene ${mora.vencidos} cobro(s) vencido(s). No se puede generar FUEC hasta ponerse al día (módulo Cobros).`)
@@ -357,12 +371,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       }
       // Número oficial del FUEC (solo al crear uno nuevo; al editar se conserva el existente).
       const num_maestro = form.num_maestro || primary.no_maestro || ''
-      // Como FUEC nuevo, toma el siguiente consecutivo (contrato hijo) del contratante.
-      const num_extracto = (comoNuevo && hijoActual != null)
-        ? String(hijoActual + 1).padStart(4, '0')
-        : (form.num_extracto || '')
-      const numero_fuec = (modifica && form.numero_fuec)
-        ? form.numero_fuec
+      // Editar: conserva el consecutivo del original. Nuevo desde "Editar": siguiente consecutivo.
+      const num_extracto = modifica
+        ? String(original.contrato_hijo || form.num_extracto || '').replace(/\D/g, '')
+        : (editando && hijoActual != null)
+          ? String(hijoActual + 1).padStart(4, '0')
+          : (form.num_extracto || '')
+      const numero_fuec = (modifica && original.numero_fuec)
+        ? original.numero_fuec
         : generarNumeroFuec({ empresa: emp, contratoMaestro: num_maestro, contratoHijo: num_extracto, anio: anioIni || undefined })
       const payload = {
         ...form,
@@ -390,8 +406,12 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       // Estos van aparte (no son columnas de la tabla fuec).
       delete payload.num_maestro
       delete payload.num_extracto
-      if (forzarNuevo) delete payload.id // pasado el plazo, se crea un FUEC nuevo
-      if (comoNuevo) { delete payload.id; delete payload.created_at; delete payload.updated_at }
+      if (modifica) {
+        payload.id = original.id
+        if (original.contrato_hijo) payload.contrato_hijo = original.contrato_hijo
+      } else {
+        delete payload.id; delete payload.created_at; delete payload.updated_at
+      }
       const saved = await saveFuec(payload)
       // Guarda en el cliente los datos que se completaron en el FUEC (NIT, dirección,
       // teléfono y responsable), para no volver a escribirlos la próxima vez. No bloquea el FUEC.
@@ -413,9 +433,8 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
           alert(`FUEC guardado, pero no se pudo crear la ruta en el plan de rodamiento. Detalle: ${r.ultimoError || 'permiso insuficiente'}.`)
         }
       } catch { /* la generación es un extra: nunca bloquea el FUEC */ }
-      if (onDone) { onDone(saved.id, { imprimir: irAImprimir }); return }
-      if (irAImprimir) navigate(`/fuec/${saved.id}/imprimir`)
-      else navigate('/fuec')
+      if (onDone) { onDone(saved.id, { imprimir: false }); return }
+      navigate('/fuec')
     } catch (e) {
       setMsg('No se pudo guardar. ' + (e?.message || ''))
       setBusy(false)
@@ -646,7 +665,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       )}
       {forzarNuevo && !limiteHijo && (
         <p className="rounded-xl bg-amber-100 px-4 py-2.5 text-sm font-medium text-amber-700">
-          ⏰ El plazo para modificar este FUEC venció (solo hasta la medianoche del día en que se creó). Si continúas, se generará un <b>FUEC nuevo</b>.
+          ⏰ El plazo para editar este FUEC venció (solo hasta la medianoche del día en que se creó). Solo puedes <b>guardar un FUEC nuevo</b>.
         </p>
       )}
       {validacion.bloqueos.length > 0 && (
@@ -667,17 +686,28 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       )}
       {msg && <p className="rounded-xl bg-coral-400/15 px-4 py-2.5 text-sm font-medium text-coral-500">{msg}</p>}
 
-      <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" className="btn-ghost" onClick={() => onCancel ? onCancel() : navigate('/fuec')} disabled={busy}>
-          ← Retroceder
+      {/* Acciones: Guardar nuevo · Editar y guardar (solo editar/duplicar) · Retroceder (siempre abajo) */}
+      <div className="mx-auto mt-1 flex w-full max-w-md flex-col gap-3">
+        <button type="button"
+          className="btn-primary w-full rounded-2xl py-3.5 text-base disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => guardar('nuevo')}
+          disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0}>
+          {busy ? 'Procesando…' : '💾 Guardar nuevo FUEC'}
         </button>
-        {editando && !forzarNuevo && (
-          <button type="button" className="btn-ghost" onClick={() => guardar(true, true)} disabled={busy || validacion.bloqueos.length > 0 || faltanDatos.length > 0 || (hijoActual != null && hijoActual >= 9999)}>
-            {busy ? 'Procesando…' : '➕ Guardar como FUEC nuevo'}
+        {hayOriginal && (
+          <button type="button"
+            className="btn w-full rounded-2xl border-2 border-brand-500 bg-white py-3.5 text-base text-brand-600 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => guardar('editar')}
+            disabled={busy || !puedeModificar || validacion.bloqueos.length > 0 || faltanDatos.length > 0}
+            title={puedeModificar ? '' : 'El plazo para editar este FUEC venció'}>
+            {busy ? 'Procesando…' : '✏️ Editar y guardar'}
           </button>
         )}
-        <button type="button" className="btn-accent" onClick={() => guardar(!duplicar)} disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0}>
-          {busy ? 'Procesando…' : forzarNuevo ? '🖨️ Crear nuevo e imprimir PDF' : editando ? '🖨️ Modificar e imprimir PDF' : duplicar ? '📋 Duplicar FUEC' : '🖨️ Guardar e imprimir PDF'}
+        <button type="button"
+          className="btn w-full rounded-2xl py-3 text-sm text-ink-soft hover:bg-cloud hover:text-ink"
+          onClick={() => onCancel ? onCancel() : navigate('/fuec')}
+          disabled={busy}>
+          ← Retroceder
         </button>
       </div>
     </div>
