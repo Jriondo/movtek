@@ -30,6 +30,8 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // Guarda el FUEC original (identidad: id, número, contrato hijo) para poder
   // "Editar y guardar" sobre él, incluso cuando se está duplicando.
   const originalRef = useRef(null)
+  // Fecha de creación del FUEC original (para saber si aún está dentro del plazo de edición).
+  const [creadoEl, setCreadoEl] = useState(null)
 
   const [vehiculos, setVehiculos] = useState([])
   const [conductores, setConductores] = useState([])
@@ -115,6 +117,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
     getFuec(id).then((f) => {
       if (!f) return
       originalRef.current = f
+      setCreadoEl(f.created_at || null)
       const base = { ...f }
       // Al duplicar: se carga la info pero se crea un FUEC NUEVO (se limpia identidad).
       if (duplicar) { delete base.id; delete base.created_at; delete base.numero_fuec; delete base.contrato_hijo }
@@ -227,17 +230,22 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   const grupo = form.contratantes.find((x) => x.es_grupo)
   const mostrarEmpresa = ocasional.responsable === false
   const setOc = (k, v) => setOcasional((o) => ({ ...o, [k]: v }))
-  // Un FUEC solo se puede modificar hasta medianoche del día de creación.
+  // Un FUEC solo se puede modificar hasta medianoche del día en que se creó.
   const hoyLocal = new Date().toLocaleDateString('en-CA')
-  const puedeModificar = editando ? (form.created_at ? new Date(form.created_at).toLocaleDateString('en-CA') === hoyLocal : true) : true
+  // ¿El FUEC original sigue dentro del plazo de edición (se creó HOY)?
+  const dentroDePlazo = creadoEl
+    ? (new Date(creadoEl).toLocaleDateString('en-CA') === hoyLocal)
+    : (!(editando || duplicar)) // FUEC nuevo desde cero: no aplica plazo
+  const puedeModificar = editando ? dentroDePlazo : true
   const forzarNuevo = editando && !puedeModificar
   // Límite de 9999 contratos hijo (FUEC) por contrato maestro.
   const creaNuevo = !editando || forzarNuevo
   const limiteHijo = creaNuevo && hijoActual != null && hijoActual >= 9999
   const faltanDatos = camposFaltantesFuec(form, vehiculo)
-  // Modo de los botones: al editar o duplicar se ofrecen las dos opciones (nuevo / editar).
+  // Modo de los botones: al editar o duplicar se ofrecen las dos opciones (nuevo / editar),
+  // pero "Editar y guardar" solo mientras el FUEC original siga dentro del plazo (se creó hoy).
   const modoEditarODuplicar = editando || duplicar
-  const permiteEditarExistente = (editando && !forzarNuevo) || duplicar
+  const permiteEditarExistente = (editando || duplicar) && dentroDePlazo
   const numeroFuecPreview = useMemo(
     () => generarNumeroFuec({ empresa, contratoMaestro: form.num_maestro, contratoHijo: form.num_extracto, anio: String(form.vigencia_inicio || '').slice(0, 4) || undefined }),
     [empresa, form.num_maestro, form.num_extracto, form.vigencia_inicio]
