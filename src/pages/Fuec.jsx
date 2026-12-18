@@ -156,6 +156,13 @@ export default function Fuec() {
                     <p className="truncate text-xs text-ink-soft">{r.contratante_nombre || ocasionalTexto(r) || '—'}</p>
                     <p className="text-xs text-ink-faint">Maestro {r.no_maestro || '—'} · Hijo {r.contrato_hijo}</p>
                     <p className="text-xs text-ink-faint tabular-nums">Vigencia: {r.vigencia_inicio} → {r.vigencia_fin}</p>
+                    {(() => {
+                      const it = (r.itinerarios || [])[0] || {}
+                      const ruta = (it.ciudad_origen && it.ciudad_destino)
+                        ? `${it.ciudad_origen} → ${it.ciudad_destino}`
+                        : (r.origen_destino || '')
+                      return ruta ? <p className="mt-0.5 truncate text-xs font-semibold text-brand-700">📍 {ruta}</p> : null
+                    })()}
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
