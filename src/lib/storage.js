@@ -82,3 +82,19 @@ export function subirMedia(dataUrl, empresaId) {
   const ext = extDeDataUrl(dataUrl)
   return subirDataUrl(dataUrl, `sitio/${empresaId || 'landing'}/${rid()}.${ext}`)
 }
+
+// Sube el PDF de un FUEC (Blob) y devuelve la URL pública para compartir (p. ej. por WhatsApp).
+// Devuelve null si no hay Supabase o si falla.
+export async function subirFuecPdf(blob, empresaId) {
+  if (!isSupabaseConfigured || !blob) return null
+  try {
+    const ruta = `fuec/${empresaId || 'gen'}/${rid()}.pdf`
+    const { error } = await supabase.storage.from(BUCKET).upload(ruta, blob, { upsert: true, contentType: 'application/pdf' })
+    if (error) throw error
+    const { data } = supabase.storage.from(BUCKET).getPublicUrl(ruta)
+    return data?.publicUrl || null
+  } catch (e) {
+    console.warn('No se pudo subir el FUEC a Storage:', e?.message || e)
+    return null
+  }
+}
