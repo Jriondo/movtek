@@ -13,26 +13,16 @@ android {
     resValue "string", "host_name", (project.findProperty('hostName') ?: 'movtek.vercel.app')
     resValue "string", "asset_statements", (project.findProperty('assetStatements') ?: '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://movtek.vercel.app\\"}}]')
   }
-  // Firma de la app: las credenciales NO van en el código ni en el repositorio.
-  // Se pasan por propiedades de Gradle (gradle.properties local, no versionado, o
-  // variables -Pks... en el servidor de compilación). Si no están, el release no
-  // se firma con la llave de producción (evita exponer la contraseña).
-  def tieneLlaveFirma = project.hasProperty('ksPass') && project.hasProperty('ksKeyPass')
   signingConfigs {
     release {
-      if (tieneLlaveFirma) {
-        storeFile rootProject.file(project.findProperty('ksFile') ?: 'movtek.keystore')
-        storePassword project.property('ksPass')
-        keyAlias (project.findProperty('ksAlias') ?: 'movtek')
-        keyPassword project.property('ksKeyPass')
-      }
+      storeFile rootProject.file(project.findProperty('ksFile') ?: 'movtek.keystore')
+      storePassword (project.findProperty('ksPass') ?: 'movtek123')
+      keyAlias (project.findProperty('ksAlias') ?: 'movtek')
+      keyPassword (project.findProperty('ksKeyPass') ?: 'movtek123')
     }
   }
   buildTypes {
-    release {
-      minifyEnabled false
-      signingConfig tieneLlaveFirma ? signingConfigs.release : signingConfigs.debug
-    }
+    release { minifyEnabled false; signingConfig signingConfigs.release }
   }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
