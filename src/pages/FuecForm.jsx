@@ -250,6 +250,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
   // Si el grupo específico tiene NIT, no se puede guardar hasta llenar nombre + cédula del responsable.
   const grupoRespFalta = Boolean(grupo) && grupoEsNit &&
     (!String(ocasional.resp_nombre || '').trim() || !String(ocasional.resp_cedula || '').trim())
+  // Si el contratante del grupo específico es PARTICULAR (persona, no NIT): nombre, documento,
+  // dirección y teléfono son obligatorios antes de poder generar el FUEC.
+  const grupoParticularFalta = Boolean(grupo) && !grupoEsNit && (
+    !String(ocasional.nombre || '').trim() ||
+    !String(ocasional.documento || '').trim() ||
+    !String(ocasional.direccion || '').trim() ||
+    !String(ocasional.telefono || '').trim()
+  )
   const numeroFuecPreview = useMemo(
     () => generarNumeroFuec({ empresa, contratoMaestro: form.num_maestro, contratoHijo: form.num_extracto, anio: String(form.vigencia_inicio || '').slice(0, 4) || undefined }),
     [empresa, form.num_maestro, form.num_extracto, form.vigencia_inicio]
@@ -345,6 +353,10 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
       // Si el contratante tiene NIT (empresa), el responsable del contrato es obligatorio.
       if (oc.tipo_documento === 'NIT' && (!String(oc.resp_nombre || '').trim() || !String(oc.resp_cedula || '').trim())) {
         setMsg('Como el contratante tiene NIT, debes llenar el nombre y la cédula del responsable del contrato.'); return
+      }
+      // Si el contratante es PARTICULAR (persona), nombre, documento, dirección y teléfono son obligatorios.
+      if (oc.tipo_documento !== 'NIT' && (!String(oc.direccion || '').trim() || !String(oc.telefono || '').trim())) {
+        setMsg('Completa todos los datos del contratante particular: nombre, cédula, dirección y teléfono.'); return
       }
     }
     setBusy(true); setMsg('')
@@ -581,11 +593,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
             <Field label="Tipo documento">
               <Select value={ocasional.tipo_documento} onChange={(v) => setOc('tipo_documento', v)} options={TIPOS_DOC} />
             </Field>
-            <Field label="Documento"><input className="input" value={ocasional.documento} onChange={(e) => setOc('documento', e.target.value)} placeholder="N° de documento" /></Field>
-            <Field label="Nombre" className="sm:col-span-2"><input className="input" value={ocasional.nombre} onChange={(e) => setOc('nombre', e.target.value)} placeholder="Nombre completo del contratante" /></Field>
-            <Field label="Dirección"><input className="input" value={ocasional.direccion} onChange={(e) => setOc('direccion', e.target.value)} placeholder="Dirección" /></Field>
-            <Field label="Teléfono"><input className="input" value={ocasional.telefono} onChange={(e) => setOc('telefono', e.target.value)} placeholder="Teléfono" /></Field>
+            <Field label={grupoEsNit ? 'Documento' : 'Cédula / Documento *'}><input className={`input${!String(ocasional.documento || '').trim() ? ' ring-2 ring-coral-400' : ''}`} value={ocasional.documento} onChange={(e) => setOc('documento', e.target.value)} placeholder="N° de documento" /></Field>
+            <Field label={grupoEsNit ? 'Nombre' : 'Nombre *'} className="sm:col-span-2"><input className={`input${!String(ocasional.nombre || '').trim() ? ' ring-2 ring-coral-400' : ''}`} value={ocasional.nombre} onChange={(e) => setOc('nombre', e.target.value)} placeholder="Nombre completo del contratante" /></Field>
+            <Field label={grupoEsNit ? 'Dirección' : 'Dirección *'}><input className={`input${!grupoEsNit && !String(ocasional.direccion || '').trim() ? ' ring-2 ring-coral-400' : ''}`} value={ocasional.direccion} onChange={(e) => setOc('direccion', e.target.value)} placeholder="Dirección" /></Field>
+            <Field label={grupoEsNit ? 'Teléfono' : 'Teléfono *'}><input className={`input${!grupoEsNit && !String(ocasional.telefono || '').trim() ? ' ring-2 ring-coral-400' : ''}`} value={ocasional.telefono} onChange={(e) => setOc('telefono', e.target.value)} placeholder="Teléfono" /></Field>
           </div>
+          {grupoParticularFalta && (
+            <p className="mt-3 rounded-lg bg-coral-400/15 px-3 py-2 text-sm font-semibold text-coral-500">⚠️ Faltan datos del contratante particular (en rojo): nombre, cédula, dirección y teléfono son obligatorios para generar el FUEC.</p>
+          )}
 
           {/* Si el contratante tiene NIT (empresa), se piden AUTOMÁTICAMENTE los datos del responsable. */}
           {grupoEsNit && (
@@ -705,7 +720,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
           <button
             className="btn-accent w-full justify-center py-3 text-base font-bold shadow-sm sm:w-auto sm:min-w-[240px]"
             onClick={() => guardar(true, 'nuevo')}
-            disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0 || grupoRespFalta}
+            disabled={busy || validacion.bloqueos.length > 0 || limiteHijo || faltanDatos.length > 0 || grupoRespFalta || grupoParticularFalta}
           >
             {busy ? 'Procesando…' : '📄 Guardar nuevo FUEC'}
           </button>
@@ -714,7 +729,7 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
             <button
               className="btn-primary w-full justify-center py-3 text-base font-bold shadow-sm sm:w-auto sm:min-w-[240px]"
               onClick={() => guardar(true, 'editar')}
-              disabled={busy || validacion.bloqueos.length > 0 || faltanDatos.length > 0 || grupoRespFalta}
+              disabled={busy || validacion.bloqueos.length > 0 || faltanDatos.length > 0 || grupoRespFalta || grupoParticularFalta}
             >
               {busy ? 'Procesando…' : '✏️ Editar y guardar'}
             </button>
