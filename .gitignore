@@ -13,3 +13,9 @@ android/app/build/
 android/.gradle/
 android/build/
 android/local.properties
+
+# Firma de la app Android (NUNCA subir al repositorio)
+android/movtek.keystore
+*.keystore
+*.jks
+android/keystore.properties

@@ -45,11 +45,22 @@ ASSET='[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"targ
 
 echo "APK: $SLUG  →  abre $STARTURL  (verifica $SITEHOST)"
 cd "$HERE"
+
+# Credenciales de firma: vienen por variables de entorno (secretos de GitHub o
+# gradle.properties local), NUNCA del repositorio. Si no están, Gradle firma en
+# modo debug (útil para pruebas; no sirve para producción).
+SIGN_ARGS=()
+if [ -n "$KS_PASS" ] && [ -n "$KS_KEY_PASS" ]; then
+  SIGN_ARGS=(-PksFile="${KS_FILE:-movtek.keystore}" -PksPass="$KS_PASS" -PksKeyPass="$KS_KEY_PASS" -PksAlias="${KS_ALIAS:-movtek}")
+else
+  echo "⚠️  Sin KS_PASS/KS_KEY_PASS: el APK se firmará en modo DEBUG (no producción)."
+fi
+
 ./gradlew --no-daemon :app:assembleRelease \
   -PappId="com.movtek.$IDSUFFIX" \
   -PappName="$NAME" \
   -PstartUrl="$STARTURL" \
   -PhostName="$SITEHOST" \
-  -PassetStatements="$ASSET" -q
+  -PassetStatements="$ASSET" "${SIGN_ARGS[@]}" -q
 cp app/build/outputs/apk/release/app-release.apk "$OUT/$SLUG.apk"
 echo "OK: public/apk/$SLUG.apk"

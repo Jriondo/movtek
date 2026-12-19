@@ -49,7 +49,21 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
 
+      - name: Restaurar el keystore de firma (desde secreto, no del repositorio)
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > android/movtek.keystore
+            echo "Keystore restaurado desde el secreto."
+          else
+            echo "⚠️  Falta el secreto ANDROID_KEYSTORE_B64: los APK saldrían sin firma de producción."
+          fi
+
       - name: Generar APK de cada empresa (solo las que falten)
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KS_PASS }}
+          KS_KEY_PASS: ${{ secrets.ANDROID_KS_KEY_PASS }}
         run: |
           set -e
           FORCE="${{ github.event.inputs.force }}"
@@ -67,10 +81,12 @@ jobs:
             done
 
       - name: Generar assetlinks.json (verificación TWA de todas las empresas)
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KS_PASS }}
         run: |
           set -e
           mkdir -p public/.well-known
-          FP=$(keytool -list -v -keystore android/movtek.keystore -alias movtek -storepass movtek123 2>/dev/null | grep -i 'SHA256:' | head -1 | sed 's/.*SHA256: *//; s/ //g')
+          FP=$(keytool -list -v -keystore android/movtek.keystore -alias movtek -storepass "$KS_PASS" 2>/dev/null | grep -i 'SHA256:' | head -1 | sed 's/.*SHA256: *//; s/ //g')
           echo "Huella: $FP"
           EMP=$(curl -fsSL "$SUPABASE_URL/rest/v1/empresas?select=slug" \
                  -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY")
