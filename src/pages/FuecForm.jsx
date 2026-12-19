@@ -563,10 +563,14 @@ export default function FuecForm({ duplicar = false, idProp = null, onDone = nul
         const falta = (v) => !String(v || '').trim()
         const ring = (v) => (falta(v) ? ' ring-2 ring-coral-400' : '')
         const incompleto = falta(c.documento) || falta(c.nombre) || falta(c.resp_direccion) || falta(c.resp_telefono) || falta(c.resp_nombre) || falta(c.resp_cedula)
+        // El maestro ya está creado con sus datos: si están completos, no hace falta mostrarlos
+        // ni editarlos aquí. Solo se despliega el bloque cuando al cliente le falta algún dato
+        // obligatorio, para poder completarlo sin salir del FUEC.
+        if (!incompleto) return null
         return (
-          <div className="card border-2 border-brand-300 p-5 sm:p-6">
-            <h2 className="mb-1 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wide text-brand-600"><span className="h-4 w-1.5 rounded-full bg-brand-500" />📋 Datos del contratante</h2>
-            <p className="mb-4 text-xs text-ink-soft">Se tomaron automáticamente del contratante elegido. Todos son <b>obligatorios</b> para el FUEC: completa lo que falte (también se guarda en el cliente).</p>
+          <div className="card border-2 border-coral-300 p-5 sm:p-6">
+            <h2 className="mb-1 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wide text-brand-600"><span className="h-4 w-1.5 rounded-full bg-coral-400" />📋 Datos del contratante</h2>
+            <p className="mb-4 text-xs text-ink-soft">A este contratante le faltan datos <b>obligatorios</b> para el FUEC (en rojo). Complétalos aquí; también se guardan en el cliente.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nombre / Razón social *" className="sm:col-span-2"><input className={`input${ring(c.nombre)}`} value={c.nombre || ''} onChange={(e) => setContratanteDato('nombre', e.target.value)} placeholder="Nombre o razón social" /></Field>
               <Field label="Tipo de documento"><input className="input bg-cloud" value={cli?.tipo_documento || (cli?.tipo_persona === 'juridica' ? 'NIT' : 'Cédula de ciudadanía')} readOnly /></Field>
