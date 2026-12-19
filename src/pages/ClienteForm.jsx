@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getCliente, saveCliente, contarFuecCliente, listVehiculos } from '../lib/db'
+import { getCliente, saveCliente, contarFuecCliente, listVehiculos, listClientes } from '../lib/db'
 import { errorAmigable } from '../lib/errorAmigable'
 import { TIPOS_CONTRATO } from '../lib/tiposContrato'
 import { useEmpresa } from '../context/EmpresaContext'
@@ -44,7 +44,12 @@ export default function ClienteForm() {
   const [fuecCount, setFuecCount] = useState(0)
   const [vehiculos, setVehiculos] = useState([])
   const [vehBusca, setVehBusca] = useState('')
+  // Cliente ya existente con el mismo documento/NIT (para avisar que está duplicado).
+  const [dup, setDup] = useState(null)
   const editando = Boolean(id)
+
+  // Nombre legible de un cliente (para el aviso de duplicado).
+  const nombreDe = (c) => (c?.compania || `${c?.nombres || ''} ${c?.apellidos || ''}`).trim() || 'Sin nombre'
 
   // Vehículos en orden alfabético por placa y filtrados por lo que se escribe.
   const vehiculosMostrar = useMemo(() => {
@@ -67,6 +72,22 @@ export default function ClienteForm() {
   useEffect(() => {
     listVehiculos({ empresaId: empresa?.id }).then((vs) => setVehiculos(vs.filter((v) => v.estado !== 'inactivo'))).catch(() => {})
   }, [empresa?.id])
+
+  // Avisa si ya hay otro cliente maestro con el mismo documento/NIT (búsqueda con pequeño retraso).
+  useEffect(() => {
+    const doc = (form.documento || '').replace(/\s/g, '')
+    if (!doc) { setDup(null); return }
+    let cancelado = false
+    const norm = (s) => String(s || '').replace(/\s/g, '').toLowerCase()
+    const t = setTimeout(async () => {
+      try {
+        const rows = await listClientes({ empresaId: empresa?.id, documento: doc })
+        const hit = rows.find((r) => norm(r.documento) === norm(doc) && String(r.id) !== String(id || ''))
+        if (!cancelado) setDup(hit || null)
+      } catch { if (!cancelado) setDup(null) }
+    }, 400)
+    return () => { cancelado = true; clearTimeout(t) }
+  }, [form.documento, empresa?.id, id])
 
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: aMayus(campo, valor) }))
 
@@ -98,6 +119,12 @@ export default function ClienteForm() {
          esJuridica ? ['compania', 'Compañía'] : ['nombres', 'Nombres']]
     const falt = faltantes(form, req)
     if (falt.length) { setTab(0); setMsg(mensajeFaltantes(falt)); return }
+    // No permitir dos clientes con el mismo documento/NIT.
+    if (dup) {
+      setTab(0)
+      setMsg(`⚠️ Ya existe un cliente maestro con el documento ${form.documento}: “${nombreDe(dup)}”. No se puede crear otro con el mismo número.`)
+      return
+    }
     if (editando && !window.confirm('¿Estás seguro de guardar los cambios?')) return
     setBusy(true); setMsg('')
     try {
@@ -166,7 +193,13 @@ export default function ClienteForm() {
               </select>
             </Field>
             <Field label="Documento">
-              <input className="input" value={form.documento} onChange={(e) => set('documento', e.target.value.replace(/\s/g, ''))} />
+              <input className={`input ${dup ? 'ring-2 ring-coral-400' : ''}`} value={form.documento} onChange={(e) => set('documento', e.target.value.replace(/\s/g, ''))} />
+              {dup && (
+                <p className="mt-1.5 rounded-lg bg-coral-400/15 px-3 py-2 text-xs font-semibold text-coral-500">
+                  ⚠️ Ya existe un cliente con este documento: “{nombreDe(dup)}”
+                  {dup.contrato_maestro_nro ? ` (contrato maestro N° ${dup.contrato_maestro_nro})` : ''}.
+                </p>
+              )}
             </Field>
             {!esJuridica && <>
               <Field label="Nombres">
